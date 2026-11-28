@@ -223,8 +223,8 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
         label: 'BMC',
         value: basal,
         caption: 'kcal / giorno',
-        title: 'BMC · Metabolismo basale',
-        info: 'Le calorie che il tuo corpo brucia a riposo, solo per le funzioni vitali. È la base da cui il piano calcola quanto mangiare.',
+        title: 'BMC',
+        info: 'le calorie che bruci a riposo, solo per le funzioni vitali.',
       },
     ];
     if (on.length > 0 && off.length > 0 && avg(on) !== avg(off)) {
@@ -233,14 +233,14 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
         value: avg(on),
         caption: `kcal · ${on.length} gg/sett.`,
         title: 'Giorni on',
-        info: 'Le calorie da assumere nei giorni in cui ti alleni: un po’ di più, per sostenere l’allenamento e il recupero.',
+        info: 'le calorie da assumere nei giorni in cui ti alleni.',
       });
       items.push({
         label: 'Giorni off',
         value: avg(off),
         caption: `kcal · ${off.length} gg/sett.`,
         title: 'Giorni off',
-        info: 'Le calorie da assumere nei giorni di riposo: un po’ di meno, perché senza allenamento il corpo consuma meno energia.',
+        info: 'le calorie da assumere nei giorni di riposo.',
       });
     } else {
       items.push({
@@ -248,7 +248,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
         value: Math.round(m.calorieTarget),
         caption: 'kcal / giorno',
         title: 'Calorie da assumere',
-        info: 'Le calorie da assumere ogni giorno di questo mese, uguali nei giorni di allenamento e di riposo.',
+        info: 'le calorie da assumere ogni giorno di questo mese.',
       });
     }
     return items;

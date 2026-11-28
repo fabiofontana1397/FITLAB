@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, ZoomIn } from 'react-native-reanimated';
 
 import { CountUpText } from '@/components/energy-guide/count-up-text';
 import { GlassPopup } from '@/components/glass/glass-popup';
@@ -83,7 +83,8 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [checkinInfoOpen, setCheckinInfoOpen] = useState(false);
-  const [summaryInfo, setSummaryInfo] = useState<MonthSummaryItem | null>(null);
+  const [summaryTip, setSummaryTip] = useState<number | null>(null);
+  const [summaryWidth, setSummaryWidth] = useState(0);
 
   // Read once on mount: `Date.now()` is impure, so it cannot be called while rendering.
   const [now] = useState(() => Date.now());
@@ -120,6 +121,14 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
   // The check-in of the chosen month: done, due now, or still to come.
   const checkinDone = completedMonths.includes(selectedMonth);
   const checkinDue = !checkinDone && (selectedMonth === checkinPendingMonth || (timeElapsed && selectedMonth < currentMonth));
+
+  const summaryItems = monthSummary ? monthSummary(selectedMonth) : [];
+  // A callout closes by itself after a few seconds, like an iOS tip.
+  useEffect(() => {
+    if (summaryTip == null) return;
+    const t = setTimeout(() => setSummaryTip(null), 5000);
+    return () => clearTimeout(t);
+  }, [summaryTip]);
 
   return (
     <>
@@ -158,7 +167,10 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
             months={plan.months.map((m) => m.monthIndex)}
             current={currentMonth}
             selected={selectedMonth}
-            onSelect={(m) => setSelectedMonth(m)}
+            onSelect={(m) => {
+              setSummaryTip(null);
+              setSelectedMonth(m);
+            }}
             labels={plan.months.map((m) => planMonthName(plan.generatedAt, m.monthIndex))}
             fractionOf={(m) => monthProgress(plan, m).fraction}
           />
@@ -206,14 +218,15 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
             {/* The month at a glance, always in view under its title. */}
             {monthSummary && unlocked ? (
+              <View style={styles.summaryWrap} onLayout={(e) => setSummaryWidth(e.nativeEvent.layout.width)}>
               <Animated.View key={`summary-${selectedMonth}`} entering={FadeInDown.delay(60).duration(320)} style={[styles.summaryPanel, { backgroundColor: theme.backgroundElement }]}>
-                {monthSummary(selectedMonth).map((item, i) => (
+                {summaryItems.map((item, i) => (
                   <View key={item.label} style={styles.summaryCellRow}>
                     {i > 0 ? <View style={[styles.summaryRule, { backgroundColor: theme.border }]} /> : null}
                     <Pressable
                       onPress={() => {
                         hapticSelection();
-                        setSummaryInfo(item);
+                        setSummaryTip((t) => (t === i ? null : i));
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={`${item.label}: ${item.value} ${item.caption}. Cosa significa`}
@@ -230,6 +243,18 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                   </View>
                 ))}
               </Animated.View>
+              {/* A small callout above the figure that was tapped: what it means, in two lines. Tap it to close. */}
+              {summaryTip != null && summaryItems[summaryTip] ? (
+                <SummaryCallout
+                  key={summaryTip}
+                  item={summaryItems[summaryTip]}
+                  index={summaryTip}
+                  count={summaryItems.length}
+                  width={summaryWidth}
+                  onClose={() => setSummaryTip(null)}
+                />
+              ) : null}
+              </View>
             ) : null}
 
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
@@ -342,16 +367,6 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
         <PrimaryButton label="Ho capito" onPress={() => setPlanInfoOpen(false)} />
       </GlassPopup>
 
-      <GlassPopup visible={summaryInfo != null} onClose={() => setSummaryInfo(null)} style={styles.popup}>
-        <ThemedText type="subtitle" style={styles.center}>
-          {summaryInfo?.title}
-        </ThemedText>
-        <ThemedText style={[styles.infoText, styles.center]} themeColor="textSecondary">
-          {summaryInfo?.info}
-        </ThemedText>
-        <PrimaryButton label="Ho capito" onPress={() => setSummaryInfo(null)} />
-      </GlassPopup>
-
       <CheckinInfoPopup visible={checkinInfoOpen} onClose={() => setCheckinInfoOpen(false)} monthIndex={selectedMonth} daysLeft={daysLeft} endDate={monthEndLabel} />
 
       <GlassPopup visible={downloadOpen} onClose={() => (exporting ? undefined : setDownloadOpen(false))} style={styles.popup}>
@@ -451,13 +466,17 @@ const styles = StyleSheet.create({
   monthEyebrow: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
   shrink: { flexShrink: 1 },
-  summaryPanel: { flexDirection: 'row', marginTop: 12, paddingVertical: 12, borderRadius: 16, borderCurve: 'continuous' },
+  summaryWrap: { marginTop: 12, zIndex: 2 },
+  summaryPanel: { flexDirection: 'row', paddingVertical: 12, borderRadius: 16, borderCurve: 'continuous' },
   summaryCellRow: { flex: 1, flexDirection: 'row' },
   summaryRule: { width: StyleSheet.hairlineWidth, marginVertical: 4 },
   summaryCell: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
   summaryLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.3 },
   summaryValue: { fontSize: 19, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
   summaryCaption: { fontSize: 11, lineHeight: 14 },
+  callout: { position: 'absolute', bottom: '100%', marginBottom: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderCurve: 'continuous', zIndex: 3 },
+  calloutText: { fontSize: 12.5, lineHeight: 17 },
+  calloutArrow: { position: 'absolute', bottom: -5, width: 10, height: 10, transform: [{ rotate: '45deg' }], borderRadius: 2 },
   stats: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14 },
   stat: { alignItems: 'center', gap: 1 },
   statValue: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
@@ -469,3 +488,24 @@ const styles = StyleSheet.create({
   checkinText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   popup: { padding: Spacing.four, gap: Spacing.three, alignItems: 'stretch' },
 });
+
+const CALLOUT_W = 232;
+
+/** A small dark callout pointing down at one figure of the summary panel. */
+function SummaryCallout({ item, index, count, width, onClose }: { item: MonthSummaryItem; index: number; count: number; width: number; onClose: () => void }) {
+  const theme = useTheme();
+  const cell = width / count;
+  const center = cell * index + cell / 2;
+  const left = Math.min(Math.max(0, center - CALLOUT_W / 2), Math.max(0, width - CALLOUT_W));
+  return (
+    <Animated.View entering={ZoomIn.springify().damping(18).stiffness(260)} exiting={FadeOut.duration(140)} style={[styles.callout, { left, width: CALLOUT_W, backgroundColor: theme.text }]}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.info}. Chiudi`}>
+        <ThemedText style={[styles.calloutText, { color: theme.background }]}>
+          <ThemedText style={[styles.calloutText, { color: theme.background, fontWeight: '700' }]}>{`${item.title} · `}</ThemedText>
+          {item.info}
+        </ThemedText>
+      </Pressable>
+      <View style={[styles.calloutArrow, { left: center - left - 5, backgroundColor: theme.text }]} />
+    </Animated.View>
+  );
+}
