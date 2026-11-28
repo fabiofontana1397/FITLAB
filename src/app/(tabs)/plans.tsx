@@ -35,7 +35,7 @@ export default function PlansScreen() {
   const trainingPlan = usePlanStore((s) => s.trainingPlan);
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
-  const [kind, setKind] = useState<PlanKind>('training');
+  const [kind, setKind] = useState<PlanKind>('diet');
 
   useEnsurePlan('training');
   useEnsurePlan('diet');
@@ -72,8 +72,8 @@ export default function PlansScreen() {
           <View style={styles.switcher}>
             <SegmentedControl
               options={[
-                { value: 'training', label: 'Allenamento' },
                 { value: 'diet', label: 'Nutrizione' },
+                { value: 'training', label: 'Allenamento' },
               ]}
               value={kind}
               onChange={(v) => setKind(v as PlanKind)}
