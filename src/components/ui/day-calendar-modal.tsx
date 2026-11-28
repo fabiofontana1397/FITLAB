@@ -188,9 +188,9 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
           </View>
           <View style={[styles.rule, { backgroundColor: theme.border }]} />
 
-          <View {...swipe.panHandlers} style={styles.grid}>
+          <View {...swipe.panHandlers} style={[styles.grid, withTime && styles.gridWithTime]}>
             {weeks.map((week, w) => (
-              <View key={w} style={styles.weekRow}>
+              <View key={w} style={[styles.weekRow, withTime && styles.weekRowWithTime]}>
                 {week.map((date, i) => {
                   if (!date) return <View key={`blank-${i}`} style={styles.cell} />;
                   const level = statusOf ? levelOf(statusOf(date)) : null;
@@ -242,12 +242,12 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
                 Ora
               </ThemedText>
               <View style={styles.wheels}>
-                <WheelSelectionBand />
-                <WheelColumn labels={HOURS} index={hour} onIndexChange={(i) => emitTime(i, minute)} width={92} accessibilityLabel="Ora — ore" />
-                <ThemedText type="title" themeColor="textSecondary" style={styles.colon}>
+                <WheelSelectionBand size="compact" />
+                <WheelColumn labels={HOURS} index={hour} onIndexChange={(i) => emitTime(i, minute)} width={64} size="compact" accessibilityLabel="Ora — ore" />
+                <ThemedText themeColor="textSecondary" style={styles.colon}>
                   :
                 </ThemedText>
-                <WheelColumn labels={MINUTES} index={minute} onIndexChange={(i) => emitTime(hour, i)} width={92} accessibilityLabel="Ora — minuti" />
+                <WheelColumn labels={MINUTES} index={minute} onIndexChange={(i) => emitTime(hour, i)} width={64} size="compact" accessibilityLabel="Ora — minuti" />
               </View>
             </View>
           ) : null}
@@ -283,10 +283,10 @@ function withAlpha(hex: string, alpha: number): string {
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: Layout.screenGutter, paddingTop: 8, paddingBottom: 24 },
   bodyWithTime: { flex: 0 },
-  timeBlock: { marginTop: 18, gap: 8 },
+  timeBlock: { marginTop: 20, gap: 6 },
   timeTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  colon: { marginHorizontal: 2 },
+  colon: { marginHorizontal: 2, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   confirm: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   confirmLabel: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
@@ -302,6 +302,10 @@ const styles = StyleSheet.create({
   // Rows keep their usual 52 pt (only a very short screen squeezes them), so the month stays as roomy as it was.
   grid: { flexShrink: 1, minHeight: 0 },
   weekRow: { height: 52, flexShrink: 1, flexDirection: 'row' },
+  // With the time wheels the sheet scrolls, so nothing should squeeze the month: inside a ScrollView the shrinkable
+  // rows collapsed to zero height and all the weeks were drawn on top of each other in one line.
+  gridWithTime: { flexShrink: 0 },
+  weekRowWithTime: { height: 56, flexShrink: 0 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center' },
   circle: { height: CIRCLE, maxHeight: '100%', aspectRatio: 1, borderRadius: CIRCLE, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontSize: 17, lineHeight: 22, fontWeight: '500' },
