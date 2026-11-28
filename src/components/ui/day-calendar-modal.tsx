@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
+import { WheelColumn, WheelSelectionBand } from '@/components/onboarding/wheel-column';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { SheetScreen } from '@/components/ui/sheet-screen';
@@ -44,8 +45,15 @@ export type DayCalendarModalProps = {
   /** Colours every day by how its calorie balance stands against its goal (✓ reached, close, off), with a legend. */
   showGoalStatus?: boolean;
   onSelectDate: (date: string) => void;
+  /** "HH:MM": shows the hour/minute wheels (as for the meal times in the questionnaire) under the month. Picking a
+   * day then no longer closes the sheet; "Conferma" does. */
+  time?: string;
+  onTimeChange?: (time: string) => void;
   onClose: () => void;
 };
+
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 /**
  * The calendar: a bottom sheet like Profilo and Promemoria (same rise, same close
@@ -53,10 +61,20 @@ export type DayCalendarModalProps = {
  * round day numbers, today in the accent colour, the picked day ringed. Swipe the
  * grid sideways (or use the arrows) to change month.
  */
-export function DayCalendarModal({ visible, selectedDate, isDayMarked, showGoalStatus = false, onSelectDate, onClose }: DayCalendarModalProps) {
+export function DayCalendarModal({ visible, selectedDate, isDayMarked, showGoalStatus = false, onSelectDate, time, onTimeChange, onClose }: DayCalendarModalProps) {
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      {visible ? <CalendarSheet selectedDate={selectedDate} isDayMarked={isDayMarked} showGoalStatus={showGoalStatus} onSelectDate={onSelectDate} onClose={onClose} /> : null}
+      {visible ? (
+        <CalendarSheet
+          selectedDate={selectedDate}
+          isDayMarked={isDayMarked}
+          showGoalStatus={showGoalStatus}
+          onSelectDate={onSelectDate}
+          time={time}
+          onTimeChange={onTimeChange}
+          onClose={onClose}
+        />
+      ) : null}
     </Modal>
   );
 }
@@ -73,8 +91,11 @@ function WithGoalStatus(props: SheetProps) {
   return <Calendar {...props} statusOf={statusOf} />;
 }
 
-function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, onClose }: SheetProps & { statusOf: ((date: string) => GoalBandState) | null }) {
+function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onTimeChange, onClose }: SheetProps & { statusOf: ((date: string) => GoalBandState) | null }) {
   const theme = useTheme();
+  const withTime = time != null && onTimeChange != null;
+  const [hour, minute] = (time ?? '00:00').split(':').map(Number);
+  const emitTime = (h: number, m: number) => onTimeChange?.(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
   const today = daysAgoISO(0);
   const selected = new Date(selectedDate);
   const [viewedYear, setViewedYear] = useState(selected.getFullYear());
@@ -119,9 +140,21 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, onClose }
   const viewingOtherMonth = new Date(today).getMonth() !== viewedMonth0 || new Date(today).getFullYear() !== viewedYear;
 
   return (
-    <SheetScreen title="Calendario" onClose={onClose} scroll={false}>
+    <SheetScreen
+      title={withTime ? 'Data e ora' : 'Calendario'}
+      onClose={onClose}
+      scroll={withTime}
+      footer={
+        withTime
+          ? (close) => (
+              <Pressable onPress={close} accessibilityRole="button" style={[styles.confirm, { backgroundColor: theme.accent }]}>
+                <ThemedText style={[styles.confirmLabel, { color: theme.onAccent }]}>Conferma</ThemedText>
+              </Pressable>
+            )
+          : undefined
+      }>
       {(close) => (
-        <View style={styles.body}>
+        <View style={[styles.body, withTime && styles.bodyWithTime]}>
           <View style={styles.monthRow}>
             <View style={styles.monthTitle}>
               <ThemedText style={styles.month} accessibilityRole="header">
@@ -171,7 +204,7 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, onClose }
                         onPress={() => {
                           hapticSelection();
                           onSelectDate(date);
-                          close();
+                          if (!withTime) close();
                         }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
@@ -200,6 +233,22 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, onClose }
             <View style={[styles.legend, { backgroundColor: theme.backgroundElement }]}>
               <LegendRow color={levelColor.reached} check label="Raggiunto" />
               <LegendRow color={levelColor.off} label="Fuori obiettivo" />
+            </View>
+          ) : null}
+
+          {withTime ? (
+            <View style={styles.timeBlock}>
+              <ThemedText style={styles.timeTitle} themeColor="textSecondary">
+                Ora
+              </ThemedText>
+              <View style={styles.wheels}>
+                <WheelSelectionBand />
+                <WheelColumn labels={HOURS} index={hour} onIndexChange={(i) => emitTime(i, minute)} width={92} accessibilityLabel="Ora — ore" />
+                <ThemedText type="title" themeColor="textSecondary" style={styles.colon}>
+                  :
+                </ThemedText>
+                <WheelColumn labels={MINUTES} index={minute} onIndexChange={(i) => emitTime(hour, i)} width={92} accessibilityLabel="Ora — minuti" />
+              </View>
             </View>
           ) : null}
         </View>
@@ -233,6 +282,13 @@ function withAlpha(hex: string, alpha: number): string {
 
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: Layout.screenGutter, paddingTop: 8, paddingBottom: 24 },
+  bodyWithTime: { flex: 0 },
+  timeBlock: { marginTop: 18, gap: 8 },
+  timeTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  colon: { marginHorizontal: 2 },
+  confirm: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  confirmLabel: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   monthTitle: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   month: { fontSize: 28, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5 },

@@ -107,7 +107,7 @@ export default function ProgressScreen() {
   const [tab, setTab] = useState<'peso' | 'misure' | 'foto'>('peso');
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
-  const weightSeries = useRecentWeightSeries(entries, 30);
+  const weightSeries = useRecentWeightSeries(entries);
 
   const latest = useMemo(() => latestSnapshot(entries), [entries]);
   const startBody = entries[0] ?? latest;
@@ -223,7 +223,6 @@ export default function ProgressScreen() {
             <ThemedText style={styles.deltaText} themeColor="textTertiary">
               {startBody.weightKg.toFixed(1)} kg
             </ThemedText>
-            <ThemedText style={[styles.deltaText, { color: theme.accent }]}>{Math.round(goalProgress * 100)}% verso l’obiettivo</ThemedText>
             <ThemedText style={styles.deltaText} themeColor="textTertiary">
               {currentUser.targetWeightKg} kg
             </ThemedText>
@@ -272,14 +271,6 @@ export default function ProgressScreen() {
 
       <View style={styles.logHeader}>
         <ThemedText style={styles.chartTitle}>Registrazioni</ThemedText>
-        <Pressable
-          onPress={() => {
-            setEditDate(undefined);
-            setWeightModalOpen(true);
-          }}
-          hitSlop={8}>
-          <ThemedText style={[styles.logAdd, { color: theme.accent }]}>Aggiungi</ThemedText>
-        </Pressable>
       </View>
       <FlatCard radius={CARD_RADIUS} style={styles.logCard}>
         {[...entries]
@@ -432,8 +423,14 @@ export default function ProgressScreen() {
         initialWeightKg={(editDate ? entries.find((e) => e.date === editDate)?.weightKg : undefined) ?? latest.weightKg}
         date={editDate}
         markedDates={entries.map((e) => e.date)}
+        initialTime={editDate ? entries.find((e) => e.date === editDate)?.time : undefined}
         onClose={() => setWeightModalOpen(false)}
-        onSave={(weightKg, date) => addWeightEntry(weightKg, date)}
+        onSave={(weightKg, date, time) => {
+          // Moving an edited weigh-in to another day replaces the old one instead of leaving a copy behind.
+          if (editDate && date && date !== editDate) removeEntry(editDate);
+          addWeightEntry(weightKg, date, time);
+        }}
+        onDelete={editDate ? () => removeEntry(editDate) : undefined}
       />
       <MeasurementInfoModal
         zone={infoZone}
@@ -603,11 +600,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  logAdd: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '700',
   },
   logCard: {
     overflow: 'hidden',

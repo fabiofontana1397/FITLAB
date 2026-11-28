@@ -34,6 +34,8 @@ export type BodyMetricSnapshot = {
   thighCm: number;
   restingHeartRate: number;
   sleepHours: number;
+  /** "HH:MM" the weigh-in was taken at, picked in "Data e ora". Optional: older rows have none. */
+  time?: string;
   /** Where this row came from — 'onboarding' rows are baseline candidates
    * (see isBaseline). Optional/undefined for rows written before this
    * column existed. */

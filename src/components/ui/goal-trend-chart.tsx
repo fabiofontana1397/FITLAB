@@ -1,8 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import {
+  Pressable,
+  ScrollView,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { AppText as Text } from '@/components/ui/app-text';
+import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayRange } from '@/lib/mock/dates';
 import { hapticSelection } from '@/lib/haptics';
@@ -24,6 +33,8 @@ export type GoalTrendChartProps = {
   dateGranularity: 'day' | 'month';
   width?: number;
   height?: number;
+  /** How many points fit the visible width; older ones are reached by scrolling left. */
+  visibleCount?: number;
   color: string;
   targetColor: string;
   axisColor: string;
@@ -82,7 +93,8 @@ function smoothPath(pts: XY[]): string {
   return d;
 }
 
-function buildChart(points: WeightPoint[], target: number | null | undefined, plotWidth: number, height: number) {
+/** `visibleCount` points fit the visible width; with more points the plot grows wider and scrolls sideways. */
+function buildChart(points: WeightPoint[], target: number | null | undefined, plotWidth: number, height: number, visibleCount: number) {
   const values = points.map((p) => p.value).filter((v): v is number => v != null);
   if (points.length === 0 || plotWidth <= 0) return null;
 
@@ -96,8 +108,11 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   const range = max - min || 1;
 
   const innerWidth = plotWidth - INSET_X * 2;
+  const scrolls = points.length > visibleCount;
+  const spacing = points.length <= 1 ? 0 : scrolls ? innerWidth / (visibleCount - 1) : innerWidth / (points.length - 1);
+  const contentWidth = scrolls ? INSET_X * 2 + (points.length - 1) * spacing : plotWidth;
   const plotHeight = height - PADDING_TOP - PADDING_BOTTOM;
-  const toX = (i: number) => (points.length === 1 ? plotWidth / 2 : INSET_X + (i / (points.length - 1)) * innerWidth);
+  const toX = (i: number) => (points.length === 1 ? plotWidth / 2 : INSET_X + i * spacing);
   const toY = (v: number) => PADDING_TOP + plotHeight * (1 - (v - min) / range);
 
   const xy = points.map((p, i) => (p.value == null ? null : { x: toX(i), y: toY(p.value), value: p.value, i })).filter((p): p is XY => p != null);
@@ -105,13 +120,14 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   const baseY = height - PADDING_BOTTOM;
   const area = xy.length > 1 ? `${line} L ${xy[xy.length - 1].x.toFixed(2)} ${baseY} L ${xy[0].x.toFixed(2)} ${baseY} Z` : '';
 
-  // A handful of evenly spaced day labels, always including the first and the last.
-  const step = Math.max(1, Math.ceil((points.length - 1) / (X_LABEL_COUNT - 1)));
+  // Evenly spaced day labels, counted back from the latest point so it is always labelled.
+  const windowCount = Math.min(points.length, visibleCount);
+  const step = Math.max(1, Math.ceil((windowCount - 1) / (X_LABEL_COUNT - 1)));
   const xIdx: number[] = [];
-  for (let i = 0; i < points.length; i += step) xIdx.push(i);
-  if (xIdx[xIdx.length - 1] !== points.length - 1) {
-    if (points.length - 1 - xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
-    xIdx.push(points.length - 1);
+  for (let i = points.length - 1; i >= 0; i -= step) xIdx.push(i);
+  if (!scrolls && xIdx[xIdx.length - 1] !== 0) {
+    if (xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
+    xIdx.push(0);
   }
   const xTicks = xIdx.map((i) => ({ x: toX(i), label: points[i].xLabel }));
   const yTicks = Array.from({ length: Y_TICK_COUNT }, (_, i) => {
@@ -119,7 +135,7 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
     return { y: toY(v), label: v.toFixed(1).replace('.', ',') };
   });
 
-  return { xy, line, area, baseY, toX, targetY: target != null ? toY(target) : null, xTicks, yTicks };
+  return { xy, line, area, baseY, toX, spacing, contentWidth, scrolls, targetY: target != null ? toY(target) : null, xTicks, yTicks };
 }
 
 /** "mar 27 ott" */
@@ -141,17 +157,19 @@ function formatMonthRange(startISO: string, endISO: string) {
   return `${month(start)} ${start.getFullYear()} - ${month(end)} ${end.getFullYear()}`;
 }
 
-/** Weight trend in the Health/Stocks look: the whole series fits the card (no sideways scroll), a smooth line over a soft
- * gradient, three hairline dashed gridlines, a few day labels, the goal as a dashed line with its pill, and the latest
- * weigh-in highlighted with a halo and its value. Touching and sliding along the plot moves a cursor that shows the
- * nearest day's weight. Labels are RN Text over the SVG (SVG text baselines differ between web, iOS and Android). */
-export function GoalTrendChart({ points, target, dateGranularity, width, height = 200, color, targetColor, axisColor, gridColor }: GoalTrendChartProps) {
+/** Weight trend in the Health/Stocks look: a smooth line over a soft gradient, three hairline dashed gridlines, a few day
+ * labels, the goal as a dashed line with its pill, and the latest weigh-in highlighted with a halo and its value.
+ * The last `visibleCount` points fill the card; older weigh-ins are reached by scrolling the plot to the left (it opens
+ * on the most recent ones). A tap on the plot pins the nearest weigh-in's value in a popup, which stays until the same
+ * point is tapped again. Labels are RN Text over the SVG (SVG text baselines differ between web, iOS and Android). */
+export function GoalTrendChart({ points, target, dateGranularity, width, height = 200, visibleCount = 14, color, targetColor, axisColor, gridColor }: GoalTrendChartProps) {
   const theme = useTheme();
   const [measuredWidth, setMeasuredWidth] = useState(width ?? 0);
   const containerWidth = width ?? measuredWidth;
   const plotWidth = Math.max(containerWidth - GUTTER_WIDTH, 0);
+  const windowSize = Math.max(visibleCount, 2);
 
-  const chart = useMemo(() => buildChart(points, target, plotWidth, height), [points, target, plotWidth, height]);
+  const chart = useMemo(() => buildChart(points, target, plotWidth, height, windowSize), [points, target, plotWidth, height, windowSize]);
 
   // Only a real change in width is committed, so sub-pixel onLayout jitter on web cannot loop.
   const lastWidth = useRef<number | null>(null);
@@ -163,31 +181,49 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
     setMeasuredWidth(w);
   };
 
-  // Scrubbing: the cursor snaps to the nearest logged point under the finger.
-  const [active, setActive] = useState<number | null>(null);
-  const activeRef = useRef<number | null>(null);
-  const pick = (e: GestureResponderEvent) => {
+  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows.
+  const scrollRef = useRef<ScrollView>(null);
+  const shownCount = useRef(0);
+  const onContentSizeChange = () => {
+    if (shownCount.current === points.length) return;
+    shownCount.current = points.length;
+    scrollRef.current?.scrollToEnd({ animated: false });
+  };
+
+  // Which points are on screen, for the period caption under the plot.
+  const [visibleRange, setVisibleRange] = useState<[number, number] | null>(null);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!chart || !chart.scrolls || chart.spacing <= 0) return;
+    const offset = e.nativeEvent.contentOffset.x;
+    const from = Math.max(0, Math.ceil((offset - INSET_X) / chart.spacing - 0.01));
+    const to = Math.min(points.length - 1, Math.floor((offset + plotWidth - INSET_X) / chart.spacing + 0.01));
+    setVisibleRange((prev) => (prev && prev[0] === from && prev[1] === to ? prev : [from, to]));
+  };
+
+  // Tap to pin the nearest weigh-in; tapping it again hides the popup. A drag scrolls the plot and never selects.
+  // Kept as the point's date, so a pinned popup survives new weigh-ins and vanishes if its own one is deleted.
+  const [activeDate, setActiveDate] = useState<string | null>(null);
+  const activeIdx = activeDate != null ? points.findIndex((p) => p.date === activeDate) : -1;
+  const active = activeIdx >= 0 ? activeIdx : null;
+  const onTap = (e: GestureResponderEvent) => {
     if (!chart || chart.xy.length === 0) return;
     const x = e.nativeEvent.locationX;
     let best = chart.xy[0];
     for (const p of chart.xy) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
-    if (activeRef.current !== best.i) {
-      activeRef.current = best.i;
-      setActive(best.i);
-      hapticSelection();
-    }
-  };
-  const release = () => {
-    activeRef.current = null;
-    setActive(null);
+    hapticSelection();
+    const date = points[best.i].date;
+    setActiveDate((prev) => (prev === date ? null : date));
   };
 
-  const first = points[0];
-  const last = points[points.length - 1];
+  const fromIdx = chart?.scrolls ? (visibleRange?.[0] ?? Math.max(points.length - windowSize, 0)) : 0;
+  const toIdx = chart?.scrolls ? (visibleRange?.[1] ?? points.length - 1) : points.length - 1;
+  const first = points[fromIdx];
+  const last = points[toIdx];
   const periodLabel = first && last ? (dateGranularity === 'day' ? formatDayRange(first.date, last.date) : formatMonthRange(first.date, last.date)) : '';
 
   const lastPoint = chart?.xy[chart.xy.length - 1];
   const activePoint = active != null ? chart?.xy.find((p) => p.i === active) : undefined;
+  const contentWidth = chart?.contentWidth ?? plotWidth;
   const labelFont = { fontSize: 11, lineHeight: 14, fontWeight: '500' as const, color: axisColor, fontVariant: ['tabular-nums' as const] };
 
   return (
@@ -203,82 +239,120 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
               ))}
             </View>
 
-            <View
-              style={{ width: plotWidth, height }}
-              onStartShouldSetResponder={() => true}
-              onMoveShouldSetResponder={() => true}
-              onResponderGrant={pick}
-              onResponderMove={pick}
-              onResponderRelease={release}
-              onResponderTerminate={release}
-              accessibilityLabel={lastPoint ? `Andamento peso, ultimo valore ${lastPoint.value.toFixed(1).replace('.', ',')} kg` : 'Andamento peso'}>
-              <Svg width={plotWidth} height={height}>
-                <Defs>
-                  <LinearGradient id="gtcFill" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={color} stopOpacity={0.32} />
-                    <Stop offset="0.6" stopColor={color} stopOpacity={0.08} />
-                    <Stop offset="1" stopColor={color} stopOpacity={0} />
-                  </LinearGradient>
-                  <LinearGradient id="gtcStroke" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor={color} stopOpacity={0.45} />
-                    <Stop offset="1" stopColor={color} stopOpacity={1} />
-                  </LinearGradient>
-                </Defs>
+            <View style={{ width: plotWidth, height }}>
+              <ScrollView
+                ref={scrollRef}
+                {...HorizontalScrollDefaults}
+                scrollEnabled={chart.scrolls}
+                onContentSizeChange={onContentSizeChange}
+                onScroll={onScroll}
+                scrollEventThrottle={32}
+                style={{ width: plotWidth, height }}
+                contentContainerStyle={{ width: contentWidth, height }}>
+                <View style={{ width: contentWidth, height }}>
+                  <Svg width={contentWidth} height={height} pointerEvents="none">
+                    <Defs>
+                      <LinearGradient id="gtcFill" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={color} stopOpacity={0.32} />
+                        <Stop offset="0.6" stopColor={color} stopOpacity={0.08} />
+                        <Stop offset="1" stopColor={color} stopOpacity={0} />
+                      </LinearGradient>
+                      <LinearGradient id="gtcStroke" x1="0" y1="0" x2="1" y2="0">
+                        <Stop offset="0" stopColor={color} stopOpacity={0.45} />
+                        <Stop offset="1" stopColor={color} stopOpacity={1} />
+                      </LinearGradient>
+                    </Defs>
 
-                {chart.yTicks.map((t, i) => (
-                  <Line key={i} x1={0} y1={t.y} x2={plotWidth} y2={t.y} stroke={gridColor} strokeWidth={1} strokeDasharray="1 5" strokeLinecap="round" />
-                ))}
+                    {chart.yTicks.map((t, i) => (
+                      <Line key={i} x1={0} y1={t.y} x2={contentWidth} y2={t.y} stroke={gridColor} strokeWidth={1} strokeDasharray="1 5" strokeLinecap="round" />
+                    ))}
 
-                {chart.targetY != null ? (
-                  <Line x1={0} y1={chart.targetY} x2={plotWidth} y2={chart.targetY} stroke={targetColor} strokeOpacity={0.8} strokeWidth={1.25} strokeDasharray="5 5" strokeLinecap="round" />
-                ) : null}
+                    {chart.targetY != null ? (
+                      <Line x1={0} y1={chart.targetY} x2={contentWidth} y2={chart.targetY} stroke={targetColor} strokeOpacity={0.8} strokeWidth={1.25} strokeDasharray="5 5" strokeLinecap="round" />
+                    ) : null}
 
-                {chart.area ? <Path d={chart.area} fill="url(#gtcFill)" /> : null}
-                {chart.line ? <Path d={chart.line} stroke="url(#gtcStroke)" strokeWidth={2.75} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
+                    {chart.area ? <Path d={chart.area} fill="url(#gtcFill)" /> : null}
+                    {chart.line ? <Path d={chart.line} stroke="url(#gtcStroke)" strokeWidth={2.75} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
 
-                {activePoint ? (
-                  <>
-                    <Line x1={activePoint.x} y1={PADDING_TOP - 8} x2={activePoint.x} y2={chart.baseY} stroke={axisColor} strokeOpacity={0.5} strokeWidth={1} />
-                    <Circle cx={activePoint.x} cy={activePoint.y} r={9} fill={color} fillOpacity={0.18} />
-                    <Circle cx={activePoint.x} cy={activePoint.y} r={4.5} fill={theme.backgroundElement} stroke={color} strokeWidth={2.5} />
-                  </>
-                ) : lastPoint ? (
-                  <>
-                    <Circle cx={lastPoint.x} cy={lastPoint.y} r={11} fill={color} fillOpacity={0.14} />
-                    <Circle cx={lastPoint.x} cy={lastPoint.y} r={6.5} fill={color} fillOpacity={0.28} />
-                    <Circle cx={lastPoint.x} cy={lastPoint.y} r={4} fill={color} />
-                  </>
-                ) : null}
+                    {lastPoint && lastPoint.i !== activePoint?.i ? (
+                      <>
+                        <Circle cx={lastPoint.x} cy={lastPoint.y} r={11} fill={color} fillOpacity={0.14} />
+                        <Circle cx={lastPoint.x} cy={lastPoint.y} r={6.5} fill={color} fillOpacity={0.28} />
+                        <Circle cx={lastPoint.x} cy={lastPoint.y} r={4} fill={color} />
+                      </>
+                    ) : null}
 
-                {/* Invisible full-size rect: the plot keeps receiving touches on web between the lines. */}
-                <Rect x={0} y={0} width={plotWidth} height={height} fill="transparent" />
-              </Svg>
+                    {activePoint ? (
+                      <>
+                        <Line x1={activePoint.x} y1={PADDING_TOP - 8} x2={activePoint.x} y2={chart.baseY} stroke={axisColor} strokeOpacity={0.5} strokeWidth={1} />
+                        <Circle cx={activePoint.x} cy={activePoint.y} r={9} fill={color} fillOpacity={0.18} />
+                        <Circle cx={activePoint.x} cy={activePoint.y} r={4.5} fill={theme.backgroundElement} stroke={color} strokeWidth={2.5} />
+                      </>
+                    ) : null}
+                  </Svg>
 
-              {chart.xTicks.map((t, i) => (
-                <Text key={i} style={[labelFont, { position: 'absolute', left: t.x - 20, width: 40, top: chart.baseY + 8, textAlign: 'center' }]}>
-                  {t.label}
-                </Text>
-              ))}
+                  {chart.xTicks.map((t, i) => (
+                    <Text key={i} pointerEvents="none" style={[labelFont, { position: 'absolute', left: t.x - 20, width: 40, top: chart.baseY + 8, textAlign: 'center' }]}>
+                      {t.label}
+                    </Text>
+                  ))}
 
-              {/* The latest weigh-in's value, above its dot (hidden while scrubbing). */}
-              {lastPoint && !activePoint ? (
-                <Text
-                  style={{
-                    position: 'absolute',
-                    left: Math.min(lastPoint.x - 30, plotWidth - 60),
-                    width: 60,
-                    top: lastPoint.y - 26,
-                    textAlign: lastPoint.x > plotWidth - 30 ? 'right' : 'center',
-                    fontSize: 12,
-                    lineHeight: 15,
-                    fontWeight: '700',
-                    color,
-                    fontVariant: ['tabular-nums'],
-                  }}>
-                  {lastPoint.value.toFixed(1).replace('.', ',')}
-                </Text>
-              ) : null}
+                  {/* The latest weigh-in's value, above its dot (hidden while it is the pinned point). */}
+                  {lastPoint && !activePoint ? (
+                    <Text
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        left: Math.min(lastPoint.x - 30, contentWidth - 60),
+                        width: 60,
+                        top: lastPoint.y - 26,
+                        textAlign: lastPoint.x > contentWidth - 30 ? 'right' : 'center',
+                        fontSize: 12,
+                        lineHeight: 15,
+                        fontWeight: '700',
+                        color,
+                        fontVariant: ['tabular-nums'],
+                      }}>
+                      {lastPoint.value.toFixed(1).replace('.', ',')}
+                    </Text>
+                  ) : null}
 
+                  {/* Transparent tap layer over the whole plot: a plain View, so locationX is always in plot coordinates.
+                   * Pressable cancels the tap as soon as the finger starts scrolling. */}
+                  <Pressable
+                    onPress={onTap}
+                    style={{ position: 'absolute', left: 0, top: 0, width: contentWidth, height }}
+                    accessibilityRole="button"
+                    accessibilityLabel={lastPoint ? `Andamento peso, ultimo valore ${lastPoint.value.toFixed(1).replace('.', ',')} kg` : 'Andamento peso'}
+                  />
+
+                  {activePoint ? (
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        left: Math.min(Math.max(activePoint.x - TIP_WIDTH / 2, 0), contentWidth - TIP_WIDTH),
+                        top: activePoint.y - TIP_HEIGHT - 14 < 0 ? activePoint.y + 14 : activePoint.y - TIP_HEIGHT - 14,
+                        width: TIP_WIDTH,
+                        height: TIP_HEIGHT,
+                        borderRadius: 12,
+                        backgroundColor: theme.surfacePopup,
+                        borderWidth: 1,
+                        borderColor: theme.borderStrong,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0px 6px 18px rgba(0,0,0,0.18)',
+                      }}>
+                      <Text style={{ fontSize: 14, lineHeight: 18, fontWeight: '800', color: theme.text, fontVariant: ['tabular-nums'] }}>
+                        {activePoint.value.toFixed(1).replace('.', ',')} kg
+                      </Text>
+                      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.textSecondary }}>{tipDate(points[activePoint.i].date)}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </ScrollView>
+
+              {/* The goal pill stays pinned to the left edge while the plot scrolls under it. */}
               {chart.targetY != null && target != null ? (
                 <View
                   pointerEvents="none"
@@ -297,30 +371,6 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                   <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', color: targetColor }}>
                     Obiettivo {String(target).replace('.', ',')} kg
                   </Text>
-                </View>
-              ) : null}
-
-              {activePoint ? (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    left: Math.min(Math.max(activePoint.x - TIP_WIDTH / 2, 0), plotWidth - TIP_WIDTH),
-                    top: activePoint.y - TIP_HEIGHT - 14 < 0 ? activePoint.y + 14 : activePoint.y - TIP_HEIGHT - 14,
-                    width: TIP_WIDTH,
-                    height: TIP_HEIGHT,
-                    borderRadius: 12,
-                    backgroundColor: theme.surfacePopup,
-                    borderWidth: 1,
-                    borderColor: theme.borderStrong,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0px 6px 18px rgba(0,0,0,0.18)',
-                  }}>
-                  <Text style={{ fontSize: 14, lineHeight: 18, fontWeight: '800', color: theme.text, fontVariant: ['tabular-nums'] }}>
-                    {activePoint.value.toFixed(1).replace('.', ',')} kg
-                  </Text>
-                  <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.textSecondary }}>{tipDate(points[activePoint.i].date)}</Text>
                 </View>
               ) : null}
             </View>

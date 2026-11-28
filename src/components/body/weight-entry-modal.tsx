@@ -23,16 +23,28 @@ export type WeightEntryModalProps = {
   date?: string;
   /** Days that already have a weigh-in, marked with a dot in the date picker. */
   markedDates?: string[];
+  /** "HH:MM" of the weigh-in being edited; a new one starts on the time the popup opens. */
+  initialTime?: string;
   onClose: () => void;
-  onSave: (weightKg: number, date?: string) => void;
+  onSave: (weightKg: number, date?: string, time?: string) => void;
+  /** Given when an existing weigh-in is being edited: shows "Elimina misurazione". */
+  onDelete?: () => void;
 };
 
 /** "Nuova misurazione": a sheet attached to the bottom edge, half the screen tall, with a horizontal ruler wheel
  * (drag it, or tap / hold − and + for 0.1 kg steps). The date and time default to the moment the popup opens. */
-export function WeightEntryModal({ visible, initialWeightKg, date, markedDates, onClose, onSave }: WeightEntryModalProps) {
+export function WeightEntryModal({ visible, initialWeightKg, date, markedDates, initialTime, onClose, onSave, onDelete }: WeightEntryModalProps) {
   return (
     <GlassPopup visible={visible} onClose={onClose}>
-      <WeightEntryForm initialWeightKg={initialWeightKg} date={date} markedDates={markedDates} onClose={onClose} onSave={onSave} />
+      <WeightEntryForm
+        initialWeightKg={initialWeightKg}
+        date={date}
+        markedDates={markedDates}
+        initialTime={initialTime}
+        onClose={onClose}
+        onSave={onSave}
+        onDelete={onDelete}
+      />
     </GlassPopup>
   );
 }
@@ -41,17 +53,25 @@ function WeightEntryForm({
   initialWeightKg,
   date,
   markedDates,
+  initialTime,
   onClose,
   onSave,
+  onDelete,
 }: {
   initialWeightKg: number;
   date?: string;
   markedDates?: string[];
+  initialTime?: string;
   onClose: () => void;
-  onSave: (weightKg: number, date?: string) => void;
+  onSave: (weightKg: number, date?: string, time?: string) => void;
+  onDelete?: () => void;
 }) {
   const theme = useTheme();
-  const [openedAt] = useState(() => new Date());
+  const [time, setTime] = useState(() => {
+    if (initialTime) return initialTime;
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
   const today = daysAgoISO(0);
   const [selectedDate, setSelectedDate] = useState(date ?? today);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -152,7 +172,6 @@ function WeightEntryForm({
   );
 
   const dateLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-  const timeLabel = openedAt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
   const padding = Math.max(viewport / 2 - STEP_PX / 2, 0);
 
@@ -229,7 +248,7 @@ function WeightEntryForm({
         <View style={{ flex: 1 }}>
           <ThemedText style={styles.dateTitle}>Data e ora</ThemedText>
           <ThemedText style={styles.dateValue} themeColor="textSecondary">
-            {dateLabel}, {timeLabel}
+            {dateLabel}, {time}
           </ThemedText>
         </View>
         <Icon name="chevronRight" size={18} color={theme.textTertiary} />
@@ -240,18 +259,34 @@ function WeightEntryForm({
         selectedDate={selectedDate}
         isDayMarked={(d) => markedDates?.includes(d) ?? false}
         onSelectDate={(d) => setSelectedDate(d > today ? today : d)}
+        time={time}
+        onTimeChange={setTime}
         onClose={() => setCalendarOpen(false)}
       />
 
       <Pressable
         onPress={() => {
-          onSave(Math.round(weight * 10) / 10, selectedDate);
+          onSave(Math.round(weight * 10) / 10, selectedDate, time);
           hapticSuccess();
           onClose();
         }}
         style={[styles.save, { backgroundColor: theme.accent }]}>
         <ThemedText style={styles.saveLabel}>Salva misurazione</ThemedText>
       </Pressable>
+
+      {onDelete ? (
+        <Pressable
+          onPress={() => {
+            onDelete();
+            hapticSuccess();
+            onClose();
+          }}
+          accessibilityRole="button"
+          hitSlop={6}
+          style={styles.delete}>
+          <ThemedText style={[styles.deleteLabel, { color: theme.danger }]}>Elimina misurazione</ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -376,6 +411,17 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  delete: {
+    marginTop: 6,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteLabel: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   saveLabel: {
     color: OnBrand.text,

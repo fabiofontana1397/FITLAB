@@ -12,10 +12,11 @@ export function weightDateGranularity(range: WeightRange): 'day' | 'month' {
   return range === 'anno' ? 'month' : 'day';
 }
 
-/** The last `count` days the user actually weighed in (a day's several
- * entries averaged), oldest first: only tracked days, so a gap of untracked
- * days never leaves the chart empty. Feeds the Progress page's "Andamento peso". */
-export function useRecentWeightSeries(bodyEntries: BodyMetricSnapshot[], count = 30): WeightPoint[] {
+/** The days the user actually weighed in (a day's several entries averaged),
+ * oldest first — the last `count` only when given, otherwise all of them: only
+ * tracked days, so a gap of untracked days never leaves the chart empty.
+ * Feeds the Progress page's weight chart. */
+export function useRecentWeightSeries(bodyEntries: BodyMetricSnapshot[], count?: number): WeightPoint[] {
   return useMemo<WeightPoint[]>(() => {
     const byDate = new Map<string, number[]>();
     for (const e of bodyEntries) {
@@ -25,7 +26,7 @@ export function useRecentWeightSeries(bodyEntries: BodyMetricSnapshot[], count =
     }
     return [...byDate.keys()]
       .sort()
-      .slice(-count)
+      .slice(count != null ? -count : 0)
       .map((date) => {
         const values = byDate.get(date) ?? [];
         return { xLabel: `${dayOfMonth(date)}`, value: Math.round((values.reduce((sum, v) => sum + v, 0) / values.length) * 10) / 10, date };
