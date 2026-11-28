@@ -10,6 +10,14 @@ export const WHEEL_ITEM_HEIGHT = 54;
 export const WHEEL_VISIBLE_ITEMS = 5;
 export const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
 
+/** "compact": a small wheel (shorter rows, three visible, smaller digits) for a secondary field such as the time
+ * under a calendar, where the regular wheel would outweigh the main content. */
+export type WheelSize = 'regular' | 'compact';
+const METRICS: Record<WheelSize, { item: number; visible: number; fontSize: number; lineHeight: number }> = {
+  regular: { item: WHEEL_ITEM_HEIGHT, visible: WHEEL_VISIBLE_ITEMS, fontSize: 34, lineHeight: 40 },
+  compact: { item: 38, visible: 3, fontSize: 22, lineHeight: 28 },
+};
+
 /** Quiet time after the last scroll event before the wheel accepts the row
  * under the band as the answer. React Native Web never fires
  * onMomentumScrollEnd or onScrollEndDrag (its ScrollView only emits
@@ -28,6 +36,7 @@ export type WheelColumnProps = {
   /** Parked on a value the user hasn't chosen yet: shown at low contrast. */
   dimmed?: boolean;
   width?: number;
+  size?: WheelSize;
   accessibilityLabel: string;
 };
 
@@ -35,9 +44,11 @@ export type WheelColumnProps = {
  * One column of an iOS-style wheel. Shared by the age picker and the meal-time
  * picker so both scroll, snap, tick and dim in exactly the same way.
  */
-export function WheelColumn({ labels, index, onIndexChange, dimmed = false, width = 110, accessibilityLabel }: WheelColumnProps) {
+export function WheelColumn({ labels, index, onIndexChange, dimmed = false, width = 110, size = 'regular', accessibilityLabel }: WheelColumnProps) {
+  const { item: ITEM, visible } = METRICS[size];
+  const HEIGHT = ITEM * visible;
   const scrollRef = useRef<Animated.ScrollView>(null);
-  const offset = useSharedValue(index * WHEEL_ITEM_HEIGHT);
+  const offset = useSharedValue(index * ITEM);
   const liveIndex = useSharedValue(index);
   const lastIndex = useRef<number | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,8 +77,8 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
   useEffect(() => {
     if (lastIndex.current === index) return;
     lastIndex.current = index;
-    scrollRef.current?.scrollTo({ y: index * WHEEL_ITEM_HEIGHT, animated: false });
-  }, [index]);
+    scrollRef.current?.scrollTo({ y: index * ITEM, animated: false });
+  }, [index, ITEM]);
 
   const scheduleCommit = useCallback((next: number) => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -77,7 +88,7 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
       offset.value = e.contentOffset.y;
-      const next = Math.round(e.contentOffset.y / WHEEL_ITEM_HEIGHT);
+      const next = Math.round(e.contentOffset.y / ITEM);
       if (next === liveIndex.value) return;
       liveIndex.value = next;
       runOnJS(scheduleCommit)(next);
@@ -86,33 +97,35 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
 
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
-    commit(Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM_HEIGHT));
+    commit(Math.round(e.nativeEvent.contentOffset.y / ITEM));
   };
 
   return (
     <Animated.ScrollView
       ref={scrollRef}
       showsVerticalScrollIndicator={false}
-      snapToInterval={WHEEL_ITEM_HEIGHT}
+      snapToInterval={ITEM}
       decelerationRate="fast"
       scrollEventThrottle={16}
       onScroll={onScroll}
       onMomentumScrollEnd={settle}
       onScrollEndDrag={settle}
       accessibilityLabel={accessibilityLabel}
-      contentContainerStyle={{ paddingVertical: (WHEEL_HEIGHT - WHEEL_ITEM_HEIGHT) / 2 }}
-      style={{ height: WHEEL_HEIGHT, width }}>
+      contentContainerStyle={{ paddingVertical: (HEIGHT - ITEM) / 2 }}
+      style={{ height: HEIGHT, width }}>
       {labels.map((label, i) => (
-        <WheelItem key={label} index={i} offset={offset} label={label} dimmed={dimmed} />
+        <WheelItem key={label} index={i} offset={offset} label={label} dimmed={dimmed} size={size} />
       ))}
     </Animated.ScrollView>
   );
 }
 
-function WheelItem({ index, offset, label, dimmed }: { index: number; offset: SharedValue<number>; label: string; dimmed: boolean }) {
+function WheelItem({ index, offset, label, dimmed, size }: { index: number; offset: SharedValue<number>; label: string; dimmed: boolean; size: WheelSize }) {
   const theme = useTheme();
+  const m = METRICS[size];
+  const ITEM = m.item;
   const style = useAnimatedStyle(() => {
-    const distance = Math.abs(offset.value / WHEEL_ITEM_HEIGHT - index);
+    const distance = Math.abs(offset.value / ITEM - index);
     return {
       opacity: Math.max(0.16, 1 - distance * 0.42) * (dimmed ? 0.45 : 1),
       transform: [{ scale: Math.max(0.74, 1 - distance * 0.14) }],
@@ -120,19 +133,20 @@ function WheelItem({ index, offset, label, dimmed }: { index: number; offset: Sh
   });
 
   return (
-    <Animated.View style={[styles.item, style]}>
-      <ThemedText style={[styles.itemText, { color: theme.text }]}>{label}</ThemedText>
+    <Animated.View style={[styles.item, { height: ITEM }, style]}>
+      <ThemedText style={[styles.itemText, { color: theme.text }, size === 'compact' && { fontSize: m.fontSize, lineHeight: m.lineHeight, letterSpacing: -0.4 }]}>{label}</ThemedText>
     </Animated.View>
   );
 }
 
 /** The band drawn behind the centre row of a wheel (or of a row of wheels). */
-export function WheelSelectionBand() {
+export function WheelSelectionBand({ size = 'regular' }: { size?: WheelSize } = {}) {
   const theme = useTheme();
+  const m = METRICS[size];
   return (
     <View
       pointerEvents="none"
-      style={[styles.band, { backgroundColor: theme.backgroundSelected, borderColor: theme.boxEdge }]}
+      style={[styles.band, { backgroundColor: theme.backgroundSelected, borderColor: theme.boxEdge }, size === 'compact' && { height: m.item, top: (m.item * m.visible - m.item) / 2, borderRadius: 12 }]}
     />
   );
 }
