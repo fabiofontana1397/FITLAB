@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { CountUpText } from '@/components/energy-guide/count-up-text';
 import { GlassPopup } from '@/components/glass/glass-popup';
-import { MonthTimeline, MonthWeeksProgress } from '@/components/plans/month-timeline';
+import { MonthPath } from '@/components/plans/month-timeline';
 import { Reveal } from '@/components/motion/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { CheckinInfoPopup } from '@/components/training/checkin-info-popup';
@@ -26,7 +26,6 @@ import { checkinUnlockedThroughMonth, useMonthlyCheckinStore } from '@/store/mon
 const DAY_MS = 86_400_000;
 const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((weekday) => ({ value: weekday, label: weekday }));
 
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 /** Monday-first weekday label of today, so the week opens on the day the person is living. */
 const todayLabel = () => WEEKDAY_LABELS[mondayIndex(new Date())];
 
@@ -83,8 +82,6 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
   // Read once on mount: `Date.now()` is impure, so it cannot be called while rendering.
   const [now] = useState(() => Date.now());
-  const start = new Date(plan.generatedAt);
-  const planFraction = clamp01((now - start.getTime()) / (total * 30 * DAY_MS));
 
   const month = plan.months.find((m) => m.monthIndex === selectedMonth) ?? plan.months[0];
   const unlockedThrough = checkinUnlockedThroughMonth(completedMonths);
@@ -151,59 +148,56 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
             </Pressable>
           </View>
 
-          <MonthTimeline
+          {/* Two months in view joined by the weeks of the first; the others scroll in from the right. */}
+          <MonthPath
             months={plan.months.map((m) => m.monthIndex)}
             current={currentMonth}
             selected={selectedMonth}
-            elapsedMonths={planFraction * total}
             onSelect={(m) => setSelectedMonth(m)}
             labels={plan.months.map((m) => planMonthName(plan.generatedAt, m.monthIndex))}
+            fractionOf={(m) => monthProgress(plan, m).fraction}
           />
 
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-          {/* The chosen month, on one line. */}
+          {/* The chosen month, right under its dot: name, then its title that opens on what it is and aims at. */}
           <View>
-          <Animated.View key={`month-${selectedMonth}`} entering={FadeIn.duration(300)} style={styles.monthRow}>
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                setMonthInfoOpen((v) => !v);
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: monthInfoOpen }}
-              accessibilityLabel={`Mese ${selectedMonth}: dettagli`}
-              style={({ pressed }) => [styles.monthMain, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <View style={styles.flex}>
-                <ThemedText style={styles.monthTitle} numberOfLines={2}>
-                  {month.title}
-                </ThemedText>
-                {monthSub ? (
-                  <ThemedText style={styles.caption} themeColor="textSecondary" numberOfLines={1}>
-                    {monthSub}
+            <Animated.View key={`month-${selectedMonth}`} entering={FadeInDown.duration(320)} style={styles.monthRow}>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  setMonthInfoOpen((v) => !v);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: monthInfoOpen }}
+                accessibilityLabel={`Mese ${selectedMonth}, ${month.title}: dettagli`}
+                style={({ pressed }) => [styles.monthMain, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <View style={styles.flex}>
+                  <ThemedText style={styles.monthEyebrow} themeColor="textSecondary" numberOfLines={1}>
+                    {`MESE ${selectedMonth}`}
+                    {monthSub ? <ThemedText style={styles.monthEyebrow} themeColor="textTertiary">{`  ·  ${monthSub.toUpperCase()}`}</ThemedText> : null}
                   </ThemedText>
-                ) : null}
-              </View>
-              <Icon name={monthInfoOpen ? 'chevronUp' : 'chevronDown'} size={16} color={theme.textTertiary} />
-            </Pressable>
-            <Pressable
-              onPress={() => setDownloadOpen(true)}
-              disabled={!unlocked}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
-              accessibilityState={{ disabled: !unlocked }}
-              style={({ pressed }) => [styles.iconButton, { opacity: !unlocked ? 0.35 : pressed ? 0.5 : 1 }]}
-            >
-              <Icon name="download" size={22} color={theme.text} />
-            </Pressable>
-          </Animated.View>
-
-            {/* The chosen month in its four weeks. */}
-            <View style={styles.weeksRow}>
-              <MonthWeeksProgress key={`weeks-${selectedMonth}`} daysElapsed={monthProgress(plan, selectedMonth).fraction * 30} />
-            </View>
+                  <View style={styles.titleLine}>
+                    <ThemedText style={[styles.monthTitle, styles.shrink]} numberOfLines={2}>
+                      {month.title}
+                    </ThemedText>
+                    <Animated.View style={{ transform: [{ rotate: monthInfoOpen ? '180deg' : '0deg' }] }}>
+                      <Icon name="chevronDown" size={15} color={theme.textTertiary} />
+                    </Animated.View>
+                  </View>
+                </View>
+              </Pressable>
+              <Pressable
+                onPress={() => setDownloadOpen(true)}
+                disabled={!unlocked}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
+                accessibilityState={{ disabled: !unlocked }}
+                style={({ pressed }) => [styles.iconButton, { opacity: !unlocked ? 0.3 : pressed ? 0.5 : 1 }]}
+              >
+                <Icon name="download" size={20} color={theme.text} />
+              </Pressable>
+            </Animated.View>
 
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
               <ThemedText style={styles.infoText} themeColor="textSecondary">
@@ -395,11 +389,10 @@ const styles = StyleSheet.create({
   stack: { gap: 12 },
   section: { marginTop: 16 },
   center: { textAlign: 'center' },
-  box: { padding: 14, gap: 12 },
+  box: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16, gap: 14 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   howButton: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
   howLabel: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
-  weeksRow: { marginTop: 10 },
   popupStrategy: { fontSize: 15, lineHeight: 20, fontWeight: '600', marginTop: -6 },
   popupSection: { gap: 4 },
   popupHeading: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
@@ -407,12 +400,14 @@ const styles = StyleSheet.create({
   caption: { fontSize: 13, lineHeight: 18 },
   captionStrong: { fontWeight: '700' },
   iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  divider: { height: StyleSheet.hairlineWidth },
   info: { gap: 8, paddingTop: 12 },
   infoText: { fontSize: 14, lineHeight: 20 },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  monthMain: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  monthTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 },
+  monthMain: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
+  monthTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600', letterSpacing: -0.3 },
+  monthEyebrow: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  shrink: { flexShrink: 1 },
   stats: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14 },
   stat: { alignItems: 'center', gap: 1 },
   statValue: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
