@@ -30,6 +30,8 @@ const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((weekday) => ({ value: weekday, label
 const todayLabel = () => WEEKDAY_LABELS[mondayIndex(new Date())];
 
 export type PlanStat = { icon: IconName; label: string; value: number; unit?: string };
+/** One figure of the month's summary panel: a label, a number, and what the number is. */
+export type MonthSummaryItem = { label: string; value: number; caption: string };
 
 export type PlanViewProps = {
   kind: 'training' | 'diet';
@@ -45,6 +47,8 @@ export type PlanViewProps = {
   phaseDetail: Record<PlanPhaseKind, string>;
   /** The numbers that sum up one month. */
   monthStats: (monthIndex: number) => PlanStat[];
+  /** The panel always shown under the chosen month (diet: basal metabolism and daily calories). */
+  monthSummary?: (monthIndex: number) => MonthSummaryItem[];
   /** What a day of a month contains: workouts or meals. */
   renderDay: (monthIndex: number, weekday: string) => ReactNode;
   /** Builds and shares the PDF of one month. */
@@ -66,7 +70,7 @@ export type PlanViewProps = {
  * and the chosen month (ring, name, download, check-in); descriptions, objectives and numbers sit behind a tap and
  * open by growing in place. Right under it comes the week of workouts or meals, which is what the page is for.
  */
-export function PlanView({ kind, plan, title, description, objective, phaseDetail, monthStats, renderDay, exportPdf, notice, footer, checkinPendingMonth, onCheckin, custom }: PlanViewProps) {
+export function PlanView({ kind, plan, title, description, objective, phaseDetail, monthStats, monthSummary, renderDay, exportPdf, notice, footer, checkinPendingMonth, onCheckin, custom }: PlanViewProps) {
   const theme = useTheme();
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
 
@@ -198,6 +202,26 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 <Icon name="download" size={20} color={theme.text} />
               </Pressable>
             </Animated.View>
+
+            {/* The month at a glance, always in view under its title. */}
+            {monthSummary && unlocked ? (
+              <Animated.View key={`summary-${selectedMonth}`} entering={FadeInDown.delay(60).duration(320)} style={[styles.summaryPanel, { backgroundColor: theme.backgroundElement }]}>
+                {monthSummary(selectedMonth).map((item, i) => (
+                  <View key={item.label} style={styles.summaryCellRow}>
+                    {i > 0 ? <View style={[styles.summaryRule, { backgroundColor: theme.border }]} /> : null}
+                    <View style={styles.summaryCell} accessible accessibilityLabel={`${item.label}: ${item.value} ${item.caption}`}>
+                      <ThemedText style={styles.summaryLabel} themeColor="textSecondary" numberOfLines={1}>
+                        {item.label}
+                      </ThemedText>
+                      <CountUpText value={item.value} play format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.summaryValue} />
+                      <ThemedText style={styles.summaryCaption} themeColor="textTertiary" numberOfLines={1}>
+                        {item.caption}
+                      </ThemedText>
+                    </View>
+                  </View>
+                ))}
+              </Animated.View>
+            ) : null}
 
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
               <ThemedText style={styles.infoText} themeColor="textSecondary">
@@ -408,6 +432,13 @@ const styles = StyleSheet.create({
   monthEyebrow: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
   shrink: { flexShrink: 1 },
+  summaryPanel: { flexDirection: 'row', marginTop: 12, paddingVertical: 12, borderRadius: 16, borderCurve: 'continuous' },
+  summaryCellRow: { flex: 1, flexDirection: 'row' },
+  summaryRule: { width: StyleSheet.hairlineWidth, marginVertical: 4 },
+  summaryCell: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
+  summaryLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.3 },
+  summaryValue: { fontSize: 19, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  summaryCaption: { fontSize: 11, lineHeight: 14 },
   stats: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14 },
   stat: { alignItems: 'center', gap: 1 },
   statValue: { fontSize: 16, lineHeight: 21, fontWeight: '700' },

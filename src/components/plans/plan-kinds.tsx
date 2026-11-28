@@ -3,13 +3,16 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { GlassSurface } from '@/components/glass/glass-surface';
 import { ExerciseSummaryCard, MealCard } from '@/components/plans/plan-day-cards';
-import { PlanView } from '@/components/plans/plan-view';
+import { PlanView, type MonthSummaryItem } from '@/components/plans/plan-view';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { InsightCard } from '@/components/ui/insight-card';
 import { Radius, Spacing } from '@/constants/theme';
+import { useHealthEnergy } from '@/hooks/use-health-energy';
 import { useTheme } from '@/hooks/use-theme';
+import { useUserContext } from '@/hooks/use-user-context';
+import { bmr } from '@/domain/energy';
 import type { Goal } from '@/lib/mock/types';
 import {
   DIET_GOAL_COPY,
@@ -203,7 +206,27 @@ export function TrainingPlanView({ plan, goal, checkinPendingMonth, onCheckin }:
 /** The Piani page for the nutrition plan. */
 export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: PlanActions & { plan: DietPlan; goal: Goal }) {
   const userName = useUserStore((s) => s.name);
+  const ctx = useUserContext();
+  const { calibration } = useHealthEnergy();
   const monthOf = (monthIndex: number) => plan.months.find((m) => m.monthIndex === monthIndex) ?? plan.months[0];
+  // The measured resting energy once the phone has 3 days of it, the Mifflin–St Jeor estimate until then.
+  const basal = Math.round(calibration?.restingKcal ?? bmr(ctx));
+
+  /** The month at a glance: basal metabolism, then the daily calories — split into training and rest days when they differ. */
+  const monthSummary = (monthIndex: number): MonthSummaryItem[] => {
+    const m = monthOf(monthIndex);
+    const avg = (days: typeof m.weeklySplit) => Math.round(days.reduce((sum, d) => sum + (d.calorieTarget ?? m.calorieTarget), 0) / days.length);
+    const on = m.weeklySplit.filter((d) => d.isTrainingDay);
+    const off = m.weeklySplit.filter((d) => !d.isTrainingDay);
+    const items: MonthSummaryItem[] = [{ label: 'Basale', value: basal, caption: 'kcal / giorno' }];
+    if (on.length > 0 && off.length > 0 && avg(on) !== avg(off)) {
+      items.push({ label: 'Allenamento', value: avg(on), caption: `kcal · ${on.length} gg/sett.` });
+      items.push({ label: 'Giorni off', value: avg(off), caption: `kcal · ${off.length} gg/sett.` });
+    } else {
+      items.push({ label: 'Da assumere', value: Math.round(m.calorieTarget), caption: 'kcal / giorno' });
+    }
+    return items;
+  };
 
   const exportPdf = async (monthIndex: number) => {
     const month = monthOf(monthIndex);
@@ -227,6 +250,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       description={plan.source === 'custom' ? 'La dieta che hai caricato: l’app la segue così com’è, senza modificarla.' : DIET_GOAL_COPY[goal].why}
       objective={DIET_GOAL_TEXT[goal]}
       phaseDetail={DIET_PHASE_DETAIL}
+      monthSummary={monthSummary}
       monthStats={(monthIndex) => {
         const m = monthOf(monthIndex);
         return [
