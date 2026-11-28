@@ -219,6 +219,8 @@ const PATH_SLOT = 50;
 const PATH_DOT = 34;
 /** How much of the next connector peeks in at the right edge, so it reads as scrollable. */
 const PEEK = 26;
+/** The plain line joining months that are not being lived. */
+const SHORT_LINK = 22;
 
 export type MonthPathProps = {
   months: number[];
@@ -238,18 +240,28 @@ export type MonthPathProps = {
  * to the left, right above its details.
  */
 export function MonthPath({ months, current, selected, onSelect, labels, fractionOf }: MonthPathProps) {
+  const theme = useTheme();
   const [width, setWidth] = useState(0);
   const scroll = useRef<ScrollView>(null);
-  const link = Math.max(60, width - 2 * PATH_SLOT - PEEK);
-  const step = PATH_SLOT + link;
+  const scrollX = useRef(0);
+  const currentIdx = Math.max(0, months.indexOf(current));
+  const weeksLink = Math.max(60, width - 2 * PATH_SLOT - PEEK);
+  // Only the month being lived shows its weeks; every other month is joined to the next by a short plain line.
+  const linkWidth = (i: number) => (i === currentIdx ? weeksLink : SHORT_LINK);
+  const xs = months.map((_, i) => {
+    let x = 0;
+    for (let j = 0; j < i; j++) x += PATH_SLOT + linkWidth(j);
+    return x;
+  });
   const indexOf = (m: number) => Math.max(0, months.indexOf(m));
-  const maxIndex = Math.max(0, months.length - 2);
-  const offsetFor = (m: number) => Math.min(indexOf(m), maxIndex) * step;
 
-  // Bring the chosen month to the left once the width is known, and every time it changes.
+  // Open on the month being lived; when another month is chosen, scroll only as far as needed to show it whole.
   useEffect(() => {
     if (width === 0) return;
-    scroll.current?.scrollTo({ x: offsetFor(selected), animated: true });
+    const x = xs[indexOf(selected)] ?? 0;
+    const left = scrollX.current;
+    if (x < left) scroll.current?.scrollTo({ x, animated: true });
+    else if (x + PATH_SLOT > left + width) scroll.current?.scrollTo({ x: x + PATH_SLOT + 12 - width, animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, width]);
 
@@ -261,8 +273,12 @@ export function MonthPath({ months, current, selected, onSelect, labels, fractio
           horizontal
           showsHorizontalScrollIndicator={false}
           decelerationRate="fast"
-          snapToOffsets={months.slice(0, maxIndex + 1).map((_, i) => i * step)}
-          contentOffset={{ x: offsetFor(selected), y: 0 }}
+          snapToOffsets={xs}
+          contentOffset={{ x: xs[currentIdx] ?? 0, y: 0 }}
+          onScroll={(e) => {
+            scrollX.current = e.nativeEvent.contentOffset.x;
+          }}
+          scrollEventThrottle={32}
           contentContainerStyle={{ paddingRight: PEEK }}
         >
           {months.map((m, i) => {
@@ -281,7 +297,15 @@ export function MonthPath({ months, current, selected, onSelect, labels, fractio
                     onSelect(m);
                   }}
                 />
-                {i < months.length - 1 ? <PathLink width={link} fraction={fractionOf(m)} delay={i * 90} /> : null}
+                {i < months.length - 1 ? (
+                  i === currentIdx ? (
+                    <PathLink width={weeksLink} fraction={fractionOf(m)} delay={i * 90} />
+                  ) : (
+                    <View style={styles.shortLink}>
+                      <View style={[styles.shortLine, { backgroundColor: i < currentIdx ? ACCENT_RAMP[1] : theme.backgroundElement }]} />
+                    </View>
+                  )
+                ) : null}
               </View>
             );
           })}
@@ -426,5 +450,7 @@ const styles = StyleSheet.create({
   pathGlow: { position: 'absolute', width: PATH_DOT + 6, height: PATH_DOT + 6, borderRadius: (PATH_DOT + 6) / 2 },
   pathDot: { width: PATH_DOT, height: PATH_DOT, borderRadius: PATH_DOT / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pathLabel: { fontSize: 12, lineHeight: 15, letterSpacing: 0.2 },
+  shortLink: { width: SHORT_LINK, height: PATH_SLOT, justifyContent: 'center', paddingHorizontal: 3 },
+  shortLine: { height: 2, borderRadius: 1 },
   link: { flexDirection: 'row', gap: 4, height: PATH_SLOT, alignItems: 'center', paddingHorizontal: 6 },
 });
