@@ -55,7 +55,7 @@ export const POSE_ORDER: BodyPhotoPose[] = ['frontRelaxed', 'sideRightRelaxed', 
 type BodyState = {
   entries: BodyMetricSnapshot[];
   photos: BodyPhoto[];
-  addWeightEntry: (weightKg: number, date?: string) => void;
+  addWeightEntry: (weightKg: number, date?: string, time?: string) => void;
   resetStartingWeight: (weightKg: number, date?: string) => void;
   /** Deletes the weigh-in of a day (swipe left on the Progressi list). */
   removeEntry: (date: string) => void;
@@ -85,14 +85,14 @@ export const useBodyStore = create<BodyState>()(
       entries: [],
       photos: [],
 
-      addWeightEntry: (weightKg, date = daysAgoISO(0)) => {
+      addWeightEntry: (weightKg, date = daysAgoISO(0), time) => {
         set((state) => {
           const last = state.entries[state.entries.length - 1] ?? EMPTY_SNAPSHOT;
           const existingIndex = state.entries.findIndex((e) => e.date === date);
-          const nextEntry: BodyMetricSnapshot = { ...last, date, weightKg };
+          const nextEntry: BodyMetricSnapshot = { ...last, date, weightKg, time };
           if (existingIndex >= 0) {
             const entries = [...state.entries];
-            entries[existingIndex] = { ...entries[existingIndex], weightKg };
+            entries[existingIndex] = { ...entries[existingIndex], weightKg, time: time ?? entries[existingIndex].time };
             return { entries };
           }
           return { entries: [...state.entries, nextEntry] };
