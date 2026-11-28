@@ -218,12 +218,38 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
     const avg = (days: typeof m.weeklySplit) => Math.round(days.reduce((sum, d) => sum + (d.calorieTarget ?? m.calorieTarget), 0) / days.length);
     const on = m.weeklySplit.filter((d) => d.isTrainingDay);
     const off = m.weeklySplit.filter((d) => !d.isTrainingDay);
-    const items: MonthSummaryItem[] = [{ label: 'Basale', value: basal, caption: 'kcal / giorno' }];
+    const items: MonthSummaryItem[] = [
+      {
+        label: 'BMC',
+        value: basal,
+        caption: 'kcal / giorno',
+        title: 'BMC · Metabolismo basale',
+        info: 'Le calorie che il tuo corpo brucia a riposo, solo per le funzioni vitali. È la base da cui il piano calcola quanto mangiare.',
+      },
+    ];
     if (on.length > 0 && off.length > 0 && avg(on) !== avg(off)) {
-      items.push({ label: 'Allenamento', value: avg(on), caption: `kcal · ${on.length} gg/sett.` });
-      items.push({ label: 'Giorni off', value: avg(off), caption: `kcal · ${off.length} gg/sett.` });
+      items.push({
+        label: 'Giorni on',
+        value: avg(on),
+        caption: `kcal · ${on.length} gg/sett.`,
+        title: 'Giorni on',
+        info: 'Le calorie da assumere nei giorni in cui ti alleni: un po’ di più, per sostenere l’allenamento e il recupero.',
+      });
+      items.push({
+        label: 'Giorni off',
+        value: avg(off),
+        caption: `kcal · ${off.length} gg/sett.`,
+        title: 'Giorni off',
+        info: 'Le calorie da assumere nei giorni di riposo: un po’ di meno, perché senza allenamento il corpo consuma meno energia.',
+      });
     } else {
-      items.push({ label: 'Da assumere', value: Math.round(m.calorieTarget), caption: 'kcal / giorno' });
+      items.push({
+        label: 'Da assumere',
+        value: Math.round(m.calorieTarget),
+        caption: 'kcal / giorno',
+        title: 'Calorie da assumere',
+        info: 'Le calorie da assumere ogni giorno di questo mese, uguali nei giorni di allenamento e di riposo.',
+      });
     }
     return items;
   };

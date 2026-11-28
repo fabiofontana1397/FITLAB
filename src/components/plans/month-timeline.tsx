@@ -1,10 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import Animated, {
   Easing,
-  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -195,7 +193,7 @@ function WeekSegment({ index, fill, running, bare, delay = 0 }: { index: number;
   return (
     <View style={styles.week} accessible accessibilityLabel={`Settimana ${index + 1}, ${fill >= 1 ? 'conclusa' : running ? 'in corso' : 'da iniziare'}`}>
       <View style={[styles.weekTrack, bare && styles.weekTrackBare, { backgroundColor: theme.backgroundElement }]} onLayout={onLayout}>
-        <Animated.View style={[styles.weekFill, { backgroundColor: running ? undefined : theme.text }, fillStyle]}>
+        <Animated.View style={[styles.weekFill, { backgroundColor: running ? undefined : ACCENT_RAMP[1] }, fillStyle]}>
           {running ? <LinearGradient colors={ACCENT_RAMP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
           {running ? (
             <Animated.View pointerEvents="none" style={[styles.sweep, sweepStyle]}>
@@ -219,11 +217,8 @@ function WeekSegment({ index, fill, running, bare, delay = 0 }: { index: number;
 
 const PATH_SLOT = 50;
 const PATH_DOT = 34;
-const ARC_R = 23;
-const ARC_C = 2 * Math.PI * ARC_R;
 /** How much of the next connector peeks in at the right edge, so it reads as scrollable. */
 const PEEK = 26;
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export type MonthPathProps = {
   months: number[];
@@ -281,7 +276,6 @@ export function MonthPath({ months, current, selected, onSelect, labels, fractio
                   fullLabel={labels[i] ?? `Mese ${m}`}
                   state={state}
                   selected={m === selected}
-                  fraction={fractionOf(m)}
                   onPress={() => {
                     hapticSelection();
                     onSelect(m);
@@ -321,7 +315,6 @@ function PathDot({
   fullLabel,
   state,
   selected,
-  fraction,
   onPress,
 }: {
   index: number;
@@ -330,7 +323,6 @@ function PathDot({
   fullLabel: string;
   state: 'done' | 'running' | 'locked';
   selected: boolean;
-  fraction: number;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -345,15 +337,7 @@ function PathDot({
   }, [index, reduceMotion, enter]);
   const dotStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, enter.value * 1.5), transform: [{ scale: 0.4 + 0.6 * enter.value }] }));
 
-  // The month being lived: its progress draws around it as a thin arc, then a soft glow breathes behind it.
-  const arc = useSharedValue(reduceMotion ? fraction : 0);
-  useEffect(() => {
-    if (!running) return;
-    const target = Math.max(0.04, fraction);
-    arc.set(reduceMotion ? target : withDelay(350, withTiming(target, { duration: 1100, easing: Easing.out(Easing.cubic) })));
-  }, [running, fraction, reduceMotion, arc]);
-  const arcProps = useAnimatedProps(() => ({ strokeDashoffset: ARC_C * (1 - arc.value) }));
-
+  // The month being lived: a soft glow breathes behind it.
   const breath = useSharedValue(0);
   useEffect(() => {
     if (!running || reduceMotion) return;
@@ -385,21 +369,6 @@ function PathDot({
         {running ? (
           <>
             <Animated.View pointerEvents="none" style={[styles.pathGlow, { backgroundColor: ACCENT_RAMP[1] }, glowStyle]} />
-            <Svg width={PATH_SLOT} height={PATH_SLOT} style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Circle cx={PATH_SLOT / 2} cy={PATH_SLOT / 2} r={ARC_R} stroke={theme.backgroundElement} strokeWidth={2} fill="none" />
-              <AnimatedCircle
-                cx={PATH_SLOT / 2}
-                cy={PATH_SLOT / 2}
-                r={ARC_R}
-                stroke={ACCENT_RAMP[1]}
-                strokeWidth={2}
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={ARC_C}
-                animatedProps={arcProps}
-                transform={`rotate(-90 ${PATH_SLOT / 2} ${PATH_SLOT / 2})`}
-              />
-            </Svg>
           </>
         ) : null}
         <Animated.View style={dotStyle}>

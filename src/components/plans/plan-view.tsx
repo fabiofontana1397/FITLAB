@@ -31,7 +31,7 @@ const todayLabel = () => WEEKDAY_LABELS[mondayIndex(new Date())];
 
 export type PlanStat = { icon: IconName; label: string; value: number; unit?: string };
 /** One figure of the month's summary panel: a label, a number, and what the number is. */
-export type MonthSummaryItem = { label: string; value: number; caption: string };
+export type MonthSummaryItem = { label: string; value: number; caption: string; title: string; info: string };
 
 export type PlanViewProps = {
   kind: 'training' | 'diet';
@@ -83,6 +83,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [checkinInfoOpen, setCheckinInfoOpen] = useState(false);
+  const [summaryInfo, setSummaryInfo] = useState<MonthSummaryItem | null>(null);
 
   // Read once on mount: `Date.now()` is impure, so it cannot be called while rendering.
   const [now] = useState(() => Date.now());
@@ -209,7 +210,15 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 {monthSummary(selectedMonth).map((item, i) => (
                   <View key={item.label} style={styles.summaryCellRow}>
                     {i > 0 ? <View style={[styles.summaryRule, { backgroundColor: theme.border }]} /> : null}
-                    <View style={styles.summaryCell} accessible accessibilityLabel={`${item.label}: ${item.value} ${item.caption}`}>
+                    <Pressable
+                      onPress={() => {
+                        hapticSelection();
+                        setSummaryInfo(item);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.label}: ${item.value} ${item.caption}. Cosa significa`}
+                      style={({ pressed }) => [styles.summaryCell, { opacity: pressed ? 0.55 : 1 }]}
+                    >
                       <ThemedText style={styles.summaryLabel} themeColor="textSecondary" numberOfLines={1}>
                         {item.label}
                       </ThemedText>
@@ -217,7 +226,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                       <ThemedText style={styles.summaryCaption} themeColor="textTertiary" numberOfLines={1}>
                         {item.caption}
                       </ThemedText>
-                    </View>
+                    </Pressable>
                   </View>
                 ))}
               </Animated.View>
@@ -331,6 +340,16 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
           </ThemedText>
         </View>
         <PrimaryButton label="Ho capito" onPress={() => setPlanInfoOpen(false)} />
+      </GlassPopup>
+
+      <GlassPopup visible={summaryInfo != null} onClose={() => setSummaryInfo(null)} style={styles.popup}>
+        <ThemedText type="subtitle" style={styles.center}>
+          {summaryInfo?.title}
+        </ThemedText>
+        <ThemedText style={[styles.infoText, styles.center]} themeColor="textSecondary">
+          {summaryInfo?.info}
+        </ThemedText>
+        <PrimaryButton label="Ho capito" onPress={() => setSummaryInfo(null)} />
       </GlassPopup>
 
       <CheckinInfoPopup visible={checkinInfoOpen} onClose={() => setCheckinInfoOpen(false)} monthIndex={selectedMonth} daysLeft={daysLeft} endDate={monthEndLabel} />
