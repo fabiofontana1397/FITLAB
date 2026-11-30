@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AppTextInput } from '@/components/ui/app-text';
 import { Icon } from '@/components/ui/icon';
 import { ListGroup, ListRow } from '@/components/ui/list-group';
 import { PrimaryButton } from '@/components/ui/primary-button';
@@ -148,7 +149,7 @@ function TimeRow({ label, value, disabled, onChange }: { label: string; value: s
       <ThemedText type="default" style={styles.timeLabel}>
         {label}
       </ThemedText>
-      <TextInput
+      <AppTextInput
         accessibilityLabel={`Orario ${label}`}
         value={value}
         onChangeText={onChange}
