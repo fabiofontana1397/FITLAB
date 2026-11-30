@@ -1,10 +1,13 @@
 import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect, useRef, type ComponentProps } from 'react';
+import { useFonts } from 'expo-font';
+import { Platform } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { WebChrome } from '@/components/web-chrome';
+import { APP_FONT_FILES } from '@/constants/fonts';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
@@ -146,9 +149,18 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   const stackScreenOptions = useStackScreenOptions();
   useHandleAuthRedirect();
+  // Inter (the app typeface): the splash stays up until it is loaded, so no
+  // screen ever draws in the system font first. If loading fails the app
+  // still opens, on the system font. On the web the page renders at once
+  // (static rendering needs the markup) and the font swaps in when ready.
+  const [fontsLoaded, fontError] = useFonts(APP_FONT_FILES);
+  const fontsReady = Platform.OS === 'web' || fontsLoaded || fontError != null;
 
   useEffect(() => {
-    SplashScreen.hideAsync();
+    if (fontsReady) SplashScreen.hideAsync();
+  }, [fontsReady]);
+
+  useEffect(() => {
     const unsubscribeAuth = initAuthListener();
     const unsubscribeLifecycle = initSupabaseAuthLifecycle();
     return () => {
@@ -156,6 +168,8 @@ export default function RootLayout() {
       unsubscribeLifecycle();
     };
   }, []);
+
+  if (!fontsReady) return null;
 
   return (
     // Needed by the gestures that run on the UI thread (the card decks in Ricette and Allenamento veloce).
