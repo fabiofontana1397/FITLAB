@@ -2,7 +2,9 @@ import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } 
 import { useEffect, useRef, type ComponentProps } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+
+import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
 
 import { WebChrome } from '@/components/web-chrome';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -26,6 +28,8 @@ import { useTrainingSwapStore } from '@/store/training-swap-store';
 import { useUserStore } from '@/store/user-store';
 
 SplashScreen.preventAutoHideAsync();
+// If anything ever hides the native splash with an animation, keep it a soft fade rather than a cut.
+SplashScreen.setOptions({ duration: 300, fade: true });
 
 // Routes reachable without an account — every other route (including deep
 // links like /onboarding or /profile opened directly, bypassing "/") must
@@ -33,6 +37,21 @@ SplashScreen.preventAutoHideAsync();
 const PUBLIC_ROUTES = new Set(['/welcome', '/login', '/register', '/forgot-password', '/reset-password', '/legal']);
 // Reachable while the consent is still missing: the consent screen itself and the legal texts it links to.
 const CONSENT_ROUTES = new Set(['/consent', '/legal']);
+
+/**
+ * True once the first real screen can render: the same conditions AuthGate waits on before it stops returning
+ * null. Until then the launch overlay keeps the logo on screen, so the user never sees a blank frame.
+ */
+function useAppReady(): boolean {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authLoading = useAuthStore((s) => s.isLoading);
+  const appHydrated = useStoreHydrated(useAppStore);
+  const consentHydrated = useStoreHydrated(useConsentStore);
+  const consentStatus = useConsentStore((s) => s.status);
+  if (authLoading || !appHydrated || !consentHydrated) return false;
+  if (isAuthenticated && consentStatus === 'unknown') return false;
+  return true;
+}
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -145,10 +164,12 @@ function useStackScreenOptions(): StackScreenOptions {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const stackScreenOptions = useStackScreenOptions();
+  const appReady = useAppReady();
+  const launch = useLaunchReveal();
   useHandleAuthRedirect();
 
+  // The native splash is no longer hidden here: LaunchOverlay takes over from it and stays until the app is ready.
   useEffect(() => {
-    SplashScreen.hideAsync();
     const unsubscribeAuth = initAuthListener();
     const unsubscribeLifecycle = initSupabaseAuthLifecycle();
     return () => {
@@ -161,6 +182,7 @@ export default function RootLayout() {
     // Needed by the gestures that run on the UI thread (the card decks in Ricette and Allenamento veloce).
     <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <Animated.View style={[{ flex: 1 }, launch.style]}>
       <AuthGate>
         <Stack screenOptions={stackScreenOptions}>
           <Stack.Screen name="(tabs)" />
@@ -196,7 +218,9 @@ export default function RootLayout() {
           <Stack.Screen name="training-progress" options={{ presentation: 'modal' }} />
         </Stack>
       </AuthGate>
+      </Animated.View>
       <WebChrome />
+      <LaunchOverlay ready={appReady} onReveal={launch.reveal} />
     </ThemeProvider>
     </GestureHandlerRootView>
   );

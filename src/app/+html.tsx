@@ -13,6 +13,9 @@ const ICON_VERSION = '5';
 const PAGE_BACKGROUND_CSS = `
 html,body{background-color:${PageBackground.light}}
 @media (prefers-color-scheme:dark){html,body{background-color:${PageBackground.dark}}}
+#launch{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background-color:${PageBackground.light}}
+#launch img{width:180px;height:auto;display:block}
+@media (prefers-color-scheme:dark){#launch{background-color:${PageBackground.dark}}}
 `;
 
 export default function Root({ children }: PropsWithChildren) {
@@ -41,7 +44,18 @@ export default function Root({ children }: PropsWithChildren) {
         <ScrollViewStyleReset />
         <style id="page-background" dangerouslySetInnerHTML={{ __html: PAGE_BACKGROUND_CSS }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {/* The logo from the very first frame, before any JS has loaded: the Home Screen web app has no native
+            splash. Same colour, logo and size as LaunchOverlay (components/motion/launch-overlay.tsx), which
+            removes this element as soon as it is on screen and then plays the opening. */}
+        <div id="launch" aria-hidden="true">
+          <picture>
+            <source srcSet="/splash-logo-dark.png" media="(prefers-color-scheme: dark)" />
+            <img src="/splash-logo.png" alt="" />
+          </picture>
+        </div>
+        {children}
+      </body>
     </html>
   );
 }
