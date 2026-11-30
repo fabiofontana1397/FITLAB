@@ -30,9 +30,15 @@ import { PageBackground } from '@/constants/page-background';
  *
  * The background is the app's own page colour (PageBackground), so the native
  * splash, this overlay and the first screen share one colour and the lift is
- * the only thing that moves. On the Home Screen web app there is no native
- * splash: +html.tsx draws the same logo in the static HTML instead, and this
- * overlay replaces it the same way.
+ * the only thing that moves.
+ *
+ * Web (the Home Screen bookmark) works differently, for smoothness: there is
+ * no UI thread there, so Reanimated would animate on the JS thread exactly
+ * while the app is busiest (first render, store syncs) — that is what made the
+ * opening stutter. On the web the logo is the static element in +html.tsx and
+ * the whole opening is plain CSS (opacity and transform only, which the
+ * browser runs on the compositor even while JS is busy); this component only
+ * adds the class that starts it, and draws nothing itself.
  *
  * The overlay follows the *system* appearance, not the in-app one, because
  * that is what the native splash can follow; the app underneath already uses
@@ -63,7 +69,41 @@ type Props = {
   onReveal: () => void;
 };
 
-export function LaunchOverlay({ ready, onReveal }: Props) {
+const IS_WEB = Platform.OS === 'web';
+
+export function LaunchOverlay(props: Props) {
+  return IS_WEB ? <WebLaunch ready={props.ready} /> : <NativeLaunch {...props} />;
+}
+
+/** Starts the CSS opening of the static #launch element (see +html.tsx) and removes it once it has faded. */
+function WebLaunch({ ready }: { ready: boolean }) {
+  useEffect(() => {
+    if (!ready) return;
+    const el = document.getElementById('launch');
+    if (!el) return;
+    // Measured from page load, not from this mount: the static logo has been on screen since the first frame.
+    const wait = Math.max(0, MIN_VISIBLE_MS - performance.now());
+    let raf = 0;
+    const t = setTimeout(() => {
+      // Two frames: let the first screen actually paint under the logo before it lifts.
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          el.classList.add('out');
+          const remove = () => el.remove();
+          el.addEventListener('transitionend', (e) => e.target === el && remove());
+          setTimeout(remove, 1500); // in case transitionend never fires (tab in background)
+        });
+      });
+    }, wait);
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [ready]);
+  return null;
+}
+
+function NativeLaunch({ ready, onReveal }: Props) {
   const scheme = useSystemColorScheme();
   const dark = scheme === 'dark';
   const reduceMotion = useReducedMotion();
@@ -132,12 +172,8 @@ export function LaunchOverlay({ ready, onReveal }: Props) {
     <View
       pointerEvents={ready ? 'none' : 'auto'}
       style={StyleSheet.absoluteFill}
-      // Our copy of the splash is on screen: the native one (or, on the web, the static copy in +html.tsx) can go,
-      // nobody will see the swap.
-      onLayout={() => {
-        SplashScreen.hide();
-        if (Platform.OS === 'web') document.getElementById('launch')?.remove();
-      }}
+      // Our copy of the splash is on screen: the native one can go, nobody will see the swap.
+      onLayout={() => SplashScreen.hide()}
       accessible
       accessibilityLabel="FitLab"
     >
@@ -167,16 +203,24 @@ const styles = StyleSheet.create({
  */
 export function useLaunchReveal() {
   const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(IS_WEB ? 1 : 0);
 
   const reveal = useCallback(() => {
+    if (IS_WEB) return;
     progress.set(withDelay(reduceMotion ? 0 : 180, withTiming(1, { duration: reduceMotion ? 1 : 620, easing: EASE_OUT })));
   }, [reduceMotion, progress]);
 
-  const style = useAnimatedStyle(() => ({
-    opacity: 0.6 + 0.4 * progress.value,
-    transform: [{ scale: 0.965 + 0.035 * progress.value }],
-  }));
+  // Native only. On the web a transform on the root would make the whole app one huge layer to re-composite every
+  // frame, and (even at scale 1) turn every position:fixed sheet into one positioned against the root instead of the
+  // screen — so there the app simply sits still under the CSS opening.
+  const style = useAnimatedStyle(() =>
+    IS_WEB
+      ? {}
+      : {
+          opacity: 0.6 + 0.4 * progress.value,
+          transform: [{ scale: 0.965 + 0.035 * progress.value }],
+        },
+  );
 
   return { style, reveal };
 }
