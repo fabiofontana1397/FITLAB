@@ -18,7 +18,8 @@ import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store'
 import { useUserStore } from '@/store/user-store';
 import CalorieWidget from '@/widgets/calorie-widget';
 import { buildCalorieWidgetProps } from '@/widgets/calorie-widget-snapshot';
-import { CALORIE_WIDGET_OFF, type CalorieWidgetProps } from '@/widgets/calorie-widget-types';
+import { publishWidgetTimeline, type WidgetEntry } from '@/widgets/widget-publish';
+import { CALORIE_WIDGET_OFF } from '@/widgets/calorie-widget-types';
 
 /** The widget's timeline steps forward every quarter of an hour, as the burned kcal on Home do (use-elapsed-hours). */
 const STEP_MINUTES = 15;
@@ -32,16 +33,15 @@ const STEP_MINUTES = 15;
  * quarter of an hour until midnight (the balance recomputed for each), then an empty ring for the new day.
  *
  * Switched off in Impostazioni (or signed out), the widget only asks to be switched on.
+ *
+ * The same timeline also goes to Supabase (widget_snapshots), where Scriptable reads it: that is the widget for the
+ * web version (Safari bookmark), which can't have a native one.
  */
 export function WidgetSync() {
-  if (Platform.OS !== 'ios') return null;
-  return <WidgetSyncIos />;
-}
-
-function WidgetSyncIos() {
   const enabled = useAppStore((s) => s.widgetEnabled);
   const hasOnboarded = useAppStore((s) => s.hasOnboarded);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const active = enabled && isAuthenticated && hasOnboarded;
 
   const currentUser = useUserStore();
@@ -61,9 +61,10 @@ function WidgetSyncIos() {
   const { weeklyGoalKcal: tomorrowWeeklyGoalKcal } = useWeeklyEnergy(tomorrow);
 
   const lastSent = useRef<string | null>(null);
+  const lastPublished = useRef<string | null>(null);
 
   useEffect(() => {
-    let entries: { date: Date; props: CalorieWidgetProps }[];
+    let entries: WidgetEntry[];
 
     if (!active) {
       entries = [{ date: new Date(), props: CALORIE_WIDGET_OFF }];
@@ -124,14 +125,29 @@ function WidgetSyncIos() {
 
     // Only reload the widget when what it shows has really changed (WidgetKit budgets reloads).
     const key = JSON.stringify(entries.map((e) => e.props));
-    if (key === lastSent.current) return;
-    lastSent.current = key;
-    try {
-      CalorieWidget.updateTimeline(entries);
-    } catch {
-      // A missing widget extension (e.g. an old dev build) must never break the app.
+    if (Platform.OS === 'ios' && key !== lastSent.current) {
+      lastSent.current = key;
+      try {
+        CalorieWidget.updateTimeline(entries);
+      } catch {
+        // A missing widget extension (e.g. an old dev build) must never break the app.
+      }
     }
+
+    // Scriptable's copy, a moment after the last change (logging a meal touches several stores at once).
+    if (!userId || key === lastPublished.current) return;
+    const timer = setTimeout(() => {
+      publishWidgetTimeline(userId, entries)
+        .then(() => {
+          lastPublished.current = key;
+        })
+        .catch(() => {
+          // Retried at the next change.
+        });
+    }, 1500);
+    return () => clearTimeout(timer);
   }, [
+    userId,
     active,
     currentUser,
     ctx,

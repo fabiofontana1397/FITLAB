@@ -7,6 +7,10 @@ project_id = "fitlab"
 [functions.dispatch-notifications]
 verify_jwt = false
 
+# Scriptable reads the widget with a secret link, no login (see functions/widget).
+[functions.widget]
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
