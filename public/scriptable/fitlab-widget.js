@@ -1,10 +1,10 @@
 // FITLAB · Calorie di oggi — widget per Scriptable (iPhone)
 // Semi-anello deficit/surplus e macro del giorno, gli stessi della Home di FITLAB.
 //
-// Primo avvio: esegui lo script dentro Scriptable e incolla il link copiato da
-// FITLAB › Impostazioni › Widget (resta salvato). In alternativa incolla il link
-// nel campo "Parameter" del widget.
+// Il link personale è già qui sotto se hai copiato lo script da FITLAB ›
+// Impostazioni › Widget. Altrimenti esegui lo script e incollalo quando te lo chiede.
 
+const LINK = '';
 const KEY = 'fitlab_widget_link';
 const MACRO_COLORS = { P: '#FF7A00', C: '#22B35E', G: '#F6B21B' };
 
@@ -19,8 +19,8 @@ const T = {
 };
 
 // ─── Link ────────────────────────────────────────────────────────────────────
-let link = (args.widgetParameter || '').trim() || (Keychain.contains(KEY) ? Keychain.get(KEY) : '');
-if (!config.runsInWidget && !args.widgetParameter) {
+let link = (args.widgetParameter || '').trim() || LINK || (Keychain.contains(KEY) ? Keychain.get(KEY) : '');
+if (!config.runsInWidget && !link) {
   const a = new Alert();
   a.title = 'Link del widget FITLAB';
   a.message = 'Incolla il link copiato da FITLAB › Impostazioni › Widget.';

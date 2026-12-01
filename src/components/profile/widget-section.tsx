@@ -11,8 +11,36 @@ import { fetchWidgetLink, rotateWidgetLink } from '@/widgets/widget-publish';
 /** The Scriptable script, served with the web app (public/scriptable/fitlab-widget.js). */
 const SCRIPT_URL = '/scriptable/fitlab-widget.js';
 
-async function copy(text: string) {
-  if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(text);
+/**
+ * Copies synchronously inside the tap: Safari (above all as a Home Screen web app) refuses the clipboard once the
+ * tap is over, so the text must already be at hand and nothing may be awaited first. Tries the Clipboard API, then
+ * the old selected-textarea copy, which iOS still honours.
+ */
+function copyNow(text: string): boolean {
+  let ok = false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.opacity = '0';
+    ta.style.fontSize = '16px'; // no zoom on iOS
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch {
+    ok = false;
+  }
+  try {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    ok = ok || !!navigator.clipboard;
+  } catch {
+    // Already tried the textarea.
+  }
+  return ok;
 }
 
 /**
@@ -25,7 +53,17 @@ export function WidgetSection() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const web = Platform.OS === 'web';
   const [link, setLink] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'link' | 'script' | null>(null);
+  const [script, setScript] = useState<string | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
+
+  // Fetched ahead, so the tap can copy at once.
+  useEffect(() => {
+    if (!web || !widgetEnabled || script) return;
+    fetch(SCRIPT_URL)
+      .then((r) => r.text())
+      .then(setScript)
+      .catch(() => {});
+  }, [web, widgetEnabled, script]);
 
   // The link exists once the app has published the widget the first time (a moment after switching it on).
   useEffect(() => {
@@ -44,10 +82,14 @@ export function WidgetSection() {
 
   if (Platform.OS === 'android') return null;
 
-  const done = (what: 'link' | 'script') => {
-    hapticSuccess();
-    setCopied(what);
-    setTimeout(() => setCopied(null), 2000);
+  // The script with the personal link already inside: one copy, one paste in Scriptable.
+  const fullScript = script && link ? script.replace("const LINK = '';", `const LINK = '${link}';`) : null;
+  const copyScript = () => {
+    if (!fullScript) return;
+    const ok = copyNow(fullScript);
+    if (ok) hapticSuccess();
+    setCopied(ok ? 'ok' : 'fail');
+    setTimeout(() => setCopied(null), 2500);
   };
 
   return (
@@ -56,7 +98,7 @@ export function WidgetSection() {
       insetSeparators
       footer={
         web
-          ? 'Sull’iPhone il widget passa dall’app gratuita Scriptable: copia lo script e incollalo in un nuovo script di Scriptable, poi copia il tuo link e incollalo come parametro del widget. Chi ha il link vede le tue calorie: se lo condividi per errore, rigeneralo.'
+          ? 'Sull’iPhone il widget passa dall’app gratuita Scriptable: copia lo script, incollalo in un nuovo script di Scriptable e scegli quello script nel widget. Lo script contiene il tuo link personale: chi lo ha vede le tue calorie, quindi non condividerlo (se succede, rigenera il link).'
           : 'Tieni premuto sulla schermata Home o sulla schermata di blocco, tocca Modifica › Aggiungi widget e scegli FITLAB. Si aggiorna appena registri un pasto o un allenamento.'
       }>
       <ListRow
@@ -69,27 +111,15 @@ export function WidgetSection() {
         <>
           <ListRow
             icon="file"
-            title={copied === 'script' ? 'Script copiato' : '1. Copia lo script'}
-            subtitle="Da incollare in Scriptable"
-            onPress={() =>
-              fetch(SCRIPT_URL)
-                .then((r) => r.text())
-                .then(copy)
-                .then(() => done('script'))
-                .catch(() => window.open(SCRIPT_URL, '_blank'))
-            }
-          />
-          <ListRow
-            icon="link"
-            title={copied === 'link' ? 'Link copiato' : link ? '2. Copia il tuo link' : 'Preparo il link…'}
-            subtitle="Parametro del widget in Scriptable"
-            onPress={link ? () => copy(link).then(() => done('link')) : undefined}
+            title={copied === 'ok' ? 'Script copiato' : copied === 'fail' ? 'Copia non riuscita, riprova' : fullScript ? 'Copia lo script' : 'Preparo lo script…'}
+            subtitle="Con il tuo link già dentro: incollalo in Scriptable"
+            onPress={fullScript ? copyScript : undefined}
           />
           {link ? (
             <ListRow
               icon="refresh"
               title="Rigenera link"
-              subtitle="Il link attuale smette di funzionare"
+              subtitle="Il vecchio smette di funzionare: poi ricopia lo script"
               onPress={() =>
                 rotateWidgetLink().then((l) => {
                   if (l) {
