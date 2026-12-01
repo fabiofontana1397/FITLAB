@@ -7,6 +7,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
 
 import { WebChrome } from '@/components/web-chrome';
+import { WidgetSync } from '@/widgets/widget-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
@@ -220,6 +221,8 @@ export default function RootLayout() {
       </AuthGate>
       </Animated.View>
       <WebChrome />
+      {/* Keeps the iPhone "Calorie di oggi" widget in step with the app (no-op elsewhere). */}
+      <WidgetSync />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />
     </ThemeProvider>
     </GestureHandlerRootView>
