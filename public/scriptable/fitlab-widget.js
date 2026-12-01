@@ -8,14 +8,22 @@ const LINK = '';
 const KEY = 'fitlab_widget_link';
 const MACRO_COLORS = { P: '#FF7A00', C: '#22B35E', G: '#F6B21B' };
 
-const dark = Device.isUsingDarkAppearance();
+// Colours that follow the iPhone's light/dark mode. In a widget Scriptable can't tell
+// which mode is on (Device.isUsingDarkAppearance() always answers "light"), so text and
+// background use dynamic colours, and the drawn parts (ring, bars) use colours that
+// read on both backgrounds.
+const dyn = (light, dark) => Color.dynamic(new Color(light), new Color(dark));
 const T = {
-  bg: dark ? '#222328' : '#FFFFFF',
-  text: dark ? '#FFFFFF' : '#0B0B0D',
-  secondary: dark ? '#A6A7AD' : '#89898A',
-  track: dark ? '#2D2E34' : '#F1F1F3',
-  good: dark ? '#5BEA91' : '#14904F',
-  warn: '#FF7A00',
+  bg: dyn('#FFFFFF', '#222328'),
+  text: dyn('#0B0B0D', '#FFFFFF'),
+  secondary: dyn('#89898A', '#A6A7AD'),
+  good: dyn('#14904F', '#5BEA91'),
+  warn: dyn('#FF7A00', '#FF7A00'),
+};
+// For the drawn images: the same on light and dark.
+const DRAWN = {
+  track: new Color('#8E8E93', 0.22),
+  goal: new Color('#3DBA72'),
 };
 
 // ─── Link ────────────────────────────────────────────────────────────────────
@@ -56,7 +64,7 @@ const p = data ? data.props : null;
 // ─── Widget ──────────────────────────────────────────────────────────────────
 const family = config.widgetFamily || 'medium';
 const w = new ListWidget();
-w.backgroundColor = new Color(T.bg);
+w.backgroundColor = T.bg;
 w.url = 'https://fitbro-kohl.vercel.app/';
 w.refreshAfterDate = data && data.refreshAfter ? new Date(data.refreshAfter) : new Date(Date.now() + 15 * 60 * 1000);
 
@@ -67,13 +75,17 @@ const toneColor = (t) => (t === 'good' ? T.good : t === 'warn' ? T.warn : T.seco
 function addText(stack, str, size, color, weight) {
   const t = stack.addText(str);
   t.font = weight === 'bold' ? Font.semiboldSystemFont(size) : weight === 'medium' ? Font.mediumSystemFont(size) : Font.systemFont(size);
-  t.textColor = new Color(color);
+  t.textColor = color;
   t.lineLimit = 1;
   t.minimumScaleFactor = 0.6;
   return t;
 }
 
-/** The semi-ring: strips from the surplus end (left) to the deficit end (right), the day's strip enlarged. */
+/**
+ * The semi-ring: strips from the surplus end (left) to the deficit end (right), the day's
+ * strip enlarged. Drawn as an image (so in colours that work in both modes); the balance
+ * goes on top as text, in the mode's own colours (see addRing).
+ */
 function ringImage(props, width) {
   const s = 3; // drawn at 3x for sharpness
   const W = width * s;
@@ -87,12 +99,14 @@ function ringImage(props, width) {
   ctx.respectScreenScale = false;
   const cx = W / 2;
   const cy = H - SW * 1.5;
-  const strips = (dark ? props.stripsDark : props.stripsLight) || [];
+  const strips = props.stripsLight || [];
   const n = strips.length;
   const mid = (n - 1) / 2;
+  const missing = props.state !== 'ok';
 
-  strips.forEach((color, i) => {
+  strips.forEach((hex, i) => {
     const on = i === props.marker;
+    const color = missing ? DRAWN.track : new Color(hex);
     const theta = (((i - mid) / mid) * Math.PI) / 2;
     const len = on ? LEN * 1.6 : LEN;
     const sw = on ? SW * 1.45 : SW;
@@ -105,11 +119,11 @@ function ringImage(props, width) {
     path.move(a);
     path.addLine(b);
     ctx.addPath(path);
-    ctx.setStrokeColor(new Color(color));
+    ctx.setStrokeColor(color);
     ctx.setLineWidth(sw);
     ctx.strokePath();
     // Round ends.
-    ctx.setFillColor(new Color(color));
+    ctx.setFillColor(color);
     ctx.fillEllipse(new Rect(a.x - sw / 2, a.y - sw / 2, sw, sw));
     ctx.fillEllipse(new Rect(b.x - sw / 2, b.y - sw / 2, sw, sw));
   });
@@ -120,18 +134,29 @@ function ringImage(props, width) {
   tip.addLines([new Point(cx - SW * 0.9, ty - SW * 1.1), new Point(cx + SW * 0.9, ty - SW * 1.1), new Point(cx, ty)]);
   tip.closeSubpath();
   ctx.addPath(tip);
-  ctx.setFillColor(new Color(T.good));
+  ctx.setFillColor(DRAWN.goal);
   ctx.fillPath();
+  return { image: ctx.getImage(), height: H / s };
+}
 
-  // The balance inside the ring.
-  ctx.setTextAlignedCenter();
-  ctx.setFont(Font.semiboldSystemFont(W * 0.15));
-  ctx.setTextColor(new Color(T.text));
-  ctx.drawTextInRect(props.value, new Rect(0, cy - W * 0.24, W, W * 0.18));
-  ctx.setFont(Font.systemFont(W * 0.06));
-  ctx.setTextColor(new Color(T.secondary));
-  ctx.drawTextInRect('kcal di bilancio', new Rect(0, cy - W * 0.075, W, W * 0.08));
-  return ctx.getImage();
+/** The ring with the balance inside it, as a stack (image behind, text on top). */
+function addRing(parent, props, width) {
+  const ring = ringImage(props, width);
+  const box = parent.addStack();
+  box.size = new Size(width, ring.height);
+  box.backgroundImage = ring.image;
+  box.layoutVertically();
+  box.addSpacer();
+  const v = box.addStack();
+  v.addSpacer();
+  addText(v, props.value, width * 0.15, T.text, 'bold');
+  v.addSpacer();
+  const l = box.addStack();
+  l.addSpacer();
+  addText(l, 'kcal di bilancio', Math.max(8, width * 0.065), T.secondary);
+  l.addSpacer();
+  box.addSpacer(width * 0.02);
+  return box;
 }
 
 function addBar(stack, m, width, height) {
@@ -143,13 +168,13 @@ function addBar(stack, m, width, height) {
   const track = new Path();
   track.addRoundedRect(new Rect(0, 0, width * 3, h), h / 2, h / 2);
   ctx.addPath(track);
-  ctx.setFillColor(new Color(T.track));
+  ctx.setFillColor(DRAWN.track);
   ctx.fillPath();
   const fw = Math.max(h, width * 3 * frac(m));
   const fill = new Path();
   fill.addRoundedRect(new Rect(0, 0, fw, h), h / 2, h / 2);
   ctx.addPath(fill);
-  ctx.setFillColor(new Color(MACRO_COLORS[m.short] || T.secondary));
+  ctx.setFillColor(new Color(MACRO_COLORS[m.short] || '#8E8E93'));
   ctx.fillPath();
   const img = stack.addImage(ctx.getImage());
   img.imageSize = new Size(width, height);
@@ -161,7 +186,7 @@ function addBadge(stack, props) {
   row.addSpacer();
   const dot = row.addText('●');
   dot.font = Font.systemFont(7);
-  dot.textColor = new Color(toneColor(props.tone));
+  dot.textColor = toneColor(props.tone);
   row.addSpacer(4);
   addText(row, props.badge, 10, toneColor(props.tone), 'bold');
   row.addSpacer();
@@ -176,21 +201,24 @@ if (problem || !p || p.state === 'off') {
     w.addSpacer(6);
     const t = w.addText(msg);
     t.font = Font.systemFont(12);
-    t.textColor = new Color(T.secondary);
+    t.textColor = T.secondary;
   }
 } else if (family === 'accessoryInline') {
   w.addText(p.state === 'ok' ? `${p.value} kcal · ${p.badge}` : 'FITLAB · nessun pasto');
 } else if (family === 'accessoryRectangular' || family === 'accessoryCircular') {
   w.backgroundColor = Color.clear();
-  addText(w, p.state === 'ok' ? `${p.value} kcal` : 'Nessun pasto', 15, '#FFFFFF', 'bold');
+  const white = Color.white();
+  addText(w, p.state === 'ok' ? `${p.value} kcal` : 'Nessun pasto', 15, white, 'bold');
   if (family === 'accessoryRectangular') {
-    addText(w, p.state === 'ok' ? p.badge : `Obiettivo ${p.goal}`, 12, '#FFFFFF');
-    addText(w, p.macros.map((m) => `${m.short} ${fmt(m.eaten)}`).join(' · ') + ' g', 12, '#FFFFFF');
+    addText(w, p.state === 'ok' ? p.badge : `Obiettivo ${p.goal}`, 12, white);
+    addText(w, p.macros.map((m) => `${m.short} ${fmt(m.eaten)}`).join(' · ') + ' g', 12, white);
   }
 } else if (family === 'small') {
   w.setPadding(12, 12, 12, 12);
-  const img = w.addImage(ringImage(p, 130));
-  img.centerAlignImage();
+  const top = w.addStack();
+  top.addSpacer();
+  addRing(top, p, 130);
+  top.addSpacer();
   w.addSpacer(2);
   addBadge(w, p);
   w.addSpacer(8);
@@ -212,8 +240,7 @@ if (problem || !p || p.state === 'off') {
   row.centerAlignContent();
   const left = row.addStack();
   left.layoutVertically();
-  const img = left.addImage(ringImage(p, 128));
-  img.imageSize = new Size(128, 128 * 0.62);
+  addRing(left, p, 128);
   left.addSpacer(2);
   addBadge(left, p);
   row.addSpacer(16);
