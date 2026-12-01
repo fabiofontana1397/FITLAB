@@ -1,0 +1,153 @@
+import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+
+import { dayEnergy } from '@/domain/energy';
+import { useElapsedHours } from '@/hooks/use-elapsed-hours';
+import { useHealthEnergy } from '@/hooks/use-health-energy';
+import { useUserContext } from '@/hooks/use-user-context';
+import { sumActivityKcalForDate, useWeeklyEnergy } from '@/hooks/use-weekly-energy';
+import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
+import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { useActivityLogStore } from '@/store/activity-log-store';
+import { useAppStore } from '@/store/app-store';
+import { useAuthStore } from '@/store/auth-store';
+import { useNutritionStore, sumMacros } from '@/store/nutrition-store';
+import { usePlanStore } from '@/store/plan-store';
+import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-progress-store';
+import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store';
+import { useUserStore } from '@/store/user-store';
+import CalorieWidget from '@/widgets/calorie-widget';
+import { buildCalorieWidgetProps } from '@/widgets/calorie-widget-snapshot';
+import { CALORIE_WIDGET_OFF, type CalorieWidgetProps } from '@/widgets/calorie-widget-types';
+
+/** The widget's timeline steps forward every quarter of an hour, as the burned kcal on Home do (use-elapsed-hours). */
+const STEP_MINUTES = 15;
+
+/**
+ * Keeps the "Calorie di oggi" widget in step with the app. Mounted once at the root, it rebuilds the widget's content
+ * from the same stores and the same energy model as Home whenever anything it reads changes (a meal logged, an
+ * exercise ticked, a plan updated…), so the widget changes the moment the app does.
+ *
+ * Between app launches the burned kcal keep growing through the day: the widget gets a timeline with one entry per
+ * quarter of an hour until midnight (the balance recomputed for each), then an empty ring for the new day.
+ *
+ * Switched off in Impostazioni (or signed out), the widget only asks to be switched on.
+ */
+export function WidgetSync() {
+  if (Platform.OS !== 'ios') return null;
+  return <WidgetSyncIos />;
+}
+
+function WidgetSyncIos() {
+  const enabled = useAppStore((s) => s.widgetEnabled);
+  const hasOnboarded = useAppStore((s) => s.hasOnboarded);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const active = enabled && isAuthenticated && hasOnboarded;
+
+  const currentUser = useUserStore();
+  const ctx = useUserContext();
+  const health = useHealthEnergy();
+  const elapsedHours = useElapsedHours();
+  const trainingPlan = usePlanStore((s) => s.trainingPlan);
+  const dietPlan = usePlanStore((s) => s.dietPlan);
+  const completed = useTrainingProgressStore((s) => s.completed);
+  const nutritionEntries = useNutritionStore((s) => s.entries);
+  const activityEntries = useActivityLogStore((s) => s.entries);
+  const swaps = useTrainingSwapStore((s) => s.swaps);
+
+  const today = daysAgoISO(0);
+  const tomorrow = addDaysISO(today, 1);
+  const { weeklyGoalKcal } = useWeeklyEnergy();
+  const { weeklyGoalKcal: tomorrowWeeklyGoalKcal } = useWeeklyEnergy(tomorrow);
+
+  const lastSent = useRef<string | null>(null);
+
+  useEffect(() => {
+    let entries: { date: Date; props: CalorieWidgetProps }[];
+
+    if (!active) {
+      entries = [{ date: new Date(), props: CALORIE_WIDGET_OFF }];
+    } else {
+      // The same resolution as Home: that day's own targets, then the month's, then the profile's.
+      const dietMonth = dietPlan?.months.find((m) => m.monthIndex === currentMonthIndex(dietPlan));
+      const dayDiet = (date: string) => dietMonth?.weeklySplit[isoMondayIndex(date)];
+      const calorieTargetFor = (date: string) => dayDiet(date)?.calorieTarget ?? dietMonth?.calorieTarget ?? currentUser.dailyCalorieTarget;
+      const macroTargetsFor = (date: string) => dayDiet(date)?.macroTargetsG ?? dietMonth?.macroTargetsG ?? currentUser.macroTargetsG;
+
+      const trainingMonth = trainingPlan?.months.find((m) => m.monthIndex === currentMonthIndex(trainingPlan));
+      const planDay = trainingMonth?.weeklySplit[planIndexFor(today, swaps)] ?? null;
+      const exercises = planDay?.type === 'workout' ? (planDay.exercises ?? []) : [];
+      const done = exercises.filter((ex) => isExerciseCompleted(completed, ex.id, today)).length;
+      const completion = exercises.length > 0 ? done / exercises.length : 0;
+      const loggedKcal = sumActivityKcalForDate(activityEntries, today);
+      const totals = sumMacros(nutritionEntries.filter((e) => e.date === today));
+
+      const propsAt = (hours: number) =>
+        buildCalorieWidgetProps({
+          eatenKcal: totals.kcal,
+          burnedKcal: dayEnergy(ctx, planDay, completion, loggedKcal, {
+            calibration: health.calibration,
+            measured: health.measuredFor(today),
+            elapsedHours: hours,
+          }).total,
+          dailyGoalKcal: weeklyGoalKcal / 7,
+          plannedEatenKcal: calorieTargetFor(today),
+          dayComplete: false,
+          eaten: totals,
+          targets: macroTargetsFor(today),
+        });
+
+      // Now, then every quarter of an hour until midnight.
+      const now = new Date();
+      entries = [{ date: now, props: propsAt(elapsedHours) }];
+      const next = new Date(now);
+      next.setMinutes((Math.floor(now.getMinutes() / STEP_MINUTES) + 1) * STEP_MINUTES, 0, 0);
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      for (const t = next; t < midnight; t.setMinutes(t.getMinutes() + STEP_MINUTES)) {
+        entries.push({ date: new Date(t), props: propsAt(t.getHours() + t.getMinutes() / 60) });
+      }
+      // The new day: nothing logged yet, tomorrow's goal and targets.
+      entries.push({
+        date: midnight,
+        props: buildCalorieWidgetProps({
+          eatenKcal: 0,
+          burnedKcal: 0,
+          dailyGoalKcal: tomorrowWeeklyGoalKcal / 7,
+          plannedEatenKcal: calorieTargetFor(tomorrow),
+          dayComplete: false,
+          eaten: { protein: 0, carbs: 0, fats: 0 },
+          targets: macroTargetsFor(tomorrow),
+        }),
+      });
+    }
+
+    // Only reload the widget when what it shows has really changed (WidgetKit budgets reloads).
+    const key = JSON.stringify(entries.map((e) => e.props));
+    if (key === lastSent.current) return;
+    lastSent.current = key;
+    try {
+      CalorieWidget.updateTimeline(entries);
+    } catch {
+      // A missing widget extension (e.g. an old dev build) must never break the app.
+    }
+  }, [
+    active,
+    currentUser,
+    ctx,
+    health,
+    elapsedHours,
+    trainingPlan,
+    dietPlan,
+    completed,
+    nutritionEntries,
+    activityEntries,
+    swaps,
+    today,
+    tomorrow,
+    weeklyGoalKcal,
+    tomorrowWeeklyGoalKcal,
+  ]);
+
+  return null;
+}

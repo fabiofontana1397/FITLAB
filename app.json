@@ -71,6 +71,29 @@
             "minSdkVersion": 26
           }
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.fitlab.app.widgets",
+          "groupIdentifier": "group.com.fitlab.app",
+          "widgets": [
+            {
+              "name": "FitlabCalorieWidget",
+              "displayName": "Calorie di oggi",
+              "description": "Deficit o surplus della giornata e macro, in tempo reale.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

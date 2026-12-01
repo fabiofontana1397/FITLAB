@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { GlassPreview } from '@/components/profile/glass-preview';
 import { IntegrationsSection } from '@/components/profile/integrations-section';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
+import { IosSwitch } from '@/components/ui/ios-switch';
 import { ListGroup, ListRow } from '@/components/ui/list-group';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -32,6 +33,8 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const appearance = useAppStore((s) => s.appearance);
   const setAppearance = useAppStore((s) => s.setAppearance);
+  const widgetEnabled = useAppStore((s) => s.widgetEnabled);
+  const setWidgetEnabled = useAppStore((s) => s.setWidgetEnabled);
   const logout = useAuthStore((s) => s.logout);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -72,6 +75,19 @@ export default function SettingsScreen() {
       <GlassPreview />
 
       <IntegrationsSection />
+
+      {Platform.OS === 'ios' ? (
+        <ListGroup
+          header="Widget"
+          footer="Tieni premuto sulla schermata Home o sulla schermata di blocco, tocca Modifica › Aggiungi widget e scegli FITLAB. Si aggiorna appena registri un pasto o un allenamento.">
+          <ListRow
+            icon="flame"
+            title="Calorie di oggi"
+            subtitle="Bilancio deficit/surplus e macro sull’iPhone."
+            trailing={<IosSwitch value={widgetEnabled} onValueChange={setWidgetEnabled} />}
+          />
+        </ListGroup>
+      ) : null}
 
       <ListGroup header="Privacy e note legali" footer={`Per esercitare i tuoi diritti privacy scrivi a ${LEGAL_ENTITY.email}.`} insetSeparators>
         <ListRow icon="alert" title="Avvertenza sulla salute" onPress={() => openDoc('disclaimer')} />
