@@ -133,60 +133,121 @@ function addMark(stack, height) {
   return img;
 }
 
-function ringImage(props, width) {
-  const s = 3; // drawn at 3x for sharpness
-  const W = width * s;
-  const R = W * 0.38;
-  const LEN = W * 0.09;
-  const SW = W * 0.036;
-  const H = R + LEN + SW * 2 + W * 0.02;
-  const ctx = new DrawContext();
-  ctx.size = new Size(W, H);
-  ctx.opaque = false;
-  ctx.respectScreenScale = false;
-  const cx = W / 2;
-  const cy = H - SW * 1.5;
-  const strips = props.stripsLight || [];
-  const n = strips.length;
-  const mid = (n - 1) / 2;
-  const missing = props.state !== 'ok';
+// ─── Drawing ────────────────────────────────────────────────────────────────
+// Every strip and ring is ONE filled shape (no line + round dots on top of each other,
+// which blurred the edges and doubled the opacity at the ends), drawn at the screen's
+// own pixel density so it stays sharp.
+const PX = 3;
 
-  strips.forEach((hex, i) => {
-    const on = i === props.marker;
-    const color = missing ? DRAWN.track : new Color(hex);
-    const theta = (((i - mid) / mid) * Math.PI) / 2;
-    const len = on ? LEN * 1.6 : LEN;
-    const sw = on ? SW * 1.45 : SW;
-    const r = on ? R - LEN * 0.15 : R;
-    const sin = Math.sin(theta);
-    const cos = Math.cos(theta);
-    const a = new Point(cx + (r - len / 2) * sin, cy - (r - len / 2) * cos);
-    const b = new Point(cx + (r + len / 2) * sin, cy - (r + len / 2) * cos);
-    const path = new Path();
-    path.move(a);
-    path.addLine(b);
-    ctx.addPath(path);
-    ctx.setStrokeColor(color);
-    ctx.setLineWidth(sw);
-    ctx.strokePath();
-    // Round ends.
-    ctx.setFillColor(color);
-    ctx.fillEllipse(new Rect(a.x - sw / 2, a.y - sw / 2, sw, sw));
-    ctx.fillEllipse(new Rect(b.x - sw / 2, b.y - sw / 2, sw, sw));
-  });
-
-  // The goal's tip over the centre strip.
-  const tip = new Path();
-  const ty = cy - R - LEN / 2 - SW * 1.6;
-  tip.addLines([new Point(cx - SW * 0.9, ty - SW * 1.1), new Point(cx + SW * 0.9, ty - SW * 1.1), new Point(cx, ty)]);
-  tip.closeSubpath();
-  ctx.addPath(tip);
-  ctx.setFillColor(DRAWN.goal);
-  ctx.fillPath();
-  return { image: ctx.getImage(), height: H / s };
+/** A point on a circle; angle in degrees from the top, clockwise. */
+function polar(cx, cy, r, deg) {
+  const a = (deg * Math.PI) / 180;
+  return new Point(cx + r * Math.sin(a), cy - r * Math.cos(a));
 }
 
-/** The ring with the balance inside it, as a stack (image behind, text on top). */
+function canvas(w, h) {
+  const ctx = new DrawContext();
+  ctx.size = new Size(w, h);
+  ctx.opaque = false;
+  ctx.respectScreenScale = false;
+  return ctx;
+}
+
+/** A capsule from radius r0 to r1 along the direction `deg`, `w` wide, as one closed path. */
+function radialCapsule(cx, cy, r0, r1, deg, w) {
+  const h = w / 2;
+  const pts = [];
+  // Outer round end, then inner round end (half circles), joined by the two sides.
+  const steps = 10;
+  const ends = [
+    { r: r1 - h, from: deg - 90, to: deg + 90 },
+    { r: r0 + h, from: deg + 90, to: deg + 270 },
+  ];
+  for (const e of ends) {
+    const c = polar(cx, cy, e.r, deg);
+    for (let i = 0; i <= steps; i++) {
+      const a = ((e.from + ((e.to - e.from) * i) / steps) * Math.PI) / 180;
+      pts.push(new Point(c.x + h * Math.sin(a), c.y - h * Math.cos(a)));
+    }
+  }
+  const path = new Path();
+  path.addLines(pts);
+  path.closeSubpath();
+  return path;
+}
+
+/** An arc band with round ends (from → to degrees), as one closed path. */
+function arcBand(cx, cy, r, from, to, w) {
+  const h = w / 2;
+  const pts = [];
+  const span = Math.max(0.5, to - from);
+  const steps = Math.max(12, Math.ceil(span / 2));
+  for (let i = 0; i <= steps; i++) pts.push(polar(cx, cy, r + h, from + (span * i) / steps));
+  const endC = polar(cx, cy, r, from + span);
+  for (let i = 1; i < 10; i++) {
+    const a = ((from + span + (180 * i) / 10) * Math.PI) / 180;
+    pts.push(new Point(endC.x + h * Math.sin(a), endC.y - h * Math.cos(a)));
+  }
+  for (let i = steps; i >= 0; i--) pts.push(polar(cx, cy, r - h, from + (span * i) / steps));
+  const startC = polar(cx, cy, r, from);
+  for (let i = 1; i < 10; i++) {
+    const a = ((from + 180 + (180 * i) / 10) * Math.PI) / 180;
+    pts.push(new Point(startC.x + h * Math.sin(a), startC.y - h * Math.cos(a)));
+  }
+  const path = new Path();
+  path.addLines(pts);
+  path.closeSubpath();
+  return path;
+}
+
+function fill(ctx, path, color) {
+  ctx.addPath(path);
+  ctx.setFillColor(color);
+  ctx.fillPath();
+}
+
+/**
+ * Strips on an open ring: `span` degrees around the top, the strip where the day is
+ * longer (it grows outwards) and in `onColor`. Shared by the Home ring and the Lock
+ * Screen gauges, so they look the same.
+ */
+function stripGauge(ctx, { cx, cy, R, len, w, span, colors, marker, onColor }) {
+  const n = colors.length;
+  const mid = (n - 1) / 2;
+  colors.forEach((color, i) => {
+    const deg = ((i - mid) / mid) * (span / 2);
+    const on = i === marker;
+    const r0 = R - len / 2;
+    const r1 = R + len / 2 + (on ? len * 0.55 : 0);
+    fill(ctx, radialCapsule(cx, cy, r0, r1, deg, on ? w * 1.25 : w), on && onColor ? onColor : color);
+  });
+}
+
+/**
+ * The Home semi-ring: the app's strips (surplus on the left, deficit on the right, the
+ * goal at the top), thin and evenly spaced, the day's strip longer. The balance goes on
+ * top as text (see addRing).
+ */
+function ringImage(props, width) {
+  const W = width * PX;
+  const R = W * 0.39;
+  const LEN = W * 0.085;
+  const w = W * 0.026;
+  const H = R + LEN * 1.1 + w + W * 0.05;
+  const ctx = canvas(W, H);
+  const cx = W / 2;
+  const cy = H - w;
+  const missing = props.state !== 'ok';
+  const colors = (props.stripsLight || []).map((hex) => (missing ? DRAWN.track : new Color(hex)));
+  stripGauge(ctx, { cx, cy, R, len: LEN, w, span: 180, colors, marker: missing ? -1 : props.marker });
+  // The goal: a small dot above the centre strip.
+  const d = w * 1.1;
+  const g = polar(cx, cy, R + LEN * 1.1 + d, 0);
+  ctx.setFillColor(DRAWN.goal);
+  ctx.fillEllipse(new Rect(g.x - d / 2, g.y - d / 2, d, d));
+  return { image: ctx.getImage(), height: H / PX };
+}
+
 function addRing(parent, props, width) {
   const ring = ringImage(props, width);
   const box = parent.addStack();
@@ -232,99 +293,38 @@ function addBar(stack, m, width, height) {
 // everything is white with different opacities (as Apple's own gauges).
 const L = {
   on: new Color('#FFFFFF', 1),
-  mid: new Color('#FFFFFF', 0.55),
-  off: new Color('#FFFFFF', 0.28),
+  mid: new Color('#FFFFFF', 0.6),
+  off: new Color('#FFFFFF', 0.32),
 };
 
-/** A point on a circle; angle in degrees from the top, clockwise. */
-function polar(cx, cy, r, deg) {
-  const a = (deg * Math.PI) / 180;
-  return new Point(cx + r * Math.sin(a), cy - r * Math.cos(a));
-}
-
-/** An arc with round ends, as a polyline (DrawContext has no arcs). */
-function strokeArc(ctx, cx, cy, r, from, to, width, color) {
-  if (to - from < 0.5) to = from + 0.5;
-  const steps = Math.max(8, Math.ceil((to - from) / 3));
-  const path = new Path();
-  path.move(polar(cx, cy, r, from));
-  for (let i = 1; i <= steps; i++) path.addLine(polar(cx, cy, r, from + ((to - from) * i) / steps));
-  ctx.addPath(path);
-  ctx.setStrokeColor(color);
-  ctx.setLineWidth(width);
-  ctx.strokePath();
-  ctx.setFillColor(color);
-  for (const d of [from, to]) {
-    const pt = polar(cx, cy, r, d);
-    ctx.fillEllipse(new Rect(pt.x - width / 2, pt.y - width / 2, width, width));
-  }
-}
-
-function canvas(w, h) {
-  const ctx = new DrawContext();
-  ctx.size = new Size(w, h);
-  ctx.opaque = false;
-  ctx.respectScreenScale = false;
-  return ctx;
-}
-
 /**
- * The balance gauge, iOS style: the FITLAB strips on an open ring (surplus on the left,
- * deficit on the right, the goal at the top), the strip where the day is bright and long,
- * the others faint. `span` = degrees covered (180 = semi-ring, 240 = Apple's gauges).
+ * The balance gauge, iOS style: thin strips on an open ring (surplus on the left, deficit
+ * on the right, the goal at the top), the day's strip bright and longer, the rest faint.
  */
 function lockGauge(props, size, span, count, centreY = 0.5) {
-  const s = 3;
-  const W = size * s;
+  const W = size * PX;
   const ctx = canvas(W, W);
-  const cx = W / 2;
-  const cy = W * centreY;
-  // Strips kept on the outer edge, so the number has room inside.
-  const R = W * 0.435;
-  const LEN = W * 0.07;
-  const SW = W * 0.036;
-  const n = count;
-  const mid = (n - 1) / 2;
   const total = (props.stripsLight || []).length;
   // The marker comes in the app's strip count: map it onto this one.
-  const marker = props.state === 'ok' && props.marker >= 0 && total > 1 ? Math.round((props.marker / (total - 1)) * (n - 1)) : -1;
-  for (let i = 0; i < n; i++) {
-    const deg = ((i - mid) / mid) * (span / 2);
-    const on = i === marker;
-    const len = on ? LEN * 1.6 : LEN;
-    const sw = on ? SW * 1.45 : SW;
-    const r = on ? R + LEN * 0.1 : R;
-    const a = polar(cx, cy, r - len / 2, deg);
-    const b = polar(cx, cy, r + len / 2, deg);
-    const color = on ? L.on : i === mid ? L.mid : L.off;
-    const path = new Path();
-    path.move(a);
-    path.addLine(b);
-    ctx.addPath(path);
-    ctx.setStrokeColor(color);
-    ctx.setLineWidth(sw);
-    ctx.strokePath();
-    ctx.setFillColor(color);
-    ctx.fillEllipse(new Rect(a.x - sw / 2, a.y - sw / 2, sw, sw));
-    ctx.fillEllipse(new Rect(b.x - sw / 2, b.y - sw / 2, sw, sw));
-  }
+  const marker = props.state === 'ok' && props.marker >= 0 && total > 1 ? Math.round((props.marker / (total - 1)) * (count - 1)) : -1;
+  const mid = (count - 1) / 2;
+  const colors = Array.from({ length: count }, (_, i) => (i === mid ? L.mid : L.off));
+  stripGauge(ctx, { cx: W / 2, cy: W * centreY, R: W * 0.39, len: W * 0.1, w: W * 0.03, span, colors, marker, onColor: L.on });
   return ctx.getImage();
 }
 
 /** A macro's ring, as the Activity rings: faint track, bright progress from the top. */
 function lockMacroRing(m, size) {
-  const s = 3;
-  const W = size * s;
+  const W = size * PX;
   const ctx = canvas(W, W);
-  const width = W * 0.1;
-  const r = W / 2 - width / 2 - W * 0.02;
-  strokeArc(ctx, W / 2, W / 2, r, 0, 360, width, L.off);
+  const w = W * 0.085;
+  const r = W / 2 - w / 2 - W * 0.02;
+  fill(ctx, arcBand(W / 2, W / 2, r, 0, 360, w), L.off);
   const f = frac(m);
-  if (f > 0) strokeArc(ctx, W / 2, W / 2, r, 0, Math.min(359.5, 360 * f), width, L.on);
+  if (f > 0) fill(ctx, arcBand(W / 2, W / 2, r, 0, Math.min(359, 360 * f), w), L.on);
   return ctx.getImage();
 }
 
-/** A thin capsule bar: faint track, bright fill. */
 function lockBar(m, width, height) {
   const s = 3;
   const ctx = canvas(width * s, height * s);
@@ -366,7 +366,7 @@ function lockCircular(w, p) {
     box.addSpacer();
     return;
   }
-  box.backgroundImage = lockGauge(p, SIZE, 240, 17);
+  box.backgroundImage = lockGauge(p, SIZE, 240, 21);
   box.addSpacer();
   centred(box, (r) => addText(r, p.state === 'ok' ? p.value : '—', 14, L.on, 'bold'));
   centred(box, (r) => addText(r, 'kcal', 8, L.mid, 'medium'));
@@ -389,7 +389,7 @@ function lockRectangular(w, p) {
   const left = row.addStack();
   left.size = new Size(G, G);
   // The semi-ring's centre sits low, so the number fits inside and "kcal" between its two ends.
-  left.backgroundImage = lockGauge(p, G, 180, 15, 0.68);
+  left.backgroundImage = lockGauge(p, G, 180, 17, 0.68);
   left.layoutVertically();
   left.addSpacer();
   centred(left, (r) => addText(r, p.state === 'ok' ? p.value : '—', 12, L.on, 'bold'));
