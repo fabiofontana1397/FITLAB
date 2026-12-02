@@ -37,7 +37,6 @@ const CalorieWidget = (props: CalorieWidgetProps, env: WidgetEnvironment) => {
     warn: '#FF7A00',
   };
   const MACRO_COLORS: Record<string, string> = { P: '#FF7A00', C: '#22B35E', G: '#F6B21B' };
-  const toneColor = props.tone === 'good' ? C.good : props.tone === 'warn' ? C.warn : C.secondary;
   const family = env.widgetFamily;
   // Thousands with a dot ("1.250"). No regex: the widget's source travels as a string, where backslashes are lost.
   const fmt = (n: number) => {
@@ -77,7 +76,7 @@ const CalorieWidget = (props: CalorieWidgetProps, env: WidgetEnvironment) => {
 
   // ─── Lock Screen ──────────────────────────────────────────────────────────
   if (family === 'accessoryInline') {
-    return <Text>{props.state === 'ok' ? `${props.value} kcal · ${props.badge}` : 'FITLAB · nessun pasto'}</Text>;
+    return <Text>{props.state === 'ok' ? `${props.value} kcal · ${props.macros.map((m) => `${m.short}${fmt(m.eaten)}`).join(' ')}` : 'FITLAB · nessun pasto'}</Text>;
   }
   if (family === 'accessoryCircular') {
     // Where the day sits between the two ends of the ring: 0 = surplus end, 1 = deficit end, 0.5 = on the goal.
@@ -101,7 +100,7 @@ const CalorieWidget = (props: CalorieWidgetProps, env: WidgetEnvironment) => {
           <Image systemName="flame.fill" size={12} />
           <Text modifiers={[font({ size: 15, weight: 'semibold' }), monospacedDigit()]}>{props.state === 'ok' ? `${props.value} kcal` : 'Nessun pasto'}</Text>
         </HStack>
-        <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.7)]}>{props.state === 'ok' ? props.badge : `Obiettivo ${props.goal}`}</Text>
+        <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.7)]}>{`Obiettivo ${props.goal}`}</Text>
         <Text modifiers={[font({ size: 12 }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.7)]}>
           {props.macros.map((m) => `${m.short} ${fmt(m.eaten)}`).join(' · ')} g
         </Text>
@@ -152,17 +151,12 @@ const CalorieWidget = (props: CalorieWidgetProps, env: WidgetEnvironment) => {
     </VStack>
   );
 
+  // Just the ring and the number: no state label under it.
   const gauge = (
-    <VStack spacing={4}>
-      <ZStack alignment="bottom">
-        {ring}
-        {centre}
-      </ZStack>
-      <HStack spacing={4}>
-        <Capsule modifiers={[foregroundStyle(toneColor), frame({ width: 5, height: 5 })]} />
-        <Text modifiers={[font({ size: 10, weight: 'semibold' }), foregroundStyle(toneColor), lineLimit(1), minimumScaleFactor(0.7)]}>{props.badge}</Text>
-      </HStack>
-    </VStack>
+    <ZStack alignment="bottom">
+      {ring}
+      {centre}
+    </ZStack>
   );
 
   const bar = (m: { short: string; eaten: number; target: number }, width: number, height: number) => (
