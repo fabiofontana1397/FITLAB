@@ -27,6 +27,7 @@ import { latestSnapshot } from '@/lib/mock/body';
 import { addDaysISO, daysAgoISO, formatFullDay } from '@/lib/mock/dates';
 import { POSE_LABELS, useBodyStore, type BodyPhoto, type BodyPhotoPose } from '@/store/body-store';
 import { useUserStore } from '@/store/user-store';
+import { hapticSelection } from '@/lib/haptics';
 
 const SCREEN_PADDING = Layout.screenGutter;
 const CARD_RADIUS = Radius.large;
@@ -86,6 +87,12 @@ function signedKg(n: number): string {
 /** Progressi, as in the Figma: weight card (change vs last week, quick add,
  * range switch, trend chart), goal card, body measurements and progress
  * photos. It replaces the old separate "Corpo" tab. */
+/** Zoom of the weight chart, as in the iPhone Health app: S(ettimana), M(ese), 3 and 6 mesi, A(nno). */
+type WeightZoom = 'S' | 'M' | '3M' | '6M' | 'A';
+const WEIGHT_ZOOMS: WeightZoom[] = ['S', 'M', '3M', '6M', 'A'];
+const ZOOM_DAYS: Record<WeightZoom, number> = { S: 7, M: 30, '3M': 91, '6M': 182, A: 365 };
+const ZOOM_LABELS: Record<WeightZoom, string> = { S: 'Ultima settimana', M: 'Ultimo mese', '3M': 'Ultimi 3 mesi', '6M': 'Ultimi 6 mesi', A: 'Ultimo anno' };
+
 export default function ProgressScreen() {
   const theme = useTheme();
   const currentUser = useUserStore();
@@ -108,6 +115,12 @@ export default function ProgressScreen() {
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
   const weightSeries = useRecentWeightSeries(entries);
+  const [zoom, setZoom] = useState<WeightZoom>('M');
+  // How many weigh-ins fall in the chosen period: that many fit the card's width, older ones stay a scroll away.
+  const zoomCount = useMemo(() => {
+    const from = addDaysISO(daysAgoISO(0), -ZOOM_DAYS[zoom]);
+    return Math.max(weightSeries.filter((p) => p.date > from).length, 2);
+  }, [weightSeries, zoom]);
 
   const latest = useMemo(() => latestSnapshot(entries), [entries]);
   const startBody = entries[0] ?? latest;
@@ -230,9 +243,31 @@ export default function ProgressScreen() {
         </View>
         ) : null}
 
+        <View style={[styles.zoomTrack, { backgroundColor: theme.backgroundElement }]}>
+          {WEIGHT_ZOOMS.map((z) => {
+            const active = z === zoom;
+            return (
+              <Pressable
+                key={z}
+                onPress={() => {
+                  if (active) return;
+                  hapticSelection();
+                  setZoom(z);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={ZOOM_LABELS[z]}
+                style={[styles.zoomItem, active && [styles.zoomItemActive, { backgroundColor: theme.surfacePopup }]]}>
+                <ThemedText style={[styles.zoomLabel, { color: active ? theme.text : theme.textSecondary }]}>{z}</ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <View style={styles.chartBlock}>
           <GoalTrendChart
             points={weightSeries}
+            visibleCount={zoomCount}
             target={hasGoal ? currentUser.targetWeightKg : null}
             dateGranularity="day"
             height={188}
@@ -593,6 +628,29 @@ const styles = StyleSheet.create({
   chartBlock: {
     marginHorizontal: -4,
     marginTop: 2,
+  },
+  // A slim iOS segmented strip: grey track, the chosen period on a raised white (dark: popup grey) pill.
+  zoomTrack: {
+    flexDirection: 'row',
+    height: 30,
+    borderRadius: 9,
+    padding: 2,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  zoomItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 7,
+  },
+  zoomItemActive: {
+    boxShadow: '0px 1px 3px rgba(0,0,0,0.12)',
+  },
+  zoomLabel: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '600',
   },
   logHeader: {
     marginTop: 22,

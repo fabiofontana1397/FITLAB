@@ -181,12 +181,15 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
     setMeasuredWidth(w);
   };
 
-  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows.
+  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows or the zoom
+  // (how many points fit the width) changes.
   const scrollRef = useRef<ScrollView>(null);
-  const shownCount = useRef(0);
+  const shownKey = useRef('');
   const onContentSizeChange = () => {
-    if (shownCount.current === points.length) return;
-    shownCount.current = points.length;
+    const key = `${points.length}:${windowSize}`;
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    setVisibleRange(null);
     scrollRef.current?.scrollToEnd({ animated: false });
   };
 
