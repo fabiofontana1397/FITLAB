@@ -358,55 +358,52 @@ function DietDaySummary({ day, month }: { day: DietDayPlan; month: DietMonthPlan
   const kcal = Math.round(day.calorieTarget ?? month.calorieTarget);
   const g = day.macroTargetsG ?? month.macroTargetsG;
   const macros = [
-    { label: 'Proteine', grams: Math.round(g.protein), kcal: g.protein * 4, color: theme.accent },
-    { label: 'Carboidrati', grams: Math.round(g.carbs), kcal: g.carbs * 4, color: theme.brandGreen },
-    { label: 'Grassi', grams: Math.round(g.fats), kcal: g.fats * 9, color: theme.brandYellow },
+    { label: 'Proteine', short: 'P', grams: Math.round(g.protein), kcal: g.protein * 4, color: theme.accent },
+    { label: 'Carboidrati', short: 'C', grams: Math.round(g.carbs), kcal: g.carbs * 4, color: theme.brandGreen },
+    { label: 'Grassi', short: 'G', grams: Math.round(g.fats), kcal: g.fats * 9, color: theme.brandYellow },
   ];
   return (
     <FlatCard radius={Radius.large} style={styles.daySummary}>
-      <View style={styles.dayKcalRow} accessibilityLabel={`${kcal} kcal da assumere`}>
-        <CountUpText value={kcal} play format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.dayKcal} />
-        <ThemedText style={styles.dayKcalUnit} themeColor="textSecondary">
-          kcal
-        </ThemedText>
-      </View>
-      <View style={styles.dayMacros} accessibilityLabel={macros.map((m) => `${m.label} ${m.grams} grammi`).join(', ')}>
-        <View style={styles.splitBar}>
-          {macros.map((m) => (
-            <View key={m.label} style={{ flex: Math.max(m.kcal, 1), backgroundColor: m.color }} />
-          ))}
+      <View style={styles.dayRow}>
+        <View style={styles.dayKcalRow} accessibilityLabel={`${kcal} kcal da assumere`}>
+          <CountUpText value={kcal} play format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.dayKcal} />
+          <ThemedText style={styles.dayKcalUnit} themeColor="textSecondary">
+            kcal
+          </ThemedText>
         </View>
-        <View style={styles.macroRow}>
+        <View style={styles.macroRow} accessibilityLabel={macros.map((m) => `${m.label} ${m.grams} grammi`).join(', ')}>
           {macros.map((m) => (
-            <View key={m.label} style={styles.macroCol}>
-              <View style={styles.macroName}>
-                <View style={[styles.macroDot, { backgroundColor: m.color }]} />
-                <ThemedText style={styles.macroLabel} themeColor="textSecondary" numberOfLines={1}>
-                  {m.label}
-                </ThemedText>
-              </View>
-              <ThemedText style={styles.macroValue}>{`${m.grams} g`}</ThemedText>
+            <View key={m.label} style={styles.macroItem}>
+              <View style={[styles.macroDot, { backgroundColor: m.color }]} />
+              <ThemedText style={styles.macroLabel} themeColor="textSecondary">
+                {m.short}
+              </ThemedText>
+              <ThemedText style={styles.macroValue}>{`${m.grams}g`}</ThemedText>
             </View>
           ))}
         </View>
+      </View>
+      <View style={styles.splitBar}>
+        {macros.map((m) => (
+          <View key={m.label} style={{ flex: Math.max(m.kcal, 1), backgroundColor: m.color }} />
+        ))}
       </View>
     </FlatCard>
   );
 }
 
 const styles = StyleSheet.create({
-  daySummary: { paddingHorizontal: 18, paddingVertical: 16, gap: 14 },
-  dayKcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  dayKcal: { fontSize: 30, lineHeight: 36, fontWeight: '600', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
-  dayKcalUnit: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
-  dayMacros: { gap: 12 },
-  splitBar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', gap: 3 },
-  macroRow: { flexDirection: 'row' },
-  macroCol: { flex: 1, gap: 2 },
-  macroName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  macroDot: { width: 7, height: 7, borderRadius: 3.5 },
-  macroLabel: { fontSize: 13, lineHeight: 17, fontWeight: '500' },
-  macroValue: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  daySummary: { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  dayKcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  dayKcal: { fontSize: 20, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  dayKcalUnit: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  macroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  macroItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  macroDot: { width: 6, height: 6, borderRadius: 3 },
+  macroLabel: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  macroValue: { fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  splitBar: { flexDirection: 'row', height: 3, borderRadius: 1.5, overflow: 'hidden', gap: 2 },
   dayTitle: { fontSize: 15, lineHeight: 19, fontWeight: '700' },
   exerciseBlock: { gap: Spacing.two },
   blockLabel: { marginTop: Spacing.two },
