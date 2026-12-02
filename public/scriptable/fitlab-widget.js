@@ -444,8 +444,11 @@ if (problem || !p || p.state === 'off') {
   w.backgroundColor = Color.clear();
   lockRectangular(w, p);
 } else if (family === 'small') {
+  // The logo sits on its own line at the top; the same room is left free at the bottom, so
+  // ring and macros stay in the middle of the widget.
   w.setPadding(12, 12, 12, 12);
   addMark(w, 11);
+  w.addSpacer();
   const top = w.addStack();
   top.addSpacer();
   addRing(top, p, 128);
@@ -462,18 +465,22 @@ if (problem || !p || p.state === 'off') {
     if (i < p.macros.length - 1) macros.addSpacer(8);
   });
   macros.addSpacer();
+  w.addSpacer();
+  w.addSpacer(11);
 } else {
   // medium (and large): ring on the left, macros with their targets on the right.
+  // Logo on top of the whole widget; below it the ring and the macros side by side, both
+  // centred on the same line.
   w.setPadding(14, 16, 14, 16);
+  addMark(w, 12);
+  w.addSpacer();
   const row = w.addStack();
   row.centerAlignContent();
   const left = row.addStack();
-  left.size = new Size(124, 0);
+  left.size = new Size(128, 0);
   left.layoutVertically();
-  addMark(left, 12);
-  left.addSpacer(2);
-  addRing(left, p, 124);
-  row.addSpacer(16);
+  addRing(left, p, 128);
+  row.addSpacer(18);
   const right = row.addStack();
   right.layoutVertically();
   const head = right.addStack();
@@ -489,6 +496,8 @@ if (problem || !p || p.state === 'off') {
     right.addSpacer(4);
     addBar(right, m, 140, 5);
   });
+  w.addSpacer();
+  w.addSpacer(12);
 }
 
 if (config.runsInWidget) {
