@@ -21,7 +21,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
 import { Layout, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useRecentWeightSeries } from '@/hooks/use-weight-series';
+import { useZoomWeightSeries, weightZoomGranularity, weightZoomWindow, type WeightZoom } from '@/hooks/use-weight-series';
 import { generatePhotoInsight } from '@/lib/assistant/photo-insight';
 import { latestSnapshot } from '@/lib/mock/body';
 import { addDaysISO, daysAgoISO, formatFullDay } from '@/lib/mock/dates';
@@ -88,9 +88,7 @@ function signedKg(n: number): string {
  * range switch, trend chart), goal card, body measurements and progress
  * photos. It replaces the old separate "Corpo" tab. */
 /** Zoom of the weight chart, as in the iPhone Health app: S(ettimana), M(ese), 3 and 6 mesi, A(nno). */
-type WeightZoom = 'S' | 'M' | '3M' | '6M' | 'A';
 const WEIGHT_ZOOMS: WeightZoom[] = ['S', 'M', '3M', '6M', 'A'];
-const ZOOM_DAYS: Record<WeightZoom, number> = { S: 7, M: 30, '3M': 91, '6M': 182, A: 365 };
 const ZOOM_LABELS: Record<WeightZoom, string> = { S: 'Ultima settimana', M: 'Ultimo mese', '3M': 'Ultimi 3 mesi', '6M': 'Ultimi 6 mesi', A: 'Ultimo anno' };
 
 export default function ProgressScreen() {
@@ -114,13 +112,11 @@ export default function ProgressScreen() {
   const [tab, setTab] = useState<'peso' | 'misure' | 'foto'>('peso');
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
-  const weightSeries = useRecentWeightSeries(entries);
   const [zoom, setZoom] = useState<WeightZoom>('M');
-  // How many weigh-ins fall in the chosen period: that many fit the card's width, older ones stay a scroll away.
-  const zoomCount = useMemo(() => {
-    const from = addDaysISO(daysAgoISO(0), -ZOOM_DAYS[zoom]);
-    return Math.max(weightSeries.filter((p) => p.date > from).length, 2);
-  }, [weightSeries, zoom]);
+  // S = days, M = days labelled by week, 3M/6M = weekly averages labelled by month, A = monthly averages: one zoom
+  // window fills the card's width, older slots stay a scroll away.
+  const weightSeries = useZoomWeightSeries(entries, zoom);
+  const zoomCount = weightZoomWindow(zoom);
 
   const latest = useMemo(() => latestSnapshot(entries), [entries]);
   const startBody = entries[0] ?? latest;
@@ -269,7 +265,7 @@ export default function ProgressScreen() {
             points={weightSeries}
             visibleCount={zoomCount}
             target={hasGoal ? currentUser.targetWeightKg : null}
-            dateGranularity="day"
+            dateGranularity={weightZoomGranularity(zoom)}
             height={188}
             color={theme.accent}
             targetColor={theme.brandGreen}
