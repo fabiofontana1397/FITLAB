@@ -75,7 +75,6 @@ w.refreshAfterDate = data && data.refreshAfter ? new Date(data.refreshAfter) : n
 
 const fmt = (n) => Math.round(Math.max(0, n)).toLocaleString('it-IT');
 const frac = (m) => (m.target > 0 ? Math.min(1, Math.max(0, m.eaten / m.target)) : 0);
-const toneColor = (t) => (t === 'good' ? T.good : t === 'warn' ? T.warn : T.secondary);
 
 function addText(stack, str, size, color, weight) {
   const t = stack.addText(str);
@@ -417,28 +416,6 @@ function lockRectangular(w, p) {
   });
 }
 
-function addBadge(stack, props, width) {
-  // Exactly as wide as the ring above it, so both share the same centre (a stack with
-  // flexible spacers would otherwise stretch and drift away from the ring). The dot on
-  // the left is balanced by an empty slot of the same width on the right.
-  const DOT = 6;
-  const GAP = 4;
-  const row = stack.addStack();
-  row.size = new Size(width, 0);
-  row.centerAlignContent();
-  row.addSpacer();
-  const dot = row.addStack();
-  dot.size = new Size(DOT, DOT);
-  dot.cornerRadius = DOT / 2;
-  dot.backgroundColor = toneColor(props.tone);
-  row.addSpacer(GAP);
-  addText(row, props.badge, 10, toneColor(props.tone), 'bold');
-  row.addSpacer(GAP);
-  const balance = row.addStack();
-  balance.size = new Size(DOT, DOT);
-  row.addSpacer();
-}
-
 if (problem || !p || p.state === 'off') {
   const msg = problem || 'Widget disattivato: attivalo in FITLAB › Impostazioni › Widget.';
   if (family === 'accessoryInline') {
@@ -471,14 +448,9 @@ if (problem || !p || p.state === 'off') {
   addMark(w, 11);
   const top = w.addStack();
   top.addSpacer();
-  addRing(top, p, 116);
+  addRing(top, p, 128);
   top.addSpacer();
-  w.addSpacer(2);
-  const badge = w.addStack();
-  badge.addSpacer();
-  addBadge(badge, p, 116);
-  badge.addSpacer();
-  w.addSpacer(8);
+  w.addSpacer(10);
   const macros = w.addStack();
   macros.addSpacer();
   p.macros.forEach((m, i) => {
@@ -501,8 +473,6 @@ if (problem || !p || p.state === 'off') {
   addMark(left, 12);
   left.addSpacer(2);
   addRing(left, p, 124);
-  left.addSpacer(2);
-  addBadge(left, p, 124);
   row.addSpacer(16);
   const right = row.addStack();
   right.layoutVertically();
