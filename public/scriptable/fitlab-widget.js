@@ -413,12 +413,14 @@ function lockRectangular(w, p) {
   });
 }
 
-function addBadge(stack, props) {
-  // The text sits exactly on the centre: the dot on the left is balanced by an empty slot
-  // of the same width on the right.
+function addBadge(stack, props, width) {
+  // Exactly as wide as the ring above it, so both share the same centre (a stack with
+  // flexible spacers would otherwise stretch and drift away from the ring). The dot on
+  // the left is balanced by an empty slot of the same width on the right.
   const DOT = 6;
   const GAP = 4;
   const row = stack.addStack();
+  row.size = new Size(width, 0);
   row.centerAlignContent();
   row.addSpacer();
   const dot = row.addStack();
@@ -468,7 +470,10 @@ if (problem || !p || p.state === 'off') {
   addRing(top, p, 116);
   top.addSpacer();
   w.addSpacer(2);
-  addBadge(w, p);
+  const badge = w.addStack();
+  badge.addSpacer();
+  addBadge(badge, p, 116);
+  badge.addSpacer();
   w.addSpacer(8);
   const macros = w.addStack();
   macros.addSpacer();
@@ -487,12 +492,13 @@ if (problem || !p || p.state === 'off') {
   const row = w.addStack();
   row.centerAlignContent();
   const left = row.addStack();
+  left.size = new Size(124, 0);
   left.layoutVertically();
   addMark(left, 12);
   left.addSpacer(2);
   addRing(left, p, 124);
   left.addSpacer(2);
-  addBadge(left, p);
+  addBadge(left, p, 124);
   row.addSpacer(16);
   const right = row.addStack();
   right.layoutVertically();
