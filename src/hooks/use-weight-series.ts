@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import type { WeightPoint } from '@/components/ui/goal-trend-chart';
-import { currentWeekDates, dayOfMonth, monthShortLabel, weekdayShort } from '@/lib/mock/dates';
+import { addDaysISO, currentWeekDates, dayOfMonth, daysAgoISO, formatDayMonth, isoMondayIndex, monthShortLabel, weekdayShort } from '@/lib/mock/dates';
 import type { BodyMetricSnapshot } from '@/lib/mock/types';
 
 export type WeightRange = 'settimana' | 'mese' | 'anno';
@@ -86,4 +86,98 @@ export function useWeightSeries(bodyEntries: BodyMetricSnapshot[], weightRange: 
       date: `${year}-${(i + 1).toString().padStart(2, '0')}-01`,
     }));
   }, [bodyEntries, weightRange]);
+}
+
+export type WeightZoom = 'S' | 'M' | '3M' | '6M' | 'A';
+
+/** How each zoom groups the weigh-ins and labels the x axis:
+ * S = one slot per day, every day labelled with its weekday;
+ * M = one slot per day, labels on each week's Monday ("24 nov");
+ * 3M / 6M = one slot per week (the week's average), labels at each new month;
+ * A = one slot per month (the month's average), every month labelled. */
+const ZOOM_SPEC: Record<WeightZoom, { unit: 'day' | 'week' | 'month'; window: number }> = {
+  S: { unit: 'day', window: 7 },
+  M: { unit: 'day', window: 30 },
+  '3M': { unit: 'week', window: 13 },
+  '6M': { unit: 'week', window: 26 },
+  A: { unit: 'month', window: 12 },
+};
+
+/** Number of axis slots that fill the chart's width for a zoom (older slots are a scroll away). */
+export function weightZoomWindow(zoom: WeightZoom): number {
+  return ZOOM_SPEC[zoom].window;
+}
+
+export function weightZoomGranularity(zoom: WeightZoom): 'day' | 'week' | 'month' {
+  return ZOOM_SPEC[zoom].unit;
+}
+
+const monthKey = (iso: string) => iso.slice(0, 7);
+const mondayOf = (iso: string) => addDaysISO(iso, -isoMondayIndex(iso));
+function nextMonthISO(iso: string): string {
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7));
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+}
+function monthsBackISO(iso: string, n: number): string {
+  const total = Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 - n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}-01`;
+}
+const monthLabel = (iso: string) => monthShortLabel(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1);
+
+/** The weight series for the Progress chart at a given zoom: a continuous run of calendar slots (days, weeks or
+ * months) from the earliest weigh-in (or the start of the zoom window, whichever is older) up to today. A slot with no
+ * weigh-in has a null value (the line runs straight through it); slots with several weigh-ins show their average.
+ * `tick` marks the slots whose label is drawn on the x axis. */
+export function useZoomWeightSeries(bodyEntries: BodyMetricSnapshot[], zoom: WeightZoom): WeightPoint[] {
+  return useMemo<WeightPoint[]>(() => {
+    const { unit, window } = ZOOM_SPEC[zoom];
+    const today = daysAgoISO(0);
+    const firstEntry = bodyEntries.reduce<string | null>((min, e) => (min == null || e.date < min ? e.date : min), null);
+
+    const slotOf = (iso: string) => (unit === 'day' ? iso : unit === 'week' ? mondayOf(iso) : `${monthKey(iso)}-01`);
+    const buckets = new Map<string, { sum: number; count: number }>();
+    for (const e of bodyEntries) {
+      const key = slotOf(e.date);
+      const b = buckets.get(key) ?? { sum: 0, count: 0 };
+      b.sum += e.weightKg;
+      b.count += 1;
+      buckets.set(key, b);
+    }
+
+    const lastSlot = slotOf(today);
+    const windowStart =
+      unit === 'day' ? addDaysISO(lastSlot, -(window - 1)) : unit === 'week' ? addDaysISO(lastSlot, -7 * (window - 1)) : monthsBackISO(lastSlot, window - 1);
+    let slot = firstEntry != null && slotOf(firstEntry) < windowStart ? slotOf(firstEntry) : windowStart;
+
+    const out: WeightPoint[] = [];
+    let prevMonth = '';
+    while (slot <= lastSlot) {
+      const b = buckets.get(slot);
+      const value = b ? Math.round((b.sum / b.count) * 10) / 10 : null;
+      let xLabel: string;
+      let tick: boolean;
+      if (zoom === 'S') {
+        xLabel = weekdayShort(slot);
+        tick = true;
+      } else if (zoom === 'M') {
+        xLabel = formatDayMonth(slot).replace('.', '');
+        tick = isoMondayIndex(slot) === 0;
+      } else if (unit === 'week') {
+        // The month the week mostly falls in (its Thursday), labelled on the first week of each month.
+        const month = monthKey(addDaysISO(slot, 3));
+        xLabel = monthLabel(`${month}-01`);
+        tick = month !== prevMonth;
+        prevMonth = month;
+      } else {
+        xLabel = monthLabel(slot);
+        tick = true;
+      }
+      out.push({ xLabel, value, date: slot, tick });
+      slot = unit === 'day' ? addDaysISO(slot, 1) : unit === 'week' ? addDaysISO(slot, 7) : nextMonthISO(slot);
+    }
+    // The first week of a scrolled-back series may start mid-month: never label it as if a month began there.
+    if (unit === 'week' && out.length > 0 && isoMondayIndex(out[0].date) === 0 && Number(addDaysISO(out[0].date, 3).slice(8, 10)) > 7) out[0].tick = false;
+    return out;
+  }, [bodyEntries, zoom]);
 }
