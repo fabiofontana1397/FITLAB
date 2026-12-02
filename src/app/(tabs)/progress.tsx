@@ -131,8 +131,6 @@ export default function ProgressScreen() {
   const sinceStart = latest.weightKg - startBody.weightKg;
   // 0 = the person gave no goal weight: nothing about a goal is shown (never an invented one).
   const hasGoal = currentUser.targetWeightKg > 0;
-  const totalToGo = startBody.weightKg - currentUser.targetWeightKg;
-  const goalProgress = hasGoal && totalToGo !== 0 ? Math.min(Math.max((startBody.weightKg - latest.weightKg) / totalToGo, 0), 1) : 0;
 
   // Down is "good" green only when the goal is to lose weight.
   const wantsLoss = hasGoal ? currentUser.targetWeightKg < startBody.weightKg : currentUser.goal === 'loseFat';
@@ -199,16 +197,9 @@ export default function ProgressScreen() {
         <View style={styles.weightTop}>
           <View>
             <View style={styles.bigRow}>
-              <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1)}</ThemedText>
+              <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1).replace('.', ',')}</ThemedText>
               <ThemedText style={styles.bigUnit} themeColor="textSecondary">
                 kg
-              </ThemedText>
-            </View>
-            <View style={styles.deltaRow}>
-              <Icon name={weekDelta <= 0 ? 'trendDown' : 'trendUp'} size={14} color={deltaColor(weekDelta)} />
-              <ThemedText style={[styles.deltaText, { color: deltaColor(weekDelta) }]}>{signedKg(weekDelta)} kg</ThemedText>
-              <ThemedText style={styles.deltaText} themeColor="textTertiary">
-                vs. settimana scorsa
               </ThemedText>
             </View>
           </View>
@@ -223,21 +214,33 @@ export default function ProgressScreen() {
           </Pressable>
         </View>
 
-        {hasGoal ? (
-        <View style={styles.progressBlock}>
-          <View style={[styles.goalTrack, { backgroundColor: theme.backgroundElement }]}>
-            <View style={[styles.goalFill, { width: `${Math.round(goalProgress * 100)}%`, backgroundColor: theme.accent }]} />
-          </View>
-          <View style={styles.progressCaption}>
-            <ThemedText style={styles.deltaText} themeColor="textTertiary">
-              {startBody.weightKg.toFixed(1)} kg
-            </ThemedText>
-            <ThemedText style={styles.deltaText} themeColor="textTertiary">
-              {currentUser.targetWeightKg} kg
-            </ThemedText>
-          </View>
+        {/* Three key figures right under the weight: iOS-style tiles, small label on top, the value large below. */}
+        <View style={styles.statRow}>
+          {[
+            { key: 'start', label: 'Da inizio piano', icon: sinceStart <= 0 ? 'trendDown' : 'trendUp', value: signedKg(sinceStart), unit: 'kg', color: deltaColor(sinceStart) },
+            { key: 'week', label: 'Ultima settimana', icon: weekDelta <= 0 ? 'trendDown' : 'trendUp', value: signedKg(weekDelta), unit: 'kg', color: deltaColor(weekDelta) },
+            { key: 'goal', label: 'Obiettivo', icon: 'crosshair', value: hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—', unit: hasGoal ? 'kg' : '', color: theme.text },
+          ].map((stat) => (
+            <View key={stat.key} style={[styles.statTile, { backgroundColor: theme.backgroundElement }]}>
+              <View style={styles.statHead}>
+                <Icon name={stat.icon as 'trendDown' | 'trendUp' | 'crosshair'} size={13} color={theme.textSecondary} />
+                <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1}>
+                  {stat.label}
+                </ThemedText>
+              </View>
+              <View style={styles.statValueRow}>
+                <ThemedText style={[styles.statValue, { color: stat.color }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {stat.value}
+                </ThemedText>
+                {stat.unit ? (
+                  <ThemedText style={styles.statUnit} themeColor="textTertiary">
+                    {stat.unit}
+                  </ThemedText>
+                ) : null}
+              </View>
+            </View>
+          ))}
         </View>
-        ) : null}
 
         <View style={[styles.zoomTrack, { backgroundColor: theme.backgroundElement }]}>
           {WEIGHT_ZOOMS.map((z) => {
@@ -264,7 +267,7 @@ export default function ProgressScreen() {
           <GoalTrendChart
             points={weightSeries}
             visibleCount={zoomCount}
-            target={hasGoal ? currentUser.targetWeightKg : null}
+            target={null}
             dateGranularity={weightZoomGranularity(zoom)}
             height={188}
             color={theme.accent}
@@ -274,30 +277,6 @@ export default function ProgressScreen() {
           />
         </View>
 
-        <View style={styles.miniRow}>
-          <View style={[styles.miniBox, { backgroundColor: theme.backgroundElement }]}>
-            <View style={styles.miniIcon}>
-              <Icon name={sinceStart <= 0 ? 'trendDown' : 'trendUp'} size={20} color={theme.text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <ThemedText style={[styles.miniValue, { color: deltaColor(sinceStart) }]}>{signedKg(sinceStart)} kg</ThemedText>
-              <ThemedText style={styles.miniLabel} themeColor="textTertiary">
-                da inizio piano
-              </ThemedText>
-            </View>
-          </View>
-          <View style={[styles.miniBox, { backgroundColor: theme.backgroundElement }]}>
-            <View style={styles.miniIcon}>
-              <Icon name="crosshair" size={20} color={theme.text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <ThemedText style={styles.miniValue}>{hasGoal ? `${currentUser.targetWeightKg} kg` : '—'}</ThemedText>
-              <ThemedText style={styles.miniLabel} themeColor="textTertiary">
-                {hasGoal ? 'obiettivo' : 'nessun peso obiettivo'}
-              </ThemedText>
-            </View>
-          </View>
-        </View>
       </FlatCard>
 
       <View style={styles.logHeader}>
@@ -529,7 +508,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.3,
   },
-  // Sized so the whole card (weight, goal bar, chart, the two boxes) is visible as the page opens.
+  // Sized so the whole card (weight, the three figures, chart) is visible as the page opens.
   weightCard: {
     padding: 16,
     gap: 12,
@@ -545,27 +524,56 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bigNumber: {
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: 56,
+    lineHeight: 62,
     fontWeight: '800',
-    letterSpacing: -1,
+    letterSpacing: -2,
     fontVariant: ['tabular-nums'],
   },
   bigUnit: {
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: '500',
   },
-  deltaRow: {
+  statRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    gap: 8,
+  },
+  statTile: {
+    flex: 1,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingTop: 11,
+    paddingBottom: 12,
+    gap: 6,
+  },
+  statHead: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 2,
   },
-  deltaText: {
-    fontSize: 13,
-    lineHeight: 17,
+  statLabel: {
+    flexShrink: 1,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  statValue: {
+    flexShrink: 1,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  statUnit: {
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '600',
   },
   addWeight: {
@@ -583,43 +591,6 @@ const styles = StyleSheet.create({
   tabs: {
     marginTop: -4,
     marginBottom: 10,
-  },
-  progressBlock: {
-    gap: 6,
-  },
-  progressCaption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  miniRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  miniBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  miniIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniValue: {
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '800',
-  },
-  miniLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
   },
   chartBlock: {
     marginHorizontal: -4,
@@ -708,16 +679,6 @@ const styles = StyleSheet.create({
     lineHeight: 29,
     fontWeight: '800',
     letterSpacing: -0.5,
-  },
-  goalTrack: {
-    alignSelf: 'stretch',
-    height: 10,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  goalFill: {
-    height: '100%',
-    borderRadius: 4,
   },
   measureList: {
     gap: 12,
