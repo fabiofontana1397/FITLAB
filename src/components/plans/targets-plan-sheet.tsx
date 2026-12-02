@@ -14,7 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useUserContext } from '@/hooks/use-user-context';
 import { hapticSelection, hapticSuccess, hapticTap } from '@/lib/haptics';
 import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
-import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { currentMonthIndex, planMonthBounds } from '@/lib/planning/plan-progress';
 import {
   DEFAULT_TRAINING_DAYS,
   dayTargets,
@@ -154,8 +154,10 @@ export function TargetsPlanSheet() {
   const locked = sel + 1 < firstEditable;
   const weightKg = ctx.weightKg > 0 ? ctx.weightKg : undefined;
 
-  const monthStart = (i: number) => new Date(startMs + i * 30 * DAY_MS);
-  const monthRange = (i: number) => `${shortDate(monthStart(i))} – ${shortDate(new Date(monthStart(i + 1).getTime() - DAY_MS))}`;
+  const monthRange = (i: number) => {
+    const { start, end } = planMonthBounds(startMs, i + 1);
+    return `${shortDate(start)} – ${shortDate(new Date(end.getTime() - DAY_MS))}`;
+  };
   const monthName = (i: number, style: 'long' | 'short' = 'long') => planMonthName(startMs, i + 1, style);
   const kindLabel = (k: DayKind) => (k === 'training' ? 'allenamento' : 'riposo');
 
@@ -223,7 +225,7 @@ export function TargetsPlanSheet() {
 
   const targets = toDayTargets(draft);
   const carbsPct = pctOf(targets.carbs, KCAL_PER_G.carbs, targets.calories);
-  const end = new Date(startMs + count * 30 * DAY_MS - DAY_MS);
+  const end = new Date(planMonthBounds(startMs, count).end.getTime() - DAY_MS);
   const chipRows: number[][] = [];
   for (let i = 0; i < count; i += 6) chipRows.push(Array.from({ length: Math.min(6, count - i) }, (_, k) => i + k));
 
@@ -233,7 +235,7 @@ export function TargetsPlanSheet() {
         <>
           <ListGroup
             header="Durata"
-            footer={`${editing ? 'Dal' : 'Da oggi,'} ${monthStart(0).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} al ${end.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}.`}
+            footer={`${editing ? 'Dal' : 'Da oggi,'} ${planMonthBounds(startMs, 1).start.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} al ${end.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}.`}
           >
             <ListRow
               key="months"

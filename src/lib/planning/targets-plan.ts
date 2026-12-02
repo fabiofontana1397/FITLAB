@@ -1,3 +1,4 @@
+import { planMonthCalendar } from './plan-progress';
 import { SEX_FLOOR } from '@/domain/nutrition/safety';
 import { NEUTRAL_CALIBRATION } from '@/domain/recalibration';
 import type { Goal } from '@/lib/mock/types';
@@ -98,8 +99,7 @@ export function validateDayTargets(t: Pick<MonthTargets, 'calories' | 'protein' 
  * 22 November reads Novembre, Dicembre, Gennaio…). `monthIndex` starts at 1.
  */
 export function planMonthName(startedAt: string | number, monthIndex: number, style: 'long' | 'short' = 'long'): string {
-  const start = new Date(startedAt);
-  const d = new Date(start.getFullYear(), start.getMonth() + monthIndex - 1, 1);
+  const d = planMonthCalendar(startedAt, monthIndex);
   const name = d.toLocaleDateString('it-IT', { month: style }).replace('.', '');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
