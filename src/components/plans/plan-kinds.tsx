@@ -12,7 +12,9 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useHealthEnergy } from '@/hooks/use-health-energy';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserContext } from '@/hooks/use-user-context';
+import { CountUpText } from '@/components/energy-guide/count-up-text';
 import { bmr } from '@/domain/energy';
+import { dietMonthObjective } from '@/lib/planning/diet-objective';
 import type { Goal } from '@/lib/mock/types';
 import {
   DIET_GOAL_COPY,
@@ -26,7 +28,7 @@ import {
 } from '@/lib/planning/plan-copy';
 import { exportDietPlanPdf, exportTrainingPlanPdf, type TrainingPlanPdfRow } from '@/lib/planning/pdf-export';
 import { inMealOrder } from '@/lib/planning/meal-slots';
-import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
+import type { DietDayPlan, DietMonthPlan, DietPlan, TrainingPlan } from '@/lib/planning/types';
 import { findQuestion, labelFor } from '@/lib/questionnaire/schema';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
@@ -211,6 +213,10 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
   const monthOf = (monthIndex: number) => plan.months.find((m) => m.monthIndex === monthIndex) ?? plan.months[0];
   // The measured resting energy once the phone has 3 days of it, the Mifflin–St Jeor estimate until then.
   const basal = Math.round(calibration?.restingKcal ?? bmr(ctx));
+  const trainingPlan = usePlanStore((s) => s.trainingPlan);
+  const trainingWeekOf = (monthIndex: number) => (trainingPlan?.months.find((m) => m.monthIndex === monthIndex) ?? trainingPlan?.months[0])?.weeklySplit ?? null;
+  /** The month's objective from its own numbers (balance, protein g/kg, carbs on/off), so it never disagrees with them. */
+  const objectiveOf = (monthIndex: number) => dietMonthObjective(monthOf(monthIndex), ctx, trainingWeekOf(monthIndex));
 
   /** The month at a glance: basal metabolism, then the daily calories — split into training and rest days when they differ. */
   const monthSummary = (monthIndex: number): MonthSummaryItem[] => {
@@ -218,6 +224,8 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
     const avg = (days: typeof m.weeklySplit) => Math.round(days.reduce((sum, d) => sum + (d.calorieTarget ?? m.calorieTarget), 0) / days.length);
     const on = m.weeklySplit.filter((d) => d.isTrainingDay);
     const off = m.weeklySplit.filter((d) => !d.isTrainingDay);
+    // Days of the same kind can differ (each session burns its own): then the figure is their average, and says so.
+    const varies = (days: typeof m.weeklySplit) => new Set(days.map((d) => Math.round(d.calorieTarget ?? m.calorieTarget))).size > 1;
     const items: MonthSummaryItem[] = [
       {
         label: 'BMC',
@@ -231,14 +239,14 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       items.push({
         label: 'Giorni on',
         value: avg(on),
-        caption: `kcal · ${on.length} gg/sett.`,
+        caption: `${varies(on) ? 'media' : 'kcal'} · ${on.length} gg/sett.`,
         title: 'Giorni on',
         info: 'le calorie da assumere nei giorni in cui ti alleni.',
       });
       items.push({
         label: 'Giorni off',
         value: avg(off),
-        caption: `kcal · ${off.length} gg/sett.`,
+        caption: `${varies(off) ? 'media' : 'kcal'} · ${off.length} gg/sett.`,
         title: 'Giorni off',
         info: 'le calorie da assumere nei giorni di riposo.',
       });
@@ -246,7 +254,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       items.push({
         label: 'Da assumere',
         value: Math.round(m.calorieTarget),
-        caption: 'kcal / giorno',
+        caption: varies(m.weeklySplit) ? 'kcal · media' : 'kcal / giorno',
         title: 'Calorie da assumere',
         info: 'le calorie da assumere ogni giorno di questo mese.',
       });
@@ -261,7 +269,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       goalNote: `Obiettivo: ${labelFor(findQuestion('goal'), plan.goal) ?? plan.goal}`,
       totalMonths: plan.durationMonths,
       monthTitle: month.title,
-      monthFocus: month.focusNote,
+      monthFocus: objectiveOf(monthIndex),
       calorieTarget: month.calorieTarget,
       macroTargetsG: month.macroTargetsG,
       weeklySplit: month.weeklySplit,
@@ -277,20 +285,13 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       objective={DIET_GOAL_TEXT[goal]}
       phaseDetail={DIET_PHASE_DETAIL}
       monthSummary={monthSummary}
-      monthStats={(monthIndex) => {
-        const m = monthOf(monthIndex);
-        return [
-          { icon: 'flame', label: 'Calorie', value: Math.round(m.calorieTarget), unit: 'kcal' },
-          { icon: 'protein', label: 'Proteine', value: Math.round(m.macroTargetsG.protein), unit: 'g' },
-          { icon: 'carbs', label: 'Carboidrati', value: Math.round(m.macroTargetsG.carbs), unit: 'g' },
-          { icon: 'fats', label: 'Grassi', value: Math.round(m.macroTargetsG.fats), unit: 'g' },
-        ];
-      }}
+      monthObjective={objectiveOf}
       renderDay={(monthIndex, weekday) => {
         const day = monthOf(monthIndex).weeklySplit.find((d) => d.weekday === weekday);
         if (!day) return null;
         return (
           <>
+            <DietDaySummary day={day} month={monthOf(monthIndex)} />
             {inMealOrder(day.meals).map((meal) => (
               <MealCard
                 key={meal.slotId}
@@ -348,7 +349,64 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
   );
 }
 
+/**
+ * The chosen weekday at a glance, right under the week selector: its calories and its macros as one bar split by
+ * each macro's share, with dot, name and grams under it (as in Il tuo piano). The same day target Home and Nutrizione read.
+ */
+function DietDaySummary({ day, month }: { day: DietDayPlan; month: DietMonthPlan }) {
+  const theme = useTheme();
+  const kcal = Math.round(day.calorieTarget ?? month.calorieTarget);
+  const g = day.macroTargetsG ?? month.macroTargetsG;
+  const macros = [
+    { label: 'Proteine', grams: Math.round(g.protein), kcal: g.protein * 4, color: theme.accent },
+    { label: 'Carboidrati', grams: Math.round(g.carbs), kcal: g.carbs * 4, color: theme.brandGreen },
+    { label: 'Grassi', grams: Math.round(g.fats), kcal: g.fats * 9, color: theme.brandYellow },
+  ];
+  return (
+    <FlatCard radius={Radius.large} style={styles.daySummary}>
+      <View style={styles.dayKcalRow} accessibilityLabel={`${kcal} kcal da assumere`}>
+        <CountUpText value={kcal} play format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.dayKcal} />
+        <ThemedText style={styles.dayKcalUnit} themeColor="textSecondary">
+          kcal
+        </ThemedText>
+      </View>
+      <View style={styles.dayMacros} accessibilityLabel={macros.map((m) => `${m.label} ${m.grams} grammi`).join(', ')}>
+        <View style={styles.splitBar}>
+          {macros.map((m) => (
+            <View key={m.label} style={{ flex: Math.max(m.kcal, 1), backgroundColor: m.color }} />
+          ))}
+        </View>
+        <View style={styles.macroRow}>
+          {macros.map((m) => (
+            <View key={m.label} style={styles.macroCol}>
+              <View style={styles.macroName}>
+                <View style={[styles.macroDot, { backgroundColor: m.color }]} />
+                <ThemedText style={styles.macroLabel} themeColor="textSecondary" numberOfLines={1}>
+                  {m.label}
+                </ThemedText>
+              </View>
+              <ThemedText style={styles.macroValue}>{`${m.grams} g`}</ThemedText>
+            </View>
+          ))}
+        </View>
+      </View>
+    </FlatCard>
+  );
+}
+
 const styles = StyleSheet.create({
+  daySummary: { paddingHorizontal: 18, paddingVertical: 16, gap: 14 },
+  dayKcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  dayKcal: { fontSize: 30, lineHeight: 36, fontWeight: '600', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  dayKcalUnit: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  dayMacros: { gap: 12 },
+  splitBar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', gap: 3 },
+  macroRow: { flexDirection: 'row' },
+  macroCol: { flex: 1, gap: 2 },
+  macroName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  macroDot: { width: 7, height: 7, borderRadius: 3.5 },
+  macroLabel: { fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  macroValue: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
   dayTitle: { fontSize: 15, lineHeight: 19, fontWeight: '700' },
   exerciseBlock: { gap: Spacing.two },
   blockLabel: { marginTop: Spacing.two },
