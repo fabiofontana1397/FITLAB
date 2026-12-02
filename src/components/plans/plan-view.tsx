@@ -45,8 +45,10 @@ export type PlanViewProps = {
   description: string;
   objective: string;
   phaseDetail: Record<PlanPhaseKind, string>;
-  /** The numbers that sum up one month. */
-  monthStats: (monthIndex: number) => PlanStat[];
+  /** The numbers that sum up one month (training only: the diet shows each day's numbers under the week instead). */
+  monthStats?: (monthIndex: number) => PlanStat[];
+  /** The month's objective; defaults to the plan's own focus note. */
+  monthObjective?: (monthIndex: number) => string;
   /** The panel always shown under the chosen month (diet: basal metabolism and daily calories). */
   monthSummary?: (monthIndex: number) => MonthSummaryItem[];
   /** What a day of a month contains: workouts or meals. */
@@ -70,7 +72,7 @@ export type PlanViewProps = {
  * and the chosen month (ring, name, download, check-in); descriptions, objectives and numbers sit behind a tap and
  * open by growing in place. Right under it comes the week of workouts or meals, which is what the page is for.
  */
-export function PlanView({ kind, plan, title, description, objective, phaseDetail, monthStats, monthSummary, renderDay, exportPdf, notice, footer, checkinPendingMonth, onCheckin, custom }: PlanViewProps) {
+export function PlanView({ kind, plan, title, description, objective, phaseDetail, monthStats, monthObjective, monthSummary, renderDay, exportPdf, notice, footer, checkinPendingMonth, onCheckin, custom }: PlanViewProps) {
   const theme = useTheme();
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
 
@@ -116,7 +118,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
     }
   };
 
-  const stats = unlocked ? monthStats(selectedMonth) : [];
+  const stats = unlocked && monthStats ? monthStats(selectedMonth) : [];
 
   // The check-in of the chosen month: done, due now, or still to come.
   const checkinDone = completedMonths.includes(selectedMonth);
@@ -263,7 +265,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               </ThemedText>
               <ThemedText style={styles.infoText}>
                 <ThemedText style={[styles.infoText, { color: theme.accent, fontWeight: '700' }]}>Obiettivo · </ThemedText>
-                {month.focusNote}
+                {monthObjective ? monthObjective(selectedMonth) : month.focusNote}
               </ThemedText>
               {stats.length > 0 ? (
                 <View style={[styles.stats, { backgroundColor: theme.backgroundElement }]}>
