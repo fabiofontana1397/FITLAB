@@ -20,6 +20,14 @@ export async function publishWidgetTimeline(userId: string, entries: WidgetEntry
   if (error) throw error;
 }
 
+/** Whether the account's widget is on (its published timeline isn't the "switched off" one). */
+export async function isWidgetOnForAccount(userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('widget_snapshots').select('entries').eq('user_id', userId).maybeSingle();
+  if (error || !data) return false;
+  const first = Array.isArray(data.entries) ? (data.entries[0] as { props?: { state?: string } } | undefined) : undefined;
+  return !!first && first.props?.state !== 'off';
+}
+
 /** The secret link Scriptable reads the widget from (created with the first upload). */
 export async function fetchWidgetLink(userId: string): Promise<string | null> {
   const { data, error } = await supabase.from('widget_snapshots').select('token').eq('user_id', userId).maybeSingle();

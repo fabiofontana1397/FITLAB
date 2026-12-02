@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { dayEnergy } from '@/domain/energy';
@@ -18,7 +18,7 @@ import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store'
 import { useUserStore } from '@/store/user-store';
 import CalorieWidget from '@/widgets/calorie-widget';
 import { buildCalorieWidgetProps } from '@/widgets/calorie-widget-snapshot';
-import { publishWidgetTimeline, type WidgetEntry } from '@/widgets/widget-publish';
+import { isWidgetOnForAccount, publishWidgetTimeline, type WidgetEntry } from '@/widgets/widget-publish';
 import { CALORIE_WIDGET_OFF } from '@/widgets/calorie-widget-types';
 
 /** The widget's timeline steps forward every quarter of an hour, as the burned kcal on Home do (use-elapsed-hours). */
@@ -62,6 +62,28 @@ export function WidgetSync() {
 
   const lastSent = useRef<string | null>(null);
   const lastPublished = useRef<string | null>(null);
+
+  // The switch lives on this device (a new Safari bookmark or a reinstall starts with it off), but the
+  // widget is the account's: if the account's widget is already on, switch it on here too instead of
+  // turning it off. Nothing is published to Scriptable until this check is done.
+  const setWidgetEnabled = useAppStore((s) => s.setWidgetEnabled);
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  const restored = !!userId && restoredFor === userId;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    isWidgetOnForAccount(userId)
+      .then((on) => {
+        if (!cancelled && on && !useAppStore.getState().widgetEnabled) setWidgetEnabled(true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRestoredFor(userId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, setWidgetEnabled]);
 
   useEffect(() => {
     let entries: WidgetEntry[];
@@ -135,7 +157,7 @@ export function WidgetSync() {
     }
 
     // Scriptable's copy, a moment after the last change (logging a meal touches several stores at once).
-    if (!userId || key === lastPublished.current) return;
+    if (!userId || !restored || key === lastPublished.current) return;
     const timer = setTimeout(() => {
       publishWidgetTimeline(userId, entries)
         .then(() => {
@@ -148,6 +170,7 @@ export function WidgetSync() {
     return () => clearTimeout(timer);
   }, [
     userId,
+    restored,
     active,
     currentUser,
     ctx,
