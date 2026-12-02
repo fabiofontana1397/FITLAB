@@ -19,6 +19,8 @@ const FAIL_SIDEWAYS = 24;
 type ScrollRegistry = {
   report: (id: string, offset: number) => void;
   register: (id: string, gesture: NativeGesture | null) => void;
+  /** A control that scrolls on its own (a time wheel, the weight ruler): a drag that starts on it is never a dismiss. */
+  block: (id: string, gesture: NativeGesture | null) => void;
 };
 const ScrollRegistryContext = createContext<ScrollRegistry | null>(null);
 
@@ -39,6 +41,7 @@ export function useDismissDrag(translateY: SharedValue<number>, close: (() => vo
   const dragging = useSharedValue(false);
   const pastThreshold = useSharedValue(false);
   const [natives, setNatives] = useState<Record<string, NativeGesture>>({});
+  const [blockers, setBlockers] = useState<Record<string, NativeGesture>>({});
 
   const registry = useMemo<ScrollRegistry>(() => {
     const scrolledAway = new Set<string>();
@@ -51,6 +54,15 @@ export function useDismissDrag(translateY: SharedValue<number>, close: (() => vo
       register: (id, gesture) => {
         if (!gesture) scrolledAway.delete(id);
         setNatives((current) => {
+          if (gesture ? current[id] === gesture : !(id in current)) return current;
+          const next = { ...current };
+          if (gesture) next[id] = gesture;
+          else delete next[id];
+          return next;
+        });
+      },
+      block: (id, gesture) => {
+        setBlockers((current) => {
           if (gesture ? current[id] === gesture : !(id in current)) return current;
           const next = { ...current };
           if (gesture) next[id] = gesture;
@@ -95,8 +107,14 @@ export function useDismissDrag(translateY: SharedValue<number>, close: (() => vo
         pastThreshold.set(false);
       });
     const lists = Object.values(natives);
-    return lists.length > 0 ? pan.simultaneousWithExternalGesture(...lists) : pan;
-  }, [closeDistance, dragging, enabled, finish, listsAtTop, natives, pastThreshold, translateY]);
+    const blocking = Object.values(blockers);
+    if (lists.length > 0) pan.simultaneousWithExternalGesture(...lists);
+    // The wheels' own scrolling wins: the sheet only follows a drag that did not start on one of them. Before this a
+    // slight downward drift while dragging the weight ruler sideways handed the touch to the sheet, and the ruler
+    // only moved with − and +.
+    if (blocking.length > 0) pan.requireExternalGestureToFail(...blocking);
+    return pan;
+  }, [blockers, closeDistance, dragging, enabled, finish, listsAtTop, natives, pastThreshold, translateY]);
 
   return { gesture, registry };
 }
@@ -163,6 +181,22 @@ export function SwipeDismiss({ onDismiss, style, grabber = true, grabberTop, chi
       </GestureDetector>
     </ScrollRegistryContext.Provider>
   );
+}
+
+/**
+ * The native gesture of a scroller that must keep every drag that starts on it (a wheel picker, a ruler) inside a
+ * dismissable popup: wrap the ScrollView in `<GestureDetector gesture={...}>`. Outside such a popup it does nothing.
+ */
+export function useDismissBlocker(): NativeGesture {
+  const registry = useContext(ScrollRegistryContext);
+  const id = useId();
+  const native = useMemo(() => Gesture.Native().disallowInterruption(true), []);
+  useEffect(() => {
+    if (!registry) return;
+    registry.block(id, native);
+    return () => registry.block(id, null);
+  }, [id, native, registry]);
+  return native;
 }
 
 /**

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
+import { GestureDetector } from 'react-native-gesture-handler';
+
 import { GlassCloseButton } from '@/components/glass/liquid-glass';
 import { GlassPopup } from '@/components/glass/glass-popup';
 import { ThemedText } from '@/components/themed-text';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
 import { Icon } from '@/components/ui/icon';
+import { useDismissBlocker } from '@/components/ui/swipe-dismiss';
 import { OnBrand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO } from '@/lib/mock/dates';
@@ -84,6 +87,8 @@ function WeightEntryForm({
   const scrollRef = useRef<ScrollView>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const placed = useRef(false);
+  // The popup closes on a downward drag: a drag on the ruler must stay the ruler's, even if it drifts down a little.
+  const keepDrag = useDismissBlocker();
 
   const weight = start + index / 10;
 
@@ -201,6 +206,7 @@ function WeightEntryForm({
       </View>
 
       <View style={styles.wheel} onLayout={(e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.width)}>
+        <GestureDetector gesture={keepDrag}>
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -238,6 +244,7 @@ function WeightEntryForm({
             </ThemedText>
           ))}
         </ScrollView>
+        </GestureDetector>
         <View pointerEvents="none" style={[styles.indicator, { backgroundColor: theme.accent }]}>
           <View style={[styles.indicatorDot, { backgroundColor: theme.accent }]} />
         </View>
