@@ -414,14 +414,22 @@ function lockRectangular(w, p) {
 }
 
 function addBadge(stack, props) {
+  // The text sits exactly on the centre: the dot on the left is balanced by an empty slot
+  // of the same width on the right.
+  const DOT = 6;
+  const GAP = 4;
   const row = stack.addStack();
   row.centerAlignContent();
   row.addSpacer();
-  const dot = row.addText('●');
-  dot.font = Font.systemFont(7);
-  dot.textColor = toneColor(props.tone);
-  row.addSpacer(4);
+  const dot = row.addStack();
+  dot.size = new Size(DOT, DOT);
+  dot.cornerRadius = DOT / 2;
+  dot.backgroundColor = toneColor(props.tone);
+  row.addSpacer(GAP);
   addText(row, props.badge, 10, toneColor(props.tone), 'bold');
+  row.addSpacer(GAP);
+  const balance = row.addStack();
+  balance.size = new Size(DOT, DOT);
   row.addSpacer();
 }
 
