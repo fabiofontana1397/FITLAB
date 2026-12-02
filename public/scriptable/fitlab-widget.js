@@ -301,15 +301,19 @@ const L = {
  * The balance gauge, iOS style: thin strips on an open ring (surplus on the left, deficit
  * on the right, the goal at the top), the day's strip bright and longer, the rest faint.
  */
-function lockGauge(props, size, span, count, centreY = 0.5) {
+function lockGauge(props, size, span, count, centreY = 0.5, height = size) {
   const W = size * PX;
-  const ctx = canvas(W, W);
+  const H = height * PX;
+  const ctx = canvas(W, H);
+  const cy = H * centreY;
+  // As large as the canvas allows: the strips (and the longer one of the day) stay inside.
+  const R = Math.min(W * 0.39, (span <= 180 ? cy : H / 2) / 1.28);
   const total = (props.stripsLight || []).length;
   // The marker comes in the app's strip count: map it onto this one.
   const marker = props.state === 'ok' && props.marker >= 0 && total > 1 ? Math.round((props.marker / (total - 1)) * (count - 1)) : -1;
   const mid = (count - 1) / 2;
   const colors = Array.from({ length: count }, (_, i) => (i === mid ? L.mid : L.off));
-  stripGauge(ctx, { cx: W / 2, cy: W * centreY, R: W * 0.39, len: W * 0.1, w: W * 0.03, span, colors, marker, onColor: L.on });
+  stripGauge(ctx, { cx: W / 2, cy, R, len: R * 0.26, w: R * 0.075, span, colors, marker, onColor: L.on });
   return ctx.getImage();
 }
 
@@ -385,29 +389,29 @@ function lockCircular(w, p) {
 function lockRectangular(w, p) {
   const row = w.addStack();
   row.centerAlignContent();
-  const G = 60;
+  // The semi-ring fills the widget's height: number inside, "kcal" between its two ends.
+  const GW = 84;
+  const GH = 66;
   const left = row.addStack();
-  left.size = new Size(G, G);
-  // The semi-ring's centre sits low, so the number fits inside and "kcal" between its two ends.
-  left.backgroundImage = lockGauge(p, G, 180, 17, 0.68);
+  left.size = new Size(GW, GH);
+  left.backgroundImage = lockGauge(p, GW, 180, 19, 0.86, GH);
   left.layoutVertically();
   left.addSpacer();
-  centred(left, (r) => addText(r, p.state === 'ok' ? p.value : '—', 12, L.on, 'bold'));
-  centred(left, (r) => addText(r, 'kcal', 8, L.mid, 'medium'));
-  left.addSpacer(G * 0.14);
+  centred(left, (r) => addText(r, p.state === 'ok' ? p.value : '—', 15, L.on, 'bold'));
+  centred(left, (r) => addText(r, 'kcal', 9, L.mid, 'medium'));
   row.addSpacer(6);
   const right = row.addStack();
   right.layoutVertically();
   p.macros.forEach((m, i) => {
-    if (i > 0) right.addSpacer(5);
+    if (i > 0) right.addSpacer(6);
     const line = right.addStack();
     line.centerAlignContent();
     const letter = line.addStack();
-    letter.size = new Size(11, 0);
+    letter.size = new Size(10, 0);
     addText(letter, m.short, 10, L.mid, 'bold');
-    line.addSpacer(3);
-    const img = line.addImage(lockBar(m, 40, 5));
-    img.imageSize = new Size(40, 5);
+    line.addSpacer(2);
+    const img = line.addImage(lockBar(m, 30, 5));
+    img.imageSize = new Size(30, 5);
     line.addSpacer(4);
     addText(line, `${fmt(m.eaten)}g`, 11, L.on, 'medium');
   });
