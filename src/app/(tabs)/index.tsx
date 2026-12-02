@@ -10,7 +10,7 @@ import { EnergyBars } from '@/components/home/energy-bars';
 import { goalBandCopy } from '@/components/home/goal-band-copy';
 import { GoalRing } from '@/components/home/goal-ring';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
-import { AnimatedFill, GrowBar } from '@/components/motion/animated-fill';
+import { GrowBar } from '@/components/motion/animated-fill';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
@@ -344,16 +344,13 @@ export default function HomeScreen() {
             <Icon name="chevronRight" size={13} color={theme.accent} />
           </Pressable>
         </View>
-        {/* This week's balance so far against the week's goal, read like Assunte: the figure, "/ goal kcal", and a bar towards it. */}
+        {/* This week's balance so far against the week's goal, read like Assunte: the figure and "/ goal kcal". */}
         <View style={styles.weekHero}>
           <View style={styles.weekGoalRow}>
             <ThemedText style={styles.weekGoalValue}>{formatSignedKcal(weeklySoFarKcal)}</ThemedText>
             <ThemedText style={styles.weekGoalUnit} themeColor="textTertiary">
               / {formatSignedKcal(weeklyGoalKcal)} kcal
             </ThemedText>
-          </View>
-          <View style={[styles.weekTrack, { backgroundColor: withAlpha(theme.accent, 0.18) }]}>
-            <AnimatedFill progress={weeklyProgress} delay={160} style={[styles.weekFill, { backgroundColor: theme.accent }]} />
           </View>
         </View>
 
@@ -654,16 +651,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-  },
-  weekTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 8,
-  },
-  weekFill: {
-    height: 6,
-    borderRadius: 3,
   },
   chartRow: {
     flexDirection: 'row',
