@@ -18,6 +18,8 @@ const RULE: RGB = [228, 228, 231];
 const HAIR: RGB = [240, 240, 242];
 const MACRO: Record<'P' | 'C' | 'G', RGB> = { P: [255, 154, 61], C: [34, 212, 110], G: [255, 201, 60] };
 const M = 44;
+/** The meal's heading row: a very light grey band with black bold text, so each meal stands apart. */
+const MEAL_ROW = { fillColor: [244, 244, 245] as RGB, textColor: INK, fontStyle: 'bold' as const, lineWidth: 0 };
 
 const g1 = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
@@ -38,8 +40,8 @@ function tableTheme(doc: jsPDF) {
   return {
     theme: 'plain' as const,
     margin: { left: M, right: M, bottom: 60 },
-    styles: { font: 'helvetica', fontSize: 9, textColor: INK, cellPadding: { top: 6, bottom: 6, left: 0, right: 0 }, lineColor: HAIR, lineWidth: { bottom: 0.5 } },
-    headStyles: { fontSize: 7, fontStyle: 'normal' as const, textColor: FAINT, lineColor: [212, 212, 216] as RGB, lineWidth: { bottom: 0.5 }, cellPadding: { top: 0, bottom: 7, left: 0, right: 0 } },
+    styles: { font: 'helvetica', fontSize: 9, textColor: INK, cellPadding: { top: 6, bottom: 6, left: 8, right: 8 }, lineColor: HAIR, lineWidth: { bottom: 0.5 } },
+    headStyles: { fontSize: 7, fontStyle: 'normal' as const, textColor: FAINT, lineColor: [212, 212, 216] as RGB, lineWidth: { bottom: 0.5 }, cellPadding: { top: 0, bottom: 7, left: 8, right: 8 } },
     // Coloured dot before the P / C / G headers.
     didDrawCell: (data: { section: string; cell: { raw: unknown; x: number; y: number; width: number; height: number; text: string[] } }) => {
       if (data.section !== 'head') return;
@@ -47,7 +49,7 @@ function tableTheme(doc: jsPDF) {
       if (key === 'P' || key === 'C' || key === 'G') {
         doc.setFontSize(7);
         const w = doc.getTextWidth(key);
-        dot(doc, MACRO[key], data.cell.x + data.cell.width - w - 6, data.cell.y + 3.6);
+        dot(doc, MACRO[key], data.cell.x + data.cell.width - 8 - w - 5, data.cell.y + 3.6);
       }
     },
   };
@@ -140,7 +142,7 @@ export async function exportFoodLogPdf(data: FoodLogExport) {
         return [dayShort(d.date), { content: d.target ? fmtInt(d.target) : '—', styles: { textColor: FAINT } }, n(d.totals.kcal), n(d.totals.protein), n(d.totals.carbs), n(d.totals.fats)];
       }),
       foot: [['Media', '', fmtInt(data.average.kcal), fmtInt(data.average.protein), fmtInt(data.average.carbs), fmtInt(data.average.fats)]],
-      footStyles: { fontStyle: 'bold', textColor: INK, lineColor: INK, lineWidth: { top: 0.5 }, cellPadding: { top: 9, bottom: 4, left: 0, right: 0 } },
+      footStyles: { fontStyle: 'bold', textColor: INK, lineColor: INK, lineWidth: { top: 0.5 }, cellPadding: { top: 9, bottom: 4, left: 8, right: 8 } },
       showFoot: 'lastPage',
       columnStyles: { 0: { halign: 'left' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
       didParseCell: (cell) => {
@@ -183,11 +185,11 @@ export async function exportFoodLogPdf(data: FoodLogExport) {
 
     const body = d.meals.flatMap((m) => [
       [
-        { content: m.label.toUpperCase(), styles: { fontSize: 7, fontStyle: 'bold' as const, textColor: MUTED, cellPadding: { top: 12, bottom: 6, left: 0, right: 0 }, lineColor: RULE } },
-        { content: '', styles: { lineColor: RULE } },
+        { content: m.label.toUpperCase(), styles: { ...MEAL_ROW, fontSize: 7.5, cellPadding: { top: 7, bottom: 7, left: 8, right: 8 } } },
+        { content: '', styles: MEAL_ROW },
         ...[m.totals.kcal, m.totals.protein, m.totals.carbs, m.totals.fats].map((v) => ({
           content: fmtInt(v),
-          styles: { fontStyle: 'bold' as const, textColor: MUTED, cellPadding: { top: 12, bottom: 6, left: 0, right: 0 }, lineColor: RULE },
+          styles: { ...MEAL_ROW, cellPadding: { top: 7, bottom: 7, left: 8, right: 8 } },
         })),
       ],
       ...m.items.map((i) => [
@@ -206,7 +208,7 @@ export async function exportFoodLogPdf(data: FoodLogExport) {
       head: [['Alimento', 'Quantità', ...numHead]],
       body,
       foot: [['Totale giorno', '', fmtInt(d.totals.kcal), fmtInt(d.totals.protein), fmtInt(d.totals.carbs), fmtInt(d.totals.fats)]],
-      footStyles: { fontStyle: 'bold', textColor: INK, lineColor: INK, lineWidth: { top: 0.5 }, cellPadding: { top: 9, bottom: 4, left: 0, right: 0 } },
+      footStyles: { fontStyle: 'bold', textColor: INK, lineColor: INK, lineWidth: { top: 0.5 }, cellPadding: { top: 9, bottom: 4, left: 8, right: 8 } },
       showFoot: 'lastPage',
       showHead: 'everyPage',
       rowPageBreak: 'avoid',

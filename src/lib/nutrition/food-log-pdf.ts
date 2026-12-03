@@ -37,13 +37,14 @@ const STYLE = `
   .dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; margin-right: 5px; vertical-align: 1px; }
   h2 { margin: 30px 0 10px; font-size: 13px; font-weight: 600; letter-spacing: -0.2px; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th { padding: 0 0 7px; font-size: 8px; font-weight: 500; letter-spacing: 1.2px; text-transform: uppercase; color: #A1A1AA; text-align: right; border-bottom: 0.5px solid #D4D4D8; }
+  th { padding: 0 8px 7px; font-size: 8px; font-weight: 500; letter-spacing: 1.2px; text-transform: uppercase; color: #A1A1AA; text-align: right; border-bottom: 0.5px solid #D4D4D8; }
   th.l, td.l { text-align: left; }
-  td { padding: 7px 0; text-align: right; border-bottom: 0.5px solid #F0F0F2; }
-  td.meal { padding-top: 12px; font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: #71717A; font-weight: 600; border-bottom: 0.5px solid #E4E4E7; }
-  td.meal-k { padding-top: 12px; color: #71717A; font-weight: 600; border-bottom: 0.5px solid #E4E4E7; }
+  td { padding: 7px 8px; text-align: right; border-bottom: 0.5px solid #F0F0F2; }
+  td.meal, td.meal-k { padding: 8px; background: #F4F4F5; color: #111214; font-weight: 700; border-bottom: 0; }
+  td.meal { font-size: 8.5px; letter-spacing: 1.2px; text-transform: uppercase; }
+  tr.meal-gap td { padding: 0; height: 6px; border: 0; }
   td.muted { color: #A1A1AA; }
-  tr.total td { padding-top: 10px; font-weight: 700; border-bottom: 0; border-top: 0.5px solid #111214; }
+  tr.total td { padding-top: 10px; padding-bottom: 4px; font-weight: 700; border-bottom: 0; border-top: 0.5px solid #111214; }
   tr, .day-head { page-break-inside: avoid; }
   .day-head { page-break-after: avoid; }
   thead { display: table-header-group; }
@@ -97,7 +98,7 @@ export function foodLogHtml(data: FoodLogExport): string {
       const rows = d.meals
         .map(
           (m) =>
-            `<tr><td class="l meal">${esc(m.label)}</td><td class="meal-k"></td><td class="meal-k">${fmtInt(m.totals.kcal)}</td><td class="meal-k">${fmtInt(m.totals.protein)}</td><td class="meal-k">${fmtInt(m.totals.carbs)}</td><td class="meal-k">${fmtInt(m.totals.fats)}</td></tr>` +
+            `<tr class="meal-gap"><td colspan="6"></td></tr><tr><td class="l meal">${esc(m.label)}</td><td class="meal-k"></td><td class="meal-k">${fmtInt(m.totals.kcal)}</td><td class="meal-k">${fmtInt(m.totals.protein)}</td><td class="meal-k">${fmtInt(m.totals.carbs)}</td><td class="meal-k">${fmtInt(m.totals.fats)}</td></tr>` +
             m.items
               .map(
                 (i) =>
