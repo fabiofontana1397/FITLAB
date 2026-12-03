@@ -22,7 +22,7 @@ per rispondere a domande su piani, pasti, peso e allenamenti. Non può modificar
 ## Attivazione (una volta, dalla dashboard Supabase)
 
 1. **Authentication → OAuth Server**: attiva OAuth 2.1 Server, *Authorization path* = `/oauth/consent`, attiva *Dynamic client registration*.
-2. **Authentication → URL Configuration**: *Site URL* = `https://fitbro-kohl.vercel.app` (il dominio web dove gira `/oauth/consent`).
+2. **Authentication → URL Configuration**: *Site URL* = `https://fitlab-training.vercel.app` (il dominio web dove gira `/oauth/consent`).
 3. Pubblica su Vercel la versione dell'app che contiene `/oauth/consent`.
 
 I JWT del progetto usano già chiavi asimmetriche (ES256), richieste per verificare i token OAuth.
