@@ -177,14 +177,14 @@ const SHIMMER = 30;
  * the week being lived fills up to today with a slow light sweeping across it, the ones ahead are empty.
  * `daysElapsed` is how many days of the month have passed (0 … 30).
  */
-export function MonthWeeksProgress({ daysElapsed }: { daysElapsed: number }) {
+export function MonthWeeksProgress({ daysElapsed, bare }: { daysElapsed: number; /** Bars only, no "Sett. N" under them. */ bare?: boolean }) {
   const fills = WEEK_DAYS.map((len, i) => Math.min(1, Math.max(0, (daysElapsed - WEEK_STARTS[i]) / len)));
   const currentWeek = fills.findIndex((f) => f < 1);
   const running = daysElapsed > 0 && daysElapsed < 30 ? currentWeek : -1;
   return (
     <View style={styles.weeks}>
       {fills.map((f, i) => (
-        <WeekSegment key={i} index={i} fill={i === running ? Math.max(f, 0.06) : f} running={i === running} />
+        <WeekSegment key={i} index={i} bare={bare} fill={i === running ? Math.max(f, 0.06) : f} running={i === running} />
       ))}
     </View>
   );
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   weekFill: { height: '100%', borderRadius: 3, overflow: 'hidden' },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: SHIMMER },
   weekLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.1 },
-  weekTrackBare: { height: 4, borderRadius: 2 },
+  weekTrackBare: { height: 6, borderRadius: 3 },
   pathFrame: {},
   pathItem: { flexDirection: 'row', alignItems: 'flex-start' },
   pathCell: { width: PATH_SLOT, alignItems: 'center', gap: 6 },
