@@ -1,9 +1,10 @@
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { openPopup } from '@/lib/open-popup';
+import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
 import { MealCard } from '@/components/nutrition/meal-card';
 import { HEADER_LIST_TOP, ScreenScroll } from '@/components/screen-scroll';
@@ -73,6 +74,8 @@ function CalorieTracking() {
   const today = daysAgoISO(0);
   const [selectedDate, setSelectedDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const theme = useTheme();
   // Every meal opens showing its foods; tapping a meal's header folds it.
   const [foldedSlots, setFoldedSlots] = useState<MealSlot[]>([]);
 
@@ -111,6 +114,10 @@ function CalorieTracking() {
         return { id: m.slotId as MealSlot, label: m.label, icon: meta?.icon ?? ('mealSnack' as const) };
       })
     : MEAL_SLOTS;
+
+  // The calorie goal of any day, for the exported PDF: that weekday's plan target, else the profile's.
+  const targetFor = (date: string) =>
+    currentMonthData?.weeklySplit[isoMondayIndex(date)]?.calorieTarget ?? currentMonthData?.calorieTarget ?? (currentUser.dailyCalorieTarget || null);
 
   const mealsHeading =
     selectedDate === today
@@ -169,6 +176,17 @@ function CalorieTracking() {
 
       <View style={styles.mealsHeader}>
         <ThemedText style={styles.sectionTitle}>{mealsHeading}</ThemedText>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            openPopup(() => setExportOpen(true));
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Scarica i pasti in PDF"
+          style={({ pressed }) => [styles.downloadButton, { opacity: pressed ? 0.5 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+          <Icon name="download" size={21} color={theme.text} />
+        </Pressable>
       </View>
 
       <View style={styles.mealsList}>
@@ -210,6 +228,8 @@ function CalorieTracking() {
         onSelectDate={setSelectedDate}
         onClose={() => setCalendarOpen(false)}
       />
+
+      <FoodLogExportPopup visible={exportOpen} onClose={() => setExportOpen(false)} selectedDate={selectedDate} targetFor={targetFor} />
 
       <FoodSearchModal
         visible={activeSlot != null}
@@ -504,6 +524,12 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     fontWeight: '700',
     letterSpacing: -0.2,
+  },
+  downloadButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mealsList: {
     gap: 10,
