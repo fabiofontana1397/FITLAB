@@ -11,6 +11,11 @@ verify_jwt = false
 [functions.widget]
 verify_jwt = false
 
+# FitLab MCP server for AI apps: verifies the OAuth access token itself, and must answer the unauthenticated
+# discovery request (see supabase/functions/mcp/index.ts).
+[functions.mcp]
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
@@ -370,12 +375,12 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
+# Enable OAuth server functionality (FitLab MCP server: AI apps sign in with the FitLab account)
+enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# Allow dynamic client registration (ChatGPT, Claude… register themselves when the person adds the connector)
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true

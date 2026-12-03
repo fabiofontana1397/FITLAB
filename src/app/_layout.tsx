@@ -10,6 +10,7 @@ import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
+import { getPendingAuthorization } from '@/lib/oauth/pending-authorization';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
 import { initSupabaseAuthLifecycle } from '@/lib/supabase/client';
 import { useActivityLogStore } from '@/store/activity-log-store';
@@ -104,6 +105,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated]);
 
   if (authLoading || !appHydrated || !consentHydrated) return null;
+
+  // "Collega FitLab" (OAuth for AI apps via the MCP server): the page handles sign-in itself and must not be pushed
+  // into onboarding or the app's own consent flow. After signing in from it, the person is brought back to it.
+  if (pathname === '/oauth/consent') return <>{children}</>;
+  const pendingAuthorization = isAuthenticated ? getPendingAuthorization() : null;
+  if (pendingAuthorization) {
+    return <Redirect href={{ pathname: '/oauth/consent', params: { authorization_id: pendingAuthorization } }} />;
+  }
 
   if (!isAuthenticated && !PUBLIC_ROUTES.has(pathname)) {
     return <Redirect href="/welcome" />;
