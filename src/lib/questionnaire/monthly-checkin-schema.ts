@@ -14,8 +14,35 @@ import type { Question } from './schema';
  * direction, preferred times, foods) appear only when the answer above them
  * makes them relevant.
  */
+/** Questions that only make sense with that plan active (the screen hides them otherwise). */
+export const CHECKIN_QUESTION_PLAN: Record<string, 'diet' | 'training'> = {
+  checkinDietAdherence: 'diet',
+  checkinTrainingAdherence: 'training',
+};
+
 export const MONTHLY_CHECKIN_QUESTIONS: Question[] = [
-  { id: 'checkinAdherence', type: 'scale', min: 1, max: 5, label: 'Quanto sei riuscito a seguire il piano questo mese?' },
+  // Self-rated adherence, one per plan (1–10). It weighs MORE than the app's logs: people forget to
+  // track meals and tick sessions, so "few logs" must never be read as "plan not followed".
+  {
+    id: 'checkinDietAdherence',
+    type: 'scale',
+    min: 1,
+    max: 10,
+    minLabel: 'Per niente',
+    maxLabel: 'Alla lettera',
+    label: 'Da 1 a 10, quanto hai seguito la dieta questo mese?',
+    helper: 'Rispondi a sensazione, anche se non hai registrato tutti i pasti nell’app.',
+  },
+  {
+    id: 'checkinTrainingAdherence',
+    type: 'scale',
+    min: 1,
+    max: 10,
+    minLabel: 'Per niente',
+    maxLabel: 'Tutte le sedute',
+    label: 'Da 1 a 10, quanto hai seguito gli allenamenti?',
+    helper: 'Conta anche le sedute che non hai segnato come completate.',
+  },
   {
     id: 'checkinEnergyLevel',
     type: 'single',

@@ -34,6 +34,9 @@ export type Question = {
   component?: FoodComponent;
   min?: number;
   max?: number;
+  /** scale questions: captions under the two ends of the scale. */
+  minLabel?: string;
+  maxLabel?: string;
   unit?: string;
   placeholder?: string;
   optional?: boolean;

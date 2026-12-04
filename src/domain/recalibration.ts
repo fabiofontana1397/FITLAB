@@ -76,6 +76,8 @@ export type Adherence = {
 
 /** Every check-in answer the engines read: nutrition (see monitoring.ts) and training follow-ups. */
 export type CheckinSignals = CheckinInput & {
+  /** Self-rated adherence to the training plan this month, 1–10 (read by the training adaptation). */
+  trainingAdherence?: number;
   /** Follow-ups of the training questions: new days per week, requested split, painful areas. */
   newDays?: number;
   split?: 'fullBody' | 'upperLower' | 'pushPullLegs';

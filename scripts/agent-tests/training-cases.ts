@@ -711,6 +711,17 @@ test(48, 'L — Progressione con doppie sedute', 'Con doppie sedute e recupero s
   ];
 });
 
+test(49, 'M — Aderenza dichiarata vs sedute segnate', 'Allenamenti 8/10 con solo il 30% delle sedute spuntate nell’app: niente semplificazione (vale la risposta). Allenamenti 3/10 con il 90% spuntato: scheda semplificata.', () => {
+  const trusted = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.3, checkin: { trainingAdherence: 8, energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  const lowSelf = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.9, checkin: { trainingAdherence: 3, energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  const unrated = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.3, checkin: { energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  return [
+    ok((trusted.calibration.volumeFactor ?? 1) === 1 && trusted.reasons.some((r) => r.includes('8/10')), '8/10 con poche spunte: volume invariato, spiegato', `volume ${trusted.calibration.volumeFactor}`),
+    ok((lowSelf.calibration.volumeFactor ?? 1) < 1, '3/10: scheda semplificata', 'nessuna semplificazione'),
+    ok((unrated.calibration.volumeFactor ?? 1) < 1, 'senza risposta valgono le spunte (30%)', 'spunte ignorate'),
+  ];
+});
+
 function perf(delta: number) {
   return ['panca-piana', 'back-squat', 'lat-machine'].map((id) => ({ exerciseId: id, name: id, firstE1rm: 100, lastE1rm: 100 * (1 + delta), sessions: 8, avgRir: 2 }));
 }

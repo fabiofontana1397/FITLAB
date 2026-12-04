@@ -21,6 +21,9 @@ import type { BodyArea } from '../exercise-library';
 import type { TrainingCalibration, ExercisePerformance } from './types';
 
 export type TrainingCheckin = {
+  /** Self-rated adherence to the TRAINING plan this month, 1–10. Weighs more than the ticked sessions. */
+  trainingAdherence?: number;
+  /** @deprecated one 1–5 answer for both plans (older check-ins); read only when trainingAdherence is missing. */
   adherence?: number;
   energy?: 'veryLow' | 'low' | 'normal' | 'high' | 'veryHigh';
   difficulty?: string[];
@@ -112,7 +115,19 @@ export function adaptTraining(args: {
   const veryTired = checkin.energy === 'veryLow';
   const sore = checkin.difficulty?.includes('soreness') ?? false;
   const noTime = checkin.difficulty?.includes('trainingTime') ?? false;
-  const lowAdherence = (checkin.adherence != null && checkin.adherence <= 2) || (trainingCompletion != null && trainingCompletion < 0.5);
+  // Adherence: the person's own 1–10 rating comes first. Sessions ticked in the app are a partial record
+  // (people forget to tick them), so a low completion counts only when the rating doesn't contradict it.
+  const selfRating =
+    checkin.trainingAdherence != null && checkin.trainingAdherence >= 1 && checkin.trainingAdherence <= 10
+      ? Math.round(checkin.trainingAdherence)
+      : checkin.adherence != null && checkin.adherence >= 1 && checkin.adherence <= 5
+        ? Math.round(checkin.adherence * 2)
+        : null;
+  const fewTicked = trainingCompletion != null && trainingCompletion < 0.5;
+  const lowAdherence = selfRating != null ? selfRating <= 4 || (selfRating <= 6 && fewTicked) : fewTicked;
+  if (selfRating != null && selfRating >= 7 && fewTicked) {
+    reasons.push(`Sedute segnate nell’app: ${Math.round(trainingCompletion! * 100)}%, ma dichiari ${selfRating}/10. Vale la tua risposta: probabilmente non tutte le sedute sono state registrate.`);
+  }
 
   // ---- explicit requests first: they are applied whatever the rest says
   const notedDays = daysFromNotes(checkin.notes);
@@ -156,7 +171,11 @@ export function adaptTraining(args: {
 
   // ---- adherence
   if (lowAdherence) {
-    reasons.push(trainingCompletion != null && trainingCompletion < 0.5 ? `Completato il ${Math.round(trainingCompletion * 100)}% delle sedute.` : 'Aderenza dichiarata bassa.');
+    reasons.push(
+      selfRating != null
+        ? `Aderenza dichiarata ${selfRating}/10${fewTicked ? ` (sedute segnate nell’app: ${Math.round(trainingCompletion! * 100)}%)` : ''}.`
+        : `Completato il ${Math.round(trainingCompletion! * 100)}% delle sedute segnate nell’app.`
+    );
     if (noTime) {
       cal.sessionBucket = shorter(prev.sessionBucket ?? sessionBucket);
       changes.push('Poco tempo per allenarti: sedute più corte (meno esercizi accessori, stessi esercizi principali).');

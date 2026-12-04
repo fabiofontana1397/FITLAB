@@ -16,7 +16,7 @@ import { daysAgoISO } from '@/lib/mock/dates';
 import { goBackOr } from '@/lib/navigation/go-back';
 import { checkinSignals, computeMonthAdherence, exercisePerformanceInMonth, monthWindow, weightsInMonth } from '@/lib/planning/month-adherence';
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
-import { MONTHLY_CHECKIN_QUESTIONS } from '@/lib/questionnaire/monthly-checkin-schema';
+import { CHECKIN_QUESTION_PLAN, MONTHLY_CHECKIN_QUESTIONS } from '@/lib/questionnaire/monthly-checkin-schema';
 import { isQuestionVisible } from '@/lib/questionnaire/schema';
 import { useActivityLogStore } from '@/store/activity-log-store';
 import { useBodyStore } from '@/store/body-store';
@@ -80,7 +80,17 @@ export default function MonthlyCheckinScreen() {
   const endedMonth = plan ? currentMonthIndex(plan) - 1 : 0;
   const alreadyDone = completedMonths.includes(endedMonth);
   const available = endedMonth >= 1 && !alreadyDone;
-  const visibleQuestions = useMemo(() => MONTHLY_CHECKIN_QUESTIONS.filter((q) => isQuestionVisible(q, answers)), [answers]);
+  // the adherence questions follow the plans really active (no diet question without a diet, and so on)
+  const visibleQuestions = useMemo(
+    () =>
+      MONTHLY_CHECKIN_QUESTIONS.filter((q) => {
+        const needs = CHECKIN_QUESTION_PLAN[q.id];
+        if (needs === 'diet' && !dietPlan) return false;
+        if (needs === 'training' && !trainingPlan) return false;
+        return isQuestionVisible(q, answers);
+      }),
+    [answers, dietPlan, trainingPlan]
+  );
   const canContinue = useMemo(() => visibleQuestions.every((q) => q.optional || isAnswered(answers[q.id])), [visibleQuestions, answers]);
 
   const handleSubmit = async () => {

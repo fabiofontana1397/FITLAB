@@ -60,6 +60,7 @@ export type NoteFacts = {
 
 /** Every datum of a check-in, normalised (A). */
 export type MonitoringData = {
+  /** Self-rated diet adherence, 1–10 (older 1–5 answers are doubled). */
   adherenceSelf: number | null;
   energy: Energy | null;
   hunger: Hunger | null;
