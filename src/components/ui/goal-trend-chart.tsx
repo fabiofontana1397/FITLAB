@@ -13,7 +13,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-nativ
 import { AppText as Text } from '@/components/ui/app-text';
 import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayRange } from '@/lib/mock/dates';
+import { addDaysISO, formatDayRange } from '@/lib/mock/dates';
 import { hapticSelection } from '@/lib/haptics';
 
 /** One axis slot (a day/week/month depending on the series).
@@ -23,14 +23,16 @@ export type WeightPoint = {
   xLabel: string;
   value: number | null;
   date: string;
+  /** When any point sets this, exactly the points with `tick: true` get an x-axis label (otherwise a few evenly spaced). */
+  tick?: boolean;
 };
 
 export type GoalTrendChartProps = {
   points: WeightPoint[];
   /** Goal weight; null/undefined = the person has none: no reference line. */
   target?: number | null;
-  /** Whether each point is a single day or a whole month: changes the period caption's wording. */
-  dateGranularity: 'day' | 'month';
+  /** Whether each point is a single day, a week (its Monday) or a whole month: changes the caption and popup wording. */
+  dateGranularity: 'day' | 'week' | 'month';
   width?: number;
   height?: number;
   /** How many points fit the visible width; older ones are reached by scrolling left. */
@@ -124,10 +126,16 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   const windowCount = Math.min(points.length, visibleCount);
   const step = Math.max(1, Math.ceil((windowCount - 1) / (X_LABEL_COUNT - 1)));
   const xIdx: number[] = [];
-  for (let i = points.length - 1; i >= 0; i -= step) xIdx.push(i);
-  if (!scrolls && xIdx[xIdx.length - 1] !== 0) {
-    if (xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
-    xIdx.push(0);
+  if (points.some((p) => p.tick != null)) {
+    points.forEach((p, i) => {
+      if (p.tick) xIdx.push(i);
+    });
+  } else {
+    for (let i = points.length - 1; i >= 0; i -= step) xIdx.push(i);
+    if (!scrolls && xIdx[xIdx.length - 1] !== 0) {
+      if (xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
+      xIdx.push(0);
+    }
   }
   const xTicks = xIdx.map((i) => ({ x: toX(i), label: points[i].xLabel }));
   const yTicks = Array.from({ length: Y_TICK_COUNT }, (_, i) => {
@@ -138,9 +146,12 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   return { xy, line, area, baseY, toX, spacing, contentWidth, scrolls, targetY: target != null ? toY(target) : null, xTicks, yTicks };
 }
 
-/** "mar 27 ott" */
-function tipDate(iso: string) {
-  return new Date(iso).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+/** "mar 27 ott" / "sett. 24 nov" / "nov 2026". */
+function tipDate(iso: string, granularity: 'day' | 'week' | 'month') {
+  const d = new Date(iso);
+  if (granularity === 'month') return d.toLocaleDateString('it-IT', { month: 'short', year: 'numeric' });
+  if (granularity === 'week') return `sett. ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}`;
+  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function capitalize(s: string) {
@@ -181,12 +192,15 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
     setMeasuredWidth(w);
   };
 
-  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows.
+  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows or the zoom
+  // (how many points fit the width) changes.
   const scrollRef = useRef<ScrollView>(null);
-  const shownCount = useRef(0);
+  const shownKey = useRef('');
   const onContentSizeChange = () => {
-    if (shownCount.current === points.length) return;
-    shownCount.current = points.length;
+    const key = `${points.length}:${windowSize}`;
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    setVisibleRange(null);
     scrollRef.current?.scrollToEnd({ animated: false });
   };
 
@@ -219,7 +233,7 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
   const toIdx = chart?.scrolls ? (visibleRange?.[1] ?? points.length - 1) : points.length - 1;
   const first = points[fromIdx];
   const last = points[toIdx];
-  const periodLabel = first && last ? (dateGranularity === 'day' ? formatDayRange(first.date, last.date) : formatMonthRange(first.date, last.date)) : '';
+  const periodLabel = first && last ? (dateGranularity !== 'month' ? formatDayRange(first.date, dateGranularity === 'week' ? addDaysISO(last.date, 6) : last.date) : formatMonthRange(first.date, last.date)) : '';
 
   const lastPoint = chart?.xy[chart.xy.length - 1];
   const activePoint = active != null ? chart?.xy.find((p) => p.i === active) : undefined;
@@ -346,7 +360,7 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                       <Text style={{ fontSize: 14, lineHeight: 18, fontWeight: '800', color: theme.text, fontVariant: ['tabular-nums'] }}>
                         {activePoint.value.toFixed(1).replace('.', ',')} kg
                       </Text>
-                      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.textSecondary }}>{tipDate(points[activePoint.i].date)}</Text>
+                      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.textSecondary }}>{tipDate(points[activePoint.i].date, dateGranularity)}</Text>
                     </View>
                   ) : null}
                 </View>

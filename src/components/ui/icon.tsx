@@ -199,6 +199,8 @@ const ICONS = {
 const CUSTOM_ICONS = {
   // A stylized leg seen from the side, knee slightly bent, foot forward (the "Gambe" workout).
   leg: 'M6 1h7.5c.9 3.2 1.6 6.3 1.5 9.5-.1 2.8-1.6 5.4-2.3 8.4 2 .5 4.4.9 6.1 1.5 1.2.5 1.1 2.2-.3 2.2H10.6c-.9 0-1.3-.7-1.1-1.6.3-1.1.5-2.1.3-3.1-.3-1.6-1.3-3-.9-4.8.2-1 .9-1.9 1.6-2.6C9.4 7.6 7.4 4.4 6 1z',
+  // A filled folder like iOS's folder.fill: the back with its tab, then the front panel slightly flared, split by a gap.
+  folder: 'M5.5 3.5h4.2c.5 0 .9.2 1.2.5l1.4 1.5h7.2c.8 0 1.5.7 1.5 1.5V8H4V5c0-.8.7-1.5 1.5-1.5zM3.6 9.2h16.8c.9 0 1.6.8 1.5 1.7l-.8 8.2c-.1.8-.8 1.4-1.6 1.4H4.5c-.8 0-1.5-.6-1.6-1.4l-.8-8.2c-.1-.9.6-1.7 1.5-1.7z',
 } as const;
 
 /**

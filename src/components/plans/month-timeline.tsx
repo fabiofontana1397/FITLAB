@@ -19,8 +19,6 @@ import { OnBrand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 
-const DOT = 30;
-const SLOT = 40;
 const STAGGER_MS = 70;
 /** The accent ramp of the app's progress fills. */
 const ACCENT_RAMP = ['#FFA11E', '#FF5A00'] as const;
@@ -86,63 +84,88 @@ function MonthDot({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-
-  // Each dot pops in after the one before it.
-  const enter = useSharedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    enter.set(withDelay(80 + index * STAGGER_MS, withSpring(1, { damping: 14, stiffness: 220 })));
-  }, [index, reduceMotion, enter]);
-  const dotStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, enter.value * 1.4), transform: [{ scale: 0.6 + 0.4 * enter.value }] }));
-
-  // The selection ring springs in and out.
-  const ring = useSharedValue(selected ? 1 : 0);
-  useEffect(() => {
-    ring.set(reduceMotion ? (selected ? 1 : 0) : withSpring(selected ? 1 : 0, { damping: 15, stiffness: 260 }));
-  }, [selected, reduceMotion, ring]);
-  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value, transform: [{ scale: 0.8 + 0.2 * ring.value }] }));
-
-  // The month being lived breathes: a halo that swells and fades, slowly.
-  const pulse = useSharedValue(0);
-  useEffect(() => {
-    if (state !== 'running' || reduceMotion) return;
-    pulse.set(withDelay(900, withRepeat(withSequence(withTiming(1, { duration: 1700, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 0 }), withTiming(0, { duration: 900 })), -1)));
-  }, [state, reduceMotion, pulse]);
-  const pulseStyle = useAnimatedStyle(() => ({ opacity: 0.35 * (1 - pulse.value), transform: [{ scale: 1 + pulse.value * 0.6 }] }));
-
   const stateLabel = state === 'done' ? 'concluso' : state === 'running' ? 'in corso' : 'bloccato';
-
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
       accessibilityLabel={`${fullLabel}, ${stateLabel}`}
-      style={({ pressed }) => [styles.cell, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.cell, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
     >
-      <View style={styles.dotSlot}>
-        <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: state === 'running' ? theme.accent : theme.text }, ringStyle]} />
-        {state === 'running' ? <Animated.View pointerEvents="none" style={[styles.dot, styles.halo, { backgroundColor: theme.accent }, pulseStyle]} /> : null}
-        <Animated.View style={[styles.dot, { backgroundColor: state === 'done' ? theme.text : state === 'locked' ? theme.backgroundElement : undefined }, dotStyle]}>
-          {state === 'running' ? <LinearGradient colors={ACCENT_RAMP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
-          {state === 'done' ? (
-            <Icon name="check" size={15} color={theme.background} />
-          ) : state === 'running' ? (
-            <ThemedText style={[styles.number, { color: OnBrand.text }]}>{month}</ThemedText>
-          ) : (
-            <Icon name="lock" size={13} color={theme.textTertiary} />
-          )}
-        </Animated.View>
-      </View>
-      <ThemedText
-        numberOfLines={1}
-        style={[styles.label, { color: selected ? (state === 'running' ? theme.accent : theme.text) : theme.textTertiary, fontWeight: selected ? '700' : '500' }]}
-      >
+      <MonthMark index={index} month={month} state={state} selected={selected} />
+      <ThemedText numberOfLines={1} style={[styles.label, { color: markLabelColor(theme, selected, state === 'running'), fontWeight: selected ? '600' : '500' }]}>
         {label}
       </ThemedText>
     </Pressable>
   );
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* MonthMark: the dot itself, shared by every month selector.                                                         */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+const MARK = 28;
+const MARK_RING = MARK + 10;
+
+/**
+ * One month as a small flat disc, nothing more: done is solid ink with a check, the month being lived is a flat accent
+ * disc with its number and a single hairline ripple that drifts out and fades every few seconds, the months ahead are a
+ * quiet tinted disc with a small lock. A chosen month that is not the current one gets a hairline ring. No gradients,
+ * no glow, no sheen: the motion is the only emphasis.
+ */
+function MonthMark({ index, month, state, selected }: { index: number; month: number; state: 'done' | 'running' | 'locked'; selected: boolean }) {
+  const theme = useTheme();
+  const reduceMotion = useReducedMotion();
+  const running = state === 'running';
+
+  const enter = useSharedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (reduceMotion) return;
+    enter.set(withDelay(60 + index * STAGGER_MS, withSpring(1, { damping: 16, stiffness: 220, mass: 0.7 })));
+  }, [index, reduceMotion, enter]);
+  const enterStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, enter.value * 1.4), transform: [{ scale: 0.7 + 0.3 * enter.value }] }));
+
+  // The month being lived: one hairline ripple, slow and quiet.
+  const ripple = useSharedValue(0);
+  useEffect(() => {
+    if (!running || reduceMotion) return;
+    ripple.set(
+      withDelay(
+        900,
+        withRepeat(withSequence(withTiming(1, { duration: 1800, easing: Easing.out(Easing.cubic) }), withTiming(0, { duration: 0 }), withTiming(0, { duration: 1400 })), -1)
+      )
+    );
+  }, [running, reduceMotion, ripple]);
+  const rippleStyle = useAnimatedStyle(() => ({ opacity: ripple.value > 0 ? 0.55 * (1 - ripple.value) : 0, transform: [{ scale: 1 + 0.55 * ripple.value }] }));
+
+  const ring = useSharedValue(selected && !running ? 1 : 0);
+  useEffect(() => {
+    const to = selected && !running ? 1 : 0;
+    ring.set(reduceMotion ? to : withSpring(to, { damping: 16, stiffness: 280 }));
+  }, [selected, running, reduceMotion, ring]);
+  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value, transform: [{ scale: 0.82 + 0.18 * ring.value }] }));
+
+  return (
+    <View style={styles.markSlot}>
+      <Animated.View pointerEvents="none" style={[styles.markRing, { borderColor: theme.text }, ringStyle]} />
+      {running ? <Animated.View pointerEvents="none" style={[styles.mark, styles.markRipple, { borderColor: theme.accent }, rippleStyle]} /> : null}
+      <Animated.View style={[styles.mark, { backgroundColor: state === 'done' ? theme.text : running ? theme.accent : theme.backgroundElement }, enterStyle]}>
+        {state === 'done' ? (
+          <Icon name="check" size={13} strokeWidth={2.4} color={theme.background} />
+        ) : running ? (
+          <ThemedText style={[styles.markNumber, { color: OnBrand.text }]}>{month}</ThemedText>
+        ) : (
+          <Icon name="lock" size={11} color={theme.textTertiary} />
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The month's short name under its mark: ink when chosen, quiet otherwise. */
+function markLabelColor(theme: ReturnType<typeof useTheme>, selected: boolean, running: boolean) {
+  return selected ? theme.text : running ? theme.textSecondary : theme.textTertiary;
 }
 
 const WEEK_DAYS = [7, 7, 7, 9];
@@ -154,14 +177,14 @@ const SHIMMER = 30;
  * the week being lived fills up to today with a slow light sweeping across it, the ones ahead are empty.
  * `daysElapsed` is how many days of the month have passed (0 … 30).
  */
-export function MonthWeeksProgress({ daysElapsed }: { daysElapsed: number }) {
+export function MonthWeeksProgress({ daysElapsed, bare }: { daysElapsed: number; /** Bars only, no "Sett. N" under them. */ bare?: boolean }) {
   const fills = WEEK_DAYS.map((len, i) => Math.min(1, Math.max(0, (daysElapsed - WEEK_STARTS[i]) / len)));
   const currentWeek = fills.findIndex((f) => f < 1);
   const running = daysElapsed > 0 && daysElapsed < 30 ? currentWeek : -1;
   return (
     <View style={styles.weeks}>
       {fills.map((f, i) => (
-        <WeekSegment key={i} index={i} fill={i === running ? Math.max(f, 0.06) : f} running={i === running} />
+        <WeekSegment key={i} index={i} bare={bare} fill={i === running ? Math.max(f, 0.06) : f} running={i === running} />
       ))}
     </View>
   );
@@ -215,8 +238,7 @@ function WeekSegment({ index, fill, running, bare, delay = 0 }: { index: number;
 /* MonthPath: two months in view, joined by the four weeks of the first; the rest scroll in from the right.          */
 /* ------------------------------------------------------------------------------------------------------------------ */
 
-const PATH_SLOT = 50;
-const PATH_DOT = 34;
+const PATH_SLOT = 44;
 /** How much of the next connector peeks in at the right edge, so it reads as scrollable. */
 const PEEK = 26;
 /** The plain line joining months that are not being lived. */
@@ -350,36 +372,7 @@ function PathDot({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-  const running = state === 'running';
-
-  // Entrance: each dot settles in with a soft overshoot, one after the other.
-  const enter = useSharedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    enter.set(withDelay(60 + index * STAGGER_MS, withSpring(1, { damping: 11, stiffness: 180, mass: 0.8 })));
-  }, [index, reduceMotion, enter]);
-  const dotStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, enter.value * 1.5), transform: [{ scale: 0.4 + 0.6 * enter.value }] }));
-
-  // The month being lived: a soft glow breathes behind it.
-  const breath = useSharedValue(0);
-  useEffect(() => {
-    if (!running || reduceMotion) return;
-    breath.set(withDelay(1200, withRepeat(withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.sin) }), -1, true)));
-  }, [running, reduceMotion, breath]);
-  const glowStyle = useAnimatedStyle(() => ({ opacity: 0.16 + 0.2 * breath.value, transform: [{ scale: 1.05 + 0.17 * breath.value }] }));
-  const coreStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.035 * breath.value }] }));
-
-  // Any other chosen month gets a hairline ring that springs in.
-  const ring = useSharedValue(selected && !running ? 1 : 0);
-  useEffect(() => {
-    const to = selected && !running ? 1 : 0;
-    ring.set(reduceMotion ? to : withSpring(to, { damping: 15, stiffness: 260 }));
-  }, [selected, running, reduceMotion, ring]);
-  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value, transform: [{ scale: 0.85 + 0.15 * ring.value }] }));
-
-  const stateLabel = state === 'done' ? 'concluso' : running ? 'in corso' : 'bloccato';
-
+  const stateLabel = state === 'done' ? 'concluso' : state === 'running' ? 'in corso' : 'bloccato';
   return (
     <Pressable
       onPress={onPress}
@@ -389,37 +382,9 @@ function PathDot({
       style={({ pressed }) => [styles.pathCell, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
     >
       <View style={styles.pathSlot}>
-        <Animated.View pointerEvents="none" style={[styles.pathRing, { borderColor: theme.text }, ringStyle]} />
-        {running ? (
-          <>
-            <Animated.View pointerEvents="none" style={[styles.pathGlow, { backgroundColor: ACCENT_RAMP[1] }, glowStyle]} />
-          </>
-        ) : null}
-        <Animated.View style={dotStyle}>
-          <Animated.View
-            style={[styles.pathDot, { backgroundColor: state === 'done' ? theme.text : state === 'locked' ? theme.backgroundElement : undefined }, running && coreStyle]}
-          >
-            {running ? (
-              <>
-                <LinearGradient colors={ACCENT_RAMP} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
-                {/* A faint sheen on the upper half: the dot reads as a lit pearl, not a flat disc. */}
-                <LinearGradient colors={['rgba(255,255,255,0.32)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} style={StyleSheet.absoluteFill} />
-              </>
-            ) : null}
-            {state === 'done' ? (
-              <Icon name="check" size={15} color={theme.background} />
-            ) : running ? (
-              <ThemedText style={[styles.number, { color: OnBrand.text }]}>{month}</ThemedText>
-            ) : (
-              <Icon name="lock" size={13} color={theme.textTertiary} />
-            )}
-          </Animated.View>
-        </Animated.View>
+        <MonthMark index={index} month={month} state={state} selected={selected} />
       </View>
-      <ThemedText
-        numberOfLines={1}
-        style={[styles.pathLabel, { color: selected ? (running ? ACCENT_RAMP[1] : theme.text) : theme.textTertiary, fontWeight: selected ? '600' : '500' }]}
-      >
+      <ThemedText numberOfLines={1} style={[styles.pathLabel, { color: markLabelColor(theme, selected, state === 'running'), fontWeight: selected ? '600' : '500' }]}>
         {label}
       </ThemedText>
     </Pressable>
@@ -428,27 +393,24 @@ function PathDot({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  cell: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
-  dotSlot: { width: SLOT, height: SLOT, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: SLOT, height: SLOT, borderRadius: SLOT / 2, borderWidth: 1.5 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  halo: { position: 'absolute' },
-  number: { fontSize: 13, lineHeight: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  label: { fontSize: 12, lineHeight: 15, letterSpacing: 0.1 },
+  cell: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
+  label: { fontSize: 12, lineHeight: 15, letterSpacing: 0.2 },
+  markSlot: { width: MARK_RING, height: MARK_RING, alignItems: 'center', justifyContent: 'center' },
+  markRing: { position: 'absolute', width: MARK_RING, height: MARK_RING, borderRadius: MARK_RING / 2, borderWidth: 1.25 },
+  mark: { width: MARK, height: MARK, borderRadius: MARK / 2, alignItems: 'center', justifyContent: 'center' },
+  markRipple: { position: 'absolute', borderWidth: 1.25 },
+  markNumber: { fontSize: 13, lineHeight: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   weeks: { flexDirection: 'row', gap: 5 },
   week: { flex: 1, minWidth: 0, gap: 6 },
   weekTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   weekFill: { height: '100%', borderRadius: 3, overflow: 'hidden' },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: SHIMMER },
   weekLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.1 },
-  weekTrackBare: { height: 4, borderRadius: 2 },
+  weekTrackBare: { height: 6, borderRadius: 3 },
   pathFrame: {},
   pathItem: { flexDirection: 'row', alignItems: 'flex-start' },
   pathCell: { width: PATH_SLOT, alignItems: 'center', gap: 6 },
   pathSlot: { width: PATH_SLOT, height: PATH_SLOT, alignItems: 'center', justifyContent: 'center' },
-  pathRing: { position: 'absolute', width: PATH_SLOT - 4, height: PATH_SLOT - 4, borderRadius: (PATH_SLOT - 4) / 2, borderWidth: 1.5 },
-  pathGlow: { position: 'absolute', width: PATH_DOT + 6, height: PATH_DOT + 6, borderRadius: (PATH_DOT + 6) / 2 },
-  pathDot: { width: PATH_DOT, height: PATH_DOT, borderRadius: PATH_DOT / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pathLabel: { fontSize: 12, lineHeight: 15, letterSpacing: 0.2 },
   shortLink: { width: SHORT_LINK, height: PATH_SLOT, justifyContent: 'center', paddingHorizontal: 3 },
   shortLine: { height: 2, borderRadius: 1 },

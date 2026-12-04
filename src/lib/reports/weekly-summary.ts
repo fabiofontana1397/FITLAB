@@ -1,3 +1,4 @@
+import { monthIndexAt } from '@/lib/planning/plan-progress';
 import { addDaysISO, isoMondayIndex, startOfWeek } from '@/lib/mock/dates';
 import type { BodyMetricSnapshot } from '@/lib/mock/types';
 import type { LoggedActivity } from '@/lib/api/activity-log';
@@ -43,9 +44,8 @@ export function buildWeeklySummary(input: {
     date: string
   ): T | undefined => {
     if (!plan?.months.length) return undefined;
-    const start = new Date(`${plan.generatedAt.slice(0, 10)}T00:00:00Z`).getTime();
-    const current = new Date(`${date}T00:00:00Z`).getTime();
-    const monthIndex = Math.max(1, Math.floor((current - start) / (30 * 86_400_000)) + 1);
+    const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+    const monthIndex = monthIndexAt({ generatedAt: plan.generatedAt, durationMonths: plan.months.length }, new Date(y, m - 1, d, 12).getTime());
     return plan.months.find((month) => month.monthIndex === monthIndex) ?? plan.months.at(-1);
   };
   let plannedSessions = 0;

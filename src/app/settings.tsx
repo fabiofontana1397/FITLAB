@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { GlassPreview } from '@/components/profile/glass-preview';
 import { IntegrationsSection } from '@/components/profile/integrations-section';
+import { WidgetSection } from '@/components/profile/widget-section';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { ListGroup, ListRow } from '@/components/ui/list-group';
@@ -83,6 +84,8 @@ export default function SettingsScreen() {
       <GlassPreview />
 
       <IntegrationsSection />
+
+      <WidgetSection />
 
       <ListGroup header="Privacy e note legali" footer={`Per esercitare i tuoi diritti privacy scrivi a ${LEGAL_ENTITY.email}.`} insetSeparators>
         <ListRow icon="alert" title="Avvertenza sulla salute" onPress={() => openDoc('disclaimer')} />

@@ -72,6 +72,9 @@ export type SheetScreenProps = {
   scroll?: boolean;
   /** Fixed at the bottom of the sheet, under the scrolling content (the content fades out above it): a main action. */
   footer?: React.ReactNode | ((close: () => void) => React.ReactNode);
+  /** No large title: the content starts right under the close button, for a sheet whose content says what it is
+   * (the "Data e ora" calendar) and needs the height. `title` is still read out as the sheet's name. */
+  hideTitle?: boolean;
 };
 
 /**
@@ -86,7 +89,7 @@ export type SheetScreenProps = {
  * same way on iOS, Android and web rather than leaving the sheet to each
  * platform's own modal presentation.
  */
-export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = '/', contentContainerStyle, onClose, scroll = true, footer }: SheetScreenProps) {
+export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = '/', contentContainerStyle, onClose, scroll = true, footer, hideTitle = false }: SheetScreenProps) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
@@ -184,6 +187,9 @@ export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = 
       <View style={[styles.sheetArea, { top }]}>
         <GestureDetector gesture={dragGesture}>
         <Animated.View style={[styles.sheet, { backgroundColor: theme.surfacePopup }, sheetStyle]}>
+          {hideTitle ? (
+            <View style={styles.headerBare} accessible accessibilityRole="header" accessibilityLabel={title} />
+          ) : (
           <View style={styles.header}>
             {leading}
             <View style={styles.headingText}>
@@ -197,6 +203,7 @@ export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = 
               ) : null}
             </View>
           </View>
+          )}
 
           <SheetGrabber top={8} />
 
@@ -285,6 +292,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Layout.screenGutter,
     paddingTop: CLOSE_INSET + CLOSE_SIZE + Spacing.three,
     paddingBottom: Spacing.three,
+  },
+  // Only the room the close button needs.
+  headerBare: {
+    height: CLOSE_INSET + CLOSE_SIZE,
   },
   headingText: {
     flexShrink: 1,

@@ -1,78 +1,78 @@
 /**
- * Maps calendar time onto the generated plan's months: the plan's N months
- * are all pre-computed for determinism, but the UI only ever exposes the
- * "current" one as active — the rest stay greyed out/locked, unlocking one
- * at a time as real time passes (see diet-plan.tsx / training-plan.tsx).
+ * Maps calendar time onto the plan's months. The plan's N months are pre-computed, and they follow the calendar:
+ * month 1 is the calendar month the plan starts in — or the next one when it starts after the 15th, so a plan made on
+ * 30 November is "Dicembre" and its first days simply count into it — and every following month is the next calendar
+ * month. So the month shown, its name and its progress always move with today's date.
  */
+const DAY_MS = 86_400_000;
+
+type Started = string | number;
+
+/** The calendar month the plan's month 1 is named after (local time, first day). */
+function anchorMonth(startedAt: Started): Date {
+  const s = new Date(startedAt);
+  return new Date(s.getFullYear(), s.getMonth() + (s.getDate() > 15 ? 1 : 0), 1);
+}
+
+/** Start (inclusive) and end (exclusive) of plan month `monthIndex`; month 1 starts the day the plan starts. */
+export function planMonthBounds(startedAt: Started, monthIndex: number): { start: Date; end: Date } {
+  const a = anchorMonth(startedAt);
+  const s = new Date(startedAt);
+  const start = monthIndex <= 1 ? new Date(s.getFullYear(), s.getMonth(), s.getDate()) : new Date(a.getFullYear(), a.getMonth() + monthIndex - 1, 1);
+  const end = new Date(a.getFullYear(), a.getMonth() + Math.max(1, monthIndex), 1);
+  return { start, end };
+}
+
+/** The calendar date of the first day of plan month `monthIndex`, named month (e.g. 1 → its anchor month). */
+export function planMonthCalendar(startedAt: Started, monthIndex: number): Date {
+  const a = anchorMonth(startedAt);
+  return new Date(a.getFullYear(), a.getMonth() + monthIndex - 1, 1);
+}
+
+/** The plan month a moment falls in, clamped to the plan. */
+export function monthIndexAt(plan: { generatedAt: string; durationMonths: number }, atMs: number): number {
+  const a = anchorMonth(plan.generatedAt);
+  const at = new Date(atMs);
+  const idx = (at.getFullYear() - a.getFullYear()) * 12 + (at.getMonth() - a.getMonth()) + 1;
+  return Math.min(Math.max(idx, 1), Math.max(1, plan.durationMonths));
+}
+
 export function currentMonthIndex(plan: { generatedAt: string; durationMonths: number }): number {
-  const daysSinceStart = (Date.now() - new Date(plan.generatedAt).getTime()) / 86_400_000;
-  const idx = 1 + Math.floor(daysSinceStart / 30);
-  return Math.min(Math.max(idx, 1), plan.durationMonths);
+  return monthIndexAt(plan, Date.now());
 }
 
-/** How far the user has progressed through the *current* month, so the
- * plan card can show a live "day X of 30" rather than just the month name. */
-export function currentMonthProgress(plan: { generatedAt: string; durationMonths: number }): {
-  dayInMonth: number;
-  fraction: number;
-} {
-  const daysSinceStart = (Date.now() - new Date(plan.generatedAt).getTime()) / 86_400_000;
-  const monthIndex = currentMonthIndex(plan);
-  const isFinalMonth = monthIndex === plan.durationMonths;
-  const daysIntoMonth = daysSinceStart - (monthIndex - 1) * 30;
-  const clampedDays = isFinalMonth ? Math.min(daysIntoMonth, 30) : daysIntoMonth;
-  return {
-    dayInMonth: Math.min(30, Math.max(1, Math.floor(clampedDays) + 1)),
-    fraction: Math.min(1, Math.max(0, clampedDays / 30)),
-  };
+/** How far a moment is through the plan month it falls in. */
+export function monthProgressAt(plan: { generatedAt: string; durationMonths: number }, atMs: number): { dayInMonth: number; fraction: number } {
+  const { start, end } = planMonthBounds(plan.generatedAt, monthIndexAt(plan, atMs));
+  const span = end.getTime() - start.getTime();
+  const into = Math.min(span, Math.max(0, atMs - start.getTime()));
+  return { dayInMonth: Math.max(1, Math.min(Math.round(span / DAY_MS), Math.floor(into / DAY_MS) + 1)), fraction: span > 0 ? into / span : 0 };
 }
 
-/** Splits the current 30-day month into 4 nominal 7-day weeks (the last one
- * running a couple of days long) so the training/plan cards can show a
- * "Settimana 1..4" timeline with real calendar date ranges, alongside the
- * existing day-granularity progress above. */
-export function currentMonthWeeks(plan: {
-  generatedAt: string;
-  durationMonths: number;
-}): { weekNumber: number; startISO: string; endISO: string; isCurrent: boolean }[] {
-  const monthIndex = currentMonthIndex(plan);
-  const monthStart = new Date(plan.generatedAt);
-  monthStart.setHours(12, 0, 0, 0);
-  monthStart.setDate(monthStart.getDate() + (monthIndex - 1) * 30);
-  const { dayInMonth } = currentMonthProgress(plan);
-  const currentWeekNumber = Math.min(4, Math.floor((dayInMonth - 1) / 7) + 1);
-
-  return Array.from({ length: 4 }, (_, i) => {
-    const weekNumber = i + 1;
-    const start = new Date(monthStart);
-    start.setDate(start.getDate() + i * 7);
-    const end = new Date(start);
-    end.setDate(end.getDate() + (weekNumber === 4 ? 8 : 6));
-    return {
-      weekNumber,
-      startISO: start.toISOString().slice(0, 10),
-      endISO: end.toISOString().slice(0, 10),
-      isCurrent: weekNumber === currentWeekNumber,
-    };
-  });
+/** How far the user has progressed through the *current* month. */
+export function currentMonthProgress(plan: { generatedAt: string; durationMonths: number }): { dayInMonth: number; fraction: number } {
+  return monthProgressAt(plan, Date.now());
 }
 
-/** Same "day X of 30" progress, but for whichever month the user is
- * currently browsing in the plan detail screens (training-plan.tsx /
- * diet-plan.tsx) rather than always the live current one — already-
- * completed months read as fully done, months not reached yet as untouched. */
-export function monthProgress(
-  plan: { generatedAt: string; durationMonths: number },
-  monthIndex: number
-): { dayInMonth: number; fraction: number } {
+/** Months lived so far, as a decimal (e.g. 1.4 = month 1 done, 40% into month 2). */
+export function elapsedMonthsAt(plan: { generatedAt: string; durationMonths: number }, atMs: number): number {
+  const idx = monthIndexAt(plan, atMs);
+  return Math.min(plan.durationMonths, idx - 1 + monthProgressAt(plan, atMs).fraction);
+}
+
+/**
+ * Same progress, but for whichever month the user is browsing: months already lived read as done, months not reached
+ * yet as untouched.
+ */
+export function monthProgress(plan: { generatedAt: string; durationMonths: number }, monthIndex: number): { dayInMonth: number; fraction: number } {
   const current = currentMonthIndex(plan);
   if (monthIndex < current) return { dayInMonth: 30, fraction: 1 };
   if (monthIndex > current) return { dayInMonth: 0, fraction: 0 };
   return currentMonthProgress(plan);
 }
 
-/** When month `monthIndex` ends (30 days per month from the plan's start) and how many days are left until then, at least 1. */
+/** When month `monthIndex` ends (the first day of the next calendar month) and how many days are left until then, at least 1. */
 export function monthEndInfo(plan: { generatedAt: string }, monthIndex: number): { end: Date; daysLeft: number } {
-  const end = new Date(new Date(plan.generatedAt).getTime() + monthIndex * 30 * 86_400_000);
-  return { end, daysLeft: Math.max(1, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) };
+  const { end } = planMonthBounds(plan.generatedAt, monthIndex);
+  return { end, daysLeft: Math.max(1, Math.ceil((end.getTime() - Date.now()) / DAY_MS)) };
 }

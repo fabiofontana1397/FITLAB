@@ -4,14 +4,15 @@
  * A conditional week (deload "if needed") is not applied automatically: the ordinary week is shown
  * and the exercise carries the conditional prescription for the UI to offer.
  */
-import { addDaysISO } from '@/lib/mock/dates';
+import { planMonthBounds } from '../plan-progress';
 
 import type { TrainingDayPlan, TrainingExerciseEntry } from '../types';
 
-/** Week of the plan month (1–4; days 29–30 count as week 4). */
+/** Week of the plan month (1–4; the days past the fourth week count as week 4). */
 export function weekOfMonth(plan: { generatedAt: string }, monthIndex: number, dateISO: string): number {
-  const start = addDaysISO(plan.generatedAt.slice(0, 10), (monthIndex - 1) * 30);
-  const days = Math.round((Date.parse(dateISO) - Date.parse(start)) / 86_400_000);
+  const { start } = planMonthBounds(plan.generatedAt, monthIndex);
+  const [y, m, d] = dateISO.slice(0, 10).split('-').map(Number);
+  const days = Math.round((new Date(y, m - 1, d).getTime() - start.getTime()) / 86_400_000);
   return Math.min(4, Math.max(1, Math.floor(Math.max(0, days) / 7) + 1));
 }
 
