@@ -30,6 +30,9 @@ const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((weekday) => ({ value: weekday, label
 /** Monday-first weekday label of today, so the week opens on the day the person is living. */
 const todayLabel = () => WEEKDAY_LABELS[mondayIndex(new Date())];
 
+/** Short names of the diet figures in the plan's sheet. */
+const SHORT_FIGURE: Record<string, string> = { 'Giorni on': 'On', 'Giorni off': 'Off' };
+
 export type PlanStat = { icon: IconName; label: string; value: number; unit?: string };
 /** One figure of the month's summary panel: a label, a number, and what the number is. */
 export type MonthSummaryItem = { label: string; value: number; caption: string; title: string; info: string };
@@ -246,17 +249,6 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                   ))}
                 </View>
               ) : null}
-              {unlocked ? (
-                <Pressable
-                  onPress={() => setDownloadOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
-                  style={({ pressed }) => [styles.pdfRow, { opacity: pressed ? 0.5 : 1 }]}
-                >
-                  <Icon name="download" size={17} color={theme.text} />
-                  <ThemedText style={styles.pdfLabel}>Scarica il PDF del mese</ThemedText>
-                </Pressable>
-              ) : null}
             </Collapsible>
           </View>
 
@@ -295,8 +287,24 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
       {notice ? <View style={styles.section}>{notice}</View> : null}
 
-      {/* The week: the heart of the page. */}
+      {/* The week: the heart of the page, under its heading with the month's PDF on the right. */}
       <Reveal index={1} style={styles.section}>
+        <View style={styles.weekHead}>
+          <ThemedText style={styles.weekHeading} accessibilityRole="header">
+            {kind === 'training' ? 'Il tuo piano di allenamento' : 'Il tuo piano alimentare'}
+          </ThemedText>
+          {unlocked ? (
+            <Pressable
+              onPress={() => setDownloadOpen(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
+              style={({ pressed }) => [styles.weekDownload, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Icon name="download" size={18} color={theme.text} />
+            </Pressable>
+          ) : null}
+        </View>
         {unlocked ? (
           <View style={styles.stack}>
             <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
@@ -322,10 +330,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
       <PlanJourneySheet
         visible={journeyOpen}
         onClose={() => setJourneyOpen(false)}
-        kind={kind}
         title={title}
-        description={description}
-        objective={objective}
         generatedAt={plan.generatedAt}
         months={plan.months}
         currentMonth={currentMonth}
@@ -333,6 +338,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
         currentProgress={monthProgress(plan, currentMonth)}
         isUnlocked={(m) => custom != null || (m <= currentMonth && m <= unlockedThrough)}
         objectiveOf={(m) => (monthObjective ? monthObjective(m) : (plan.months.find((x) => x.monthIndex === m)?.focusNote ?? ''))}
+        figuresOf={monthStats ? (m) => monthStats(m).filter((x) => x.label !== 'Esercizi/seduta').map((x) => ({ icon: x.icon, value: x.value })) : monthSummary ? (m) => monthSummary(m).map((x) => ({ label: SHORT_FIGURE[x.label] ?? x.label, value: x.value })) : undefined}
         onSelect={(m) => {
           setSummaryTip(null);
           setMonthInfoOpen(false);
@@ -434,8 +440,9 @@ const styles = StyleSheet.create({
   weeksBar: { marginTop: 12 },
   planButton: { paddingTop: 2 },
   planButtonIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  pdfRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
-  pdfLabel: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  weekHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
+  weekHeading: { flex: 1, fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.4 },
+  weekDownload: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   summaryWrap: { zIndex: 2 },
   summaryPanel: { flexDirection: 'row', paddingVertical: 10, borderRadius: 16, borderCurve: 'continuous' },
   summaryCellRow: { flex: 1, flexDirection: 'row' },
