@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
+import { WelcomeTransition } from '@/components/motion/welcome-transition';
 
 import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
@@ -230,6 +231,7 @@ export default function RootLayout() {
       </AuthGate>
       </Animated.View>
       <WebChrome />
+      <WelcomeTransition />
       {/* Keeps the iPhone "Calorie di oggi" widget in step with the app (no-op elsewhere). */}
       <WidgetSync />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />

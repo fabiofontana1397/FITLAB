@@ -13,11 +13,14 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PageScreen } from '@/components/ui/page-screen';
 import { useTheme } from '@/hooks/use-theme';
+import { LANGUAGES, useT, type Language } from '@/lib/i18n';
 import { deleteAccount } from '@/lib/api/consents';
 import { hapticError, hapticWarning } from '@/lib/haptics';
 import { LEGAL_ENTITY, type LegalDocId } from '@/lib/legal/content';
 import { useAppStore, type AppearanceMode } from '@/store/app-store';
 import { useAuthStore } from '@/store/auth-store';
+
+const LANGUAGE_OPTIONS: { value: Language; label: string }[] = LANGUAGES.map((l) => ({ value: l.value, label: l.label }));
 
 const APPEARANCE_OPTIONS: { value: AppearanceMode; label: string }[] = [
   { value: 'light', label: 'Chiaro' },
@@ -26,13 +29,16 @@ const APPEARANCE_OPTIONS: { value: AppearanceMode; label: string }[] = [
 ];
 
 /**
- * Impostazioni, from the header menu: the light/dark theme, the health devices and apps, the legal texts, sign-out
+ * Impostazioni, from the header menu: the light/dark theme, the app language, the health devices and apps, the legal texts, sign-out
  * and account deletion (App Store guideline 5.1.1(v): it must be possible to start it from inside the app).
  */
 export default function SettingsScreen() {
   const theme = useTheme();
   const appearance = useAppStore((s) => s.appearance);
   const setAppearance = useAppStore((s) => s.setAppearance);
+  const language = useAppStore((s) => s.language);
+  const setLanguage = useAppStore((s) => s.setLanguage);
+  const t = useT();
   const logout = useAuthStore((s) => s.logout);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -64,10 +70,15 @@ export default function SettingsScreen() {
   };
 
   return (
-    <PageScreen title="Impostazioni" subtitle="Tema, dispositivi salute, privacy e account">
+    <PageScreen title="Impostazioni" subtitle="Tema, lingua, dispositivi salute, privacy e account">
       <View>
         <SectionHeader title="Tema" />
         <SegmentedControl options={APPEARANCE_OPTIONS} value={appearance} onChange={setAppearance} />
+      </View>
+
+      <View>
+        <SectionHeader title={t('language.title')} />
+        <SegmentedControl options={LANGUAGE_OPTIONS} value={language} onChange={setLanguage} />
       </View>
 
       <GlassPreview />

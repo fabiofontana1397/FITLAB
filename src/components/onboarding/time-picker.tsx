@@ -16,6 +16,8 @@ export type TimePickerProps = {
   /** The schema's placeholder ("07:30"): where the wheels park while unanswered. */
   placeholder?: string;
   accessibilityLabel: string;
+  /** The line under the wheels; off where the picker opens inside a row (meal-times.tsx). */
+  hint?: boolean;
 };
 
 function split(time: string | undefined, fallback: string): [number, number] {
@@ -30,7 +32,7 @@ function split(time: string | undefined, fallback: string): [number, number] {
  * can emit is a valid HH:MM, and while the user hasn't touched them they
  * stay dimmed and unanswered rather than donating the placeholder as a reply.
  */
-export function TimePicker({ value, onChange, placeholder = '08:00', accessibilityLabel }: TimePickerProps) {
+export function TimePicker({ value, onChange, placeholder = '08:00', accessibilityLabel, hint = true }: TimePickerProps) {
   const theme = useTheme();
   const unanswered = value == null || !TIME_REGEX.test(value);
   const [hour, minute] = split(value, placeholder);
@@ -61,7 +63,7 @@ export function TimePicker({ value, onChange, placeholder = '08:00', accessibili
           accessibilityLabel={`${accessibilityLabel} — minuti`}
         />
       </View>
-      {unanswered ? (
+      {!hint ? null : unanswered ? (
         <ThemedText type="caption" themeColor="textTertiary" style={{ textAlign: 'center' }}>
           Scorri le ruote per impostare l’orario
         </ThemedText>

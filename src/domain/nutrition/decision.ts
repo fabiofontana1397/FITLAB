@@ -106,10 +106,10 @@ export function decide(input: DecisionInput): Decision {
         }
       } else if (d > 0) {
         if (cls === 'plateau' || cls === 'wrong_direction') {
-          if (good) { step = C.stallStep * scale; rules.push('R6 peso fermo in fase di massa'); }
+          if (good) { step = C.bulkStallStep * scale; rules.push('R6 peso fermo in fase di massa'); }
           else add('request_info', 'Peso fermo su poche pesate: calorie invariate finché il trend non è confermato.', 'R2 dati non rappresentativi');
         } else if (cls === 'too_slow') {
-          if (good) { step = C.slowStep * scale; rules.push('R6 aumento lento in fase di massa'); }
+          if (good) { step = C.bulkSlowStep * scale; rules.push('R6 aumento lento in fase di massa'); }
         } else if (cls === 'too_fast') {
           if (w.persistent && good) { step = -C.fastStep * scale; rules.push('R6 aumento troppo rapido e costante'); }
           else { rules.push('R6 aumento rapido non confermato'); excluded.push('Ridurre il surplus: escluso finché l’aumento rapido non è confermato da tutto il mese.'); }
@@ -153,7 +153,8 @@ export function decide(input: DecisionInput): Decision {
     step = step * C.reversalShare;
     rules.push('R10 nessuna oscillazione: passo dimezzato dopo una correzione opposta');
   }
-  step = Math.max(-C.maxMonthlyStep, Math.min(C.maxMonthlyStep, roundTo50(step)));
+  const maxStep = d > 0 ? C.bulkMaxMonthlyStep : C.maxMonthlyStep;
+  step = Math.max(-maxStep, Math.min(maxStep, roundTo50(step)));
 
   if (step === 0 && !supervision) {
     if (cls === 'on_track') add('confirm_calories', 'Calorie confermate: i progressi sono in linea con il piano.', 'R5 in linea');

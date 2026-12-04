@@ -137,7 +137,7 @@ export function computeTargets(ctx: UserContext, week: (SessionLike | null | und
   const rawAverage = energy.averageTotal + pace.dailyBalanceKcal + adjustment;
   // permanent limits, on every month of every plan version: deficit / surplus against the best expenditure
   // estimate (model + dynamic offset) and the individual floor
-  const limits = calorieLimits(ctx, energy.averageTotal + (calibration?.expenditureOffset ?? 0));
+  const limits = calorieLimits(ctx, energy.averageTotal + (calibration?.expenditureOffset ?? 0), energy.averageTotal);
   let average = rawAverage;
   // the limits are enforced on decisions (recalibration); here a small drift caused only by the model moving
   // (new weight, new expenditure estimate) is tolerated, so a confirmed target is not nudged by a few kcal

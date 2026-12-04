@@ -5,16 +5,21 @@ import { Pressable, StyleSheet, type TextInput } from 'react-native';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { ThemedText } from '@/components/themed-text';
-import { SocialAuthButtons } from '@/components/auth/social-auth-buttons';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/lib/i18n';
 import { goBackOr } from '@/lib/navigation/go-back';
 import { useAppStore } from '@/store/app-store';
 import { useAuthStore } from '@/store/auth-store';
 import { hapticError, hapticSuccess } from '@/lib/haptics';
 
+/**
+ * Sign-in with email and password. Apple and Google are not repeated here: "Continua con Apple / Google" on Welcome
+ * already signs an existing account in, so this page stays a plain two-field form.
+ */
 export default function LoginScreen() {
   const theme = useTheme();
+  const t = useT();
   const login = useAuthStore((s) => s.login);
   const hasOnboarded = useAppStore((s) => s.hasOnboarded);
   const [email, setEmail] = useState('');
@@ -41,28 +46,27 @@ export default function LoginScreen() {
 
   return (
     <AuthShell
-      title="Bentornato"
-      subtitle="Accedi con le credenziali del tuo account."
+      title={t('login.title')}
+      subtitle={t('login.subtitle')}
       onBack={() => goBackOr('/welcome')}
       footer={
         <>
-          <SocialAuthButtons mode="signIn" />
-          <PrimaryButton label={isSubmitting ? 'Accesso in corso…' : 'Accedi'} onPress={handleLogin} disabled={!canSubmit} />
+          <PrimaryButton label={t(isSubmitting ? 'login.submitting' : 'login.submit')} onPress={handleLogin} disabled={!canSubmit} />
           <Pressable onPress={() => router.replace('/register')} hitSlop={8} accessibilityRole="button" style={styles.switchRow}>
             <ThemedText type="small" themeColor="textSecondary">
-              Non hai un account?{' '}
+              {t('login.noAccount')}{' '}
             </ThemedText>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Creane uno
+            <ThemedText type="smallBold" style={[styles.textLink, { color: theme.text }]}>
+              {t('login.createOne')}
             </ThemedText>
           </Pressable>
         </>
       }>
       <AuthField
-        label="Email"
+        label={t('auth.email')}
         value={email}
-        onChangeText={(t) => {
-          setEmail(t);
+        onChangeText={(v) => {
+          setEmail(v);
           setError(null);
         }}
         autoCapitalize="none"
@@ -71,27 +75,25 @@ export default function LoginScreen() {
         textContentType="emailAddress"
         returnKeyType="next"
         onSubmitEditing={() => passwordRef.current?.focus()}
-        placeholder="tu@esempio.com"
       />
       <AuthField
         ref={passwordRef}
-        label="Password"
+        label={t('auth.password')}
         secure
         value={password}
-        onChangeText={(t) => {
-          setPassword(t);
+        onChangeText={(v) => {
+          setPassword(v);
           setError(null);
         }}
         autoComplete="current-password"
         textContentType="password"
         returnKeyType="go"
         onSubmitEditing={handleLogin}
-        placeholder="••••••••"
         error={error}
       />
       <Pressable onPress={() => router.push('/forgot-password')} hitSlop={8} accessibilityRole="button" style={styles.forgot}>
-        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-          Password dimenticata?
+        <ThemedText type="small" themeColor="textSecondary" style={styles.textLink}>
+          {t('login.forgot')}
         </ThemedText>
       </Pressable>
     </AuthShell>
@@ -99,6 +101,8 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Text links are ink, underlined: orange is kept for buttons only.
+  textLink: { textDecorationLine: 'underline' },
   forgot: { alignSelf: 'flex-end', paddingVertical: 4 },
   switchRow: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', paddingVertical: 8 },
 });

@@ -69,10 +69,24 @@ export const componentOf = (food: FitLabFood): FoodComponent | null => FOOD_COMP
 export type FoodOption = { value: string; label: string; group: string };
 
 /** The selectable foods of a component, grouped by catalog subcategory (alphabetical inside each group). */
+/** Groups shown first in each picker: the everyday staples, then the rest alphabetically. */
+const GROUP_ORDER: Record<FoodComponent, string[]> = {
+  protein: ['Carni bianche', 'Pesce', 'Uova', 'Latticini fermentati', 'Carni rosse', 'Legumi', 'Formaggi freschi', 'Latticini', 'Latte', 'Salumi'],
+  carb: ['Pasta e derivati', 'Cereali', 'Pane e prodotti da forno', 'Tuberi', 'Cereali da colazione'],
+  fat: ['Oli', 'Frutta a guscio', 'Frutti oleosi', 'Semi'],
+  fruit: ['Frutta fresca', 'Agrumi', 'Frutti di bosco'],
+  veg: ['Ortaggi', 'Insalate', 'Ortaggi a foglia', 'Cavoli'],
+};
+
 export function foodOptions(component: FoodComponent): FoodOption[] {
+  const order = GROUP_ORDER[component];
+  const rank = (g: string) => {
+    const i = order.indexOf(g);
+    return i < 0 ? order.length : i;
+  };
   return FITLAB_FOODS.filter((f) => f.category === CATEGORY[component])
     .map((f) => ({ value: f.id, label: f.name, group: f.sub }))
-    .sort((a, b) => a.group.localeCompare(b.group, 'it') || a.label.localeCompare(b.label, 'it'));
+    .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group, 'it') || a.label.localeCompare(b.label, 'it'));
 }
 
 // ------------------------------------------------------------ legacy codes --

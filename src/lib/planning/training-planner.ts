@@ -245,19 +245,38 @@ export function generateTrainingPlan(input: TrainingPlanInput): TrainingPlan | n
     if ((calib.runHoldMonths ?? 0) > 0 && runs.length) reasons.add(`Corsa: progressione ferma per ${calib.runHoldMonths} ${calib.runHoldMonths === 1 ? 'mese' : 'mesi'} per il recupero segnalato ai check-in.`);
     // double sessions: easy runs paired with a strength session, never a hard run; the upper-body sessions first
     const extras = new Map<number, (typeof runs)[number]>();
-    if (schedule.doubles > 0 && sessions.length) {
+    const ownWeek = t.weekPlan && calib.availableDays == null ? t.weekPlan : null;
+    if (ownWeek) {
+      // the person's own week: the weights sessions on their weights days (ordered to keep leg days apart), the runs
+      // on their run days; a run on a weights day goes with that session (the easiest runs first)
+    } else if (schedule.doubles > 0 && sessions.length) {
       const easyIdx = runs.map((r, i) => (r.kind === 'easy' ? i : -1)).filter((i) => i >= 0).slice(0, schedule.doubles);
       const hosts = sessions.map((s, i) => ({ i, leg: s.template.legDay, legSets: s.exercises.filter((x) => ['quads', 'hamstrings', 'glutes'].includes(x.group)).reduce((a, x) => a + x.sets, 0) })).sort((x, y) => Number(x.leg) - Number(y.leg) || x.legSets - y.legSets);
       easyIdx.forEach((ri, k) => hosts[k] && extras.set(hosts[k].i, runs[ri]));
     }
-    const pairedRuns = new Set([...extras.values()]);
-    const standalone = runs.filter((r) => !pairedRuns.has(r));
-    const days = [...schedule.gymSlots, ...schedule.runSlots].sort((a, b) => a - b);
-    const { gymAt, runAt, compromises } = arrangeWeek(
-      days,
-      sessions.map((s, i) => ({ legDay: s.template.legDay || extras.has(i), load: s.exercises.reduce<Record<string, number>>((acc, x) => ({ ...acc, [x.def.primary]: (acc[x.def.primary] ?? 0) + x.sets }), {}) })),
-      standalone
-    );
+    const gymLoads = sessions.map((s, i) => ({ legDay: s.template.legDay || extras.has(i), load: s.exercises.reduce<Record<string, number>>((acc, x) => ({ ...acc, [x.def.primary]: (acc[x.def.primary] ?? 0) + x.sets }), {}) }));
+    let arranged: { gymAt: number[]; runAt: number[]; compromises: string[] };
+    let standalone: typeof runs;
+    if (ownWeek) {
+      const gymDaysOwn = schedule.gymSlots;
+      const g = arrangeWeek(gymDaysOwn, gymLoads, []);
+      const doubleDays = (t.running ? ownWeek.running : []).filter((d) => gymDaysOwn.includes(d));
+      const byEase = runs.map((r, i) => ({ r, i })).sort((a, b) => Number(a.r.kind !== 'easy') - Number(b.r.kind !== 'easy') || a.i - b.i);
+      const paired = byEase.slice(0, doubleDays.length).map((x) => x.r);
+      doubleDays.forEach((d, k) => {
+        const host = g.gymAt.indexOf(d);
+        if (host >= 0 && paired[k]) extras.set(host, paired[k]);
+      });
+      standalone = runs.filter((r) => !paired.includes(r));
+      arranged = { gymAt: g.gymAt, runAt: schedule.runSlots.slice(0, standalone.length), compromises: g.compromises };
+    } else {
+      const pairedRuns = new Set([...extras.values()]);
+      standalone = runs.filter((r) => !pairedRuns.has(r));
+      const days = [...schedule.gymSlots, ...schedule.runSlots].sort((a, b) => a - b);
+      arranged = arrangeWeek(days, gymLoads, standalone);
+    }
+    const { gymAt, runAt, compromises } = arranged;
+    const days = [...schedule.gymSlots, ...schedule.runSlots];
     if (compromises.length && sessions.length)
       notices.add(`Con ${days.length} giorni di allenamento${runs.length ? ' tra forza e corsa' : ''} non si riesce a evitare ${compromises.join(' e ')}: è la disposizione più sostenibile, con le sedute dure il più lontano possibile tra loro.`);
     const runWeeks = (minutes: number) =>
@@ -306,8 +325,14 @@ export function generateTrainingPlan(input: TrainingPlanInput): TrainingPlan | n
             : {}),
         };
       });
+      // other sports on the person's week: a day of its own, counted in the day's energy (≈60 min)
+      for (const d of ownWeek?.sport ?? []) {
+        if (week[d].type !== 'rest') continue;
+        week[d] = { weekday: WEEKDAY_LABELS[d], type: 'cardio', title: 'Altro sport', note: 'Il tuo sport: registralo da "Registra allenamento" per le calorie reali.', estimatedMinutes: 60 };
+      }
       standalone.forEach((r, i) => {
         const dayIdx = runAt[i];
+        if (dayIdx == null) return;
         week[dayIdx] = {
           weekday: WEEKDAY_LABELS[dayIdx],
           type: 'cardio',

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { WheelColumn, WheelSelectionBand, WHEEL_HEIGHT } from '@/components/onboarding/wheel-column';
@@ -26,11 +26,9 @@ export type NumberWheelProps = {
  * iOS-style vertical wheel for a whole-number answer (the questionnaire's
  * age, and any other `number` question without a purpose-built picker).
  *
- * An untouched wheel is explicitly *not* an answer: it shows the parking
- * value at low contrast, and the screen's Continua button stays disabled
- * until a real value is committed — so a default can never be mistaken for
- * something the user chose. The steppers and "inserisci manualmente" are
- * the keyboard/VoiceOver route to the same values.
+ * The starting value counts as an answer, like the height and weight rulers: Continua is on from the first frame
+ * and the person only moves the wheel if the default is wrong. The steppers are the keyboard/VoiceOver route to the
+ * same values.
  */
 export function NumberWheel({ min, max, step = 1, value, fallback, onChange, suffix, accessibilityLabel }: NumberWheelProps) {
   const theme = useTheme();
@@ -41,6 +39,13 @@ export function NumberWheel({ min, max, step = 1, value, fallback, onChange, suf
     for (let v = min; v <= max; v += step) next.push(Number(v.toFixed(2)));
     return next;
   }, [min, max, step]);
+
+  // Commit the starting value at once, so Continua is enabled straight away.
+  useEffect(() => {
+    if (value == null) onChange(items[Math.min(items.length - 1, Math.max(0, Math.round((Math.min(max, Math.max(min, fallback)) - min) / step)))]);
+    // Only when the wheel first appears without an answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const indexOf = (n: number) => Math.min(items.length - 1, Math.max(0, Math.round((Math.min(max, Math.max(min, n)) - min) / step)));
   const index = indexOf(value ?? fallback);
@@ -104,17 +109,6 @@ export function NumberWheel({ min, max, step = 1, value, fallback, onChange, suf
         <StepperButton icon="plus" onPress={() => stepBy(1)} label={`Aumenta: ${accessibilityLabel}`} disabled={index === items.length - 1} />
       </View>
 
-      <Pressable
-        onPress={() => {
-          setDraft(value != null ? String(value) : '');
-          setManual(true);
-        }}
-        hitSlop={8}
-        accessibilityRole="button">
-        <ThemedText type="caption" style={{ color: theme.accent, textAlign: 'center', fontWeight: '700' }}>
-          {value == null ? 'Scorri per selezionare · oppure inserisci manualmente' : 'Inserisci manualmente'}
-        </ThemedText>
-      </Pressable>
     </View>
   );
 }

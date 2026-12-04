@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
@@ -29,6 +29,7 @@ const GAP = Spacing.two;
  */
 export function FoodPicker({ question, value, onChange }: FoodPickerProps) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   const [gridWidth, setGridWidth] = useState(0);
   const component = question.component!;
   const options = useMemo(() => question.options ?? [], [question.options]);
@@ -54,21 +55,18 @@ export function FoodPicker({ question, value, onChange }: FoodPickerProps) {
 
   return (
     <View style={{ gap: Spacing.three }} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
-      <View style={styles.counterRow}>
-        <ThemedText
-          type="caption"
-          themeColor={selected.size > 0 ? undefined : 'textSecondary'}
-          style={selected.size > 0 ? { color: theme.accent, fontWeight: '700' } : undefined}>
-          {selected.size > 0 ? `${selected.size} ${selected.size === 1 ? 'alimento selezionato' : 'alimenti selezionati'}` : 'Tocca gli alimenti che ti piacciono'}
-        </ThemedText>
-        {selected.size > 0 ? (
+      {selected.size > 0 ? (
+        <View style={styles.counterRow}>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {`${selected.size} ${selected.size === 1 ? 'selezionato' : 'selezionati'}`}
+          </ThemedText>
           <Pressable onPress={() => onChange(undefined)} hitSlop={8} accessibilityRole="button">
-            <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
+            <ThemedText type="caption" style={{ textDecorationLine: 'underline' }}>
               Deseleziona tutto
             </ThemedText>
           </Pressable>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {tileWidth > 0
         ? groups.map(([group, items]) => (
@@ -92,8 +90,7 @@ export function FoodPicker({ question, value, onChange }: FoodPickerProps) {
                         styles.tile,
                         {
                           width: tileWidth,
-                          backgroundColor: isSelected ? theme.accentSoft : theme.backgroundElement,
-                          borderColor: isSelected ? theme.accent : theme.boxEdge,
+                          backgroundColor: isSelected ? theme.text : dark ? theme.backgroundElement : '#FFFFFF',
                           transform: [{ scale: pressed ? 0.96 : 1 }],
                         },
                       ]}>
@@ -108,12 +105,12 @@ export function FoodPicker({ question, value, onChange }: FoodPickerProps) {
                       <ThemedText
                         type="caption"
                         numberOfLines={2}
-                        style={[styles.tileLabel, isSelected && { color: theme.accent, fontWeight: '700' }]}>
+                        style={[styles.tileLabel, isSelected && { color: theme.background, fontWeight: '700' }]}>
                         {o.label}
                       </ThemedText>
                       {isSelected ? (
-                        <View style={[styles.badge, { backgroundColor: theme.accent }]}>
-                          <Icon name="check" size={12} color={theme.onAccent} />
+                        <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                          <Icon name="check" size={12} color={theme.text} />
                         </View>
                       ) : null}
                     </Pressable>
@@ -136,7 +133,6 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: Spacing.two,
     borderRadius: Radius.medium,
-    borderWidth: 1.5,
   },
   // two lines reserved even for short names, so every box in a row has the same height
   tileLabel: { textAlign: 'center', minHeight: 36, fontWeight: '600' },

@@ -62,6 +62,11 @@ export const NEUTRAL_CALIBRATION: PlanCalibration = { calorieAdjustment: 0, sets
 export const MAX_TOTAL_ADJUSTMENT = NUTRITION_PARAMS.calories.maxTotalAdjustment;
 export const MAX_MONTHLY_STEP = NUTRITION_PARAMS.calories.maxMonthlyStep;
 
+/** Muscle-gain goals: calories climb further in a long surplus (see params.calories.bulk*). */
+const isBulkGoal = (goal: string) => goal === 'gainMuscle' || goal === 'gainStrength';
+const maxTotalFor = (bulk: boolean) => (bulk ? NUTRITION_PARAMS.calories.bulkMaxTotalAdjustment : MAX_TOTAL_ADJUSTMENT);
+const maxMonthlyFor = (bulk: boolean) => (bulk ? NUTRITION_PARAMS.calories.bulkMaxMonthlyStep : MAX_MONTHLY_STEP);
+
 export type WeightPoint = { date: string; kg: number };
 
 export type Adherence = {
@@ -183,11 +188,13 @@ export function applyGuardrails(
   proposal: RecalibrationProposal
 ): PlanCalibration {
   let adjustment = proposal.calorieAdjustment ?? previous.calorieAdjustment;
-  // one month never moves calories by more than MAX_MONTHLY_STEP, and the total stays within ±MAX_TOTAL_ADJUSTMENT
-  adjustment = clamp(adjustment, previous.calorieAdjustment - MAX_MONTHLY_STEP, previous.calorieAdjustment + MAX_MONTHLY_STEP);
-  adjustment = clamp(adjustment, -MAX_TOTAL_ADJUSTMENT, MAX_TOTAL_ADJUSTMENT);
-  // never past the individual limits (deficit / surplus on the best expenditure estimate, individual floor)
-  const limits = calorieLimits(ctx, targets.averageExpenditure + (previous.expenditureOffset ?? 0));
+  // one month never moves calories by more than the monthly step, and the total stays within the total adjustment
+  // (both larger in a muscle-gain phase)
+  const bulk = isBulkGoal(ctx.goal);
+  adjustment = clamp(adjustment, previous.calorieAdjustment - maxMonthlyFor(bulk), previous.calorieAdjustment + maxMonthlyFor(bulk));
+  adjustment = clamp(adjustment, -maxTotalFor(bulk), maxTotalFor(bulk));
+  // never past the individual limits (deficit / surplus on the best expenditure estimate, floor, ceiling)
+  const limits = calorieLimits(ctx, targets.averageExpenditure + (previous.expenditureOffset ?? 0), targets.averageExpenditure);
   const withoutOld = targets.calories - previous.calorieAdjustment;
   if (withoutOld + adjustment < Math.max(limits.min, MIN_CALORIES[ctx.sex])) adjustment = Math.max(limits.min, MIN_CALORIES[ctx.sex]) - withoutOld;
   if (withoutOld + adjustment > limits.max) adjustment = limits.max - withoutOld;
@@ -282,14 +289,16 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     adherenceLevel: adh.level,
     activityChanged: m.activityChange === 'more' || m.activityChange === 'less',
     temporaryEvents: m.events.length,
+    bulk: direction > 0,
   });
-  const limits = calorieLimits(ctx, model.expenditure + tdee.offset);
+  const limits = calorieLimits(ctx, model.expenditure + tdee.offset, model.expenditure);
   const enforced = enforceCalorieLimits(targets.calories, decision.calorieStep, limits, limits.expenditure * P.safety.driftToleranceShare);
   const safety: SafetyCheck[] = [...enforced.checks];
   let adjustment = enforced.value - Math.round(model.base);
-  if (Math.abs(adjustment) > MAX_TOTAL_ADJUSTMENT) {
-    safety.push({ id: 'total', ok: false, blocked: true, message: `Correzione totale sul modello limitata a ±${MAX_TOTAL_ADJUSTMENT} kcal.` });
-    adjustment = clamp(adjustment, -MAX_TOTAL_ADJUSTMENT, MAX_TOTAL_ADJUSTMENT);
+  const maxTotal = maxTotalFor(direction > 0);
+  if (Math.abs(adjustment) > maxTotal) {
+    safety.push({ id: 'total', ok: false, blocked: true, message: `Correzione totale sul modello limitata a ±${maxTotal} kcal.` });
+    adjustment = clamp(adjustment, -maxTotal, maxTotal);
   }
   if (supervision.length > 0) safety.push({ id: 'supervision', ok: false, blocked: true, message: `Aggiustamenti automatici sospesi: ${supervision.join(', ')}.` });
 

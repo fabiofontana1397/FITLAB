@@ -67,7 +67,6 @@ export default function ForgotPasswordScreen() {
         textContentType="emailAddress"
         returnKeyType="send"
         onSubmitEditing={handleSubmit}
-        placeholder="tu@esempio.com"
         error={error}
       />
     </AuthShell>

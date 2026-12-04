@@ -8,6 +8,7 @@ import { BrandWordmark } from '@/components/ui/brand-wordmark';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/lib/i18n';
 
 const LIGHT_WASH_TOP = '#F2F2F1';
 
@@ -32,6 +33,7 @@ export type AuthShellProps = {
  */
 export function AuthShell({ title, subtitle, onBack, icon, footer, children }: AuthShellProps) {
   const theme = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
 
   return (
@@ -47,7 +49,7 @@ export function AuthShell({ title, subtitle, onBack, icon, footer, children }: A
                 onPress={onBack}
                 hitSlop={12}
                 accessibilityRole="button"
-                accessibilityLabel="Indietro"
+                accessibilityLabel={t('auth.back')}
                 style={[styles.back, { backgroundColor: theme.backgroundElement }]}>
                 <Icon name="arrowBack" size={18} color={theme.text} />
               </Pressable>
@@ -91,7 +93,8 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.four },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { width: 36, height: 36, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: Spacing.four },
+  // From the top, not centred: the title sits right under the logo and the form stays clear of the keyboard.
+  scroll: { flexGrow: 1, paddingTop: Spacing.five, paddingBottom: Spacing.four },
   iconDisc: { width: 72, height: 72, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.two },
   centered: { textAlign: 'center' },
 });

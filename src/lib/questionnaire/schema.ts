@@ -5,9 +5,9 @@ import { foodOptions, PREFERENCE_QUESTION_ID, type FoodComponent } from './food-
 // — written alongside every answers upsert (see lib/api/onboarding.ts) so
 // existing responses can always be traced back to the schema version that
 // collected them.
-export const QUESTIONNAIRE_VERSION = 5; // v5: excludedFoods/includedFoods no longer asked (older answers are still honoured by the diet engine)
+export const QUESTIONNAIRE_VERSION = 7; // v6: firstName asked first; base questions come before the plan choice. v5: excludedFoods/includedFoods no longer asked
 
-export type QuestionType = 'single' | 'multi' | 'foodPicker' | 'scale' | 'number' | 'text' | 'longtext' | 'time';
+export type QuestionType = 'single' | 'multi' | 'foodPicker' | 'scale' | 'number' | 'text' | 'longtext' | 'time' | 'weekPlan';
 
 // HH:MM, 00-23 hours — same format meal-slots.ts's parseTime() already
 // expects. Exported so question-field.tsx and onboarding.tsx's isAnswered()
@@ -132,61 +132,19 @@ export const ACTIVITY_TO_SPORT: Record<string, 'gym' | 'functional' | 'running' 
  */
 export const TRAINABLE_ACTIVITIES = new Set(['gym', 'running']);
 
-// "1x-6+ a settimana" cover a real weekly cadence the training planner can
-// schedule; "biweekly"/"monthly" are below one session a week — collected
-// for TDEE/context purposes (see deriveWeeklyTrainingDays) but not turned
-// into a weekly training-planner slot (there's no "every other week" plan
-// day in the generated program's model).
-const FREQUENCY_OPTIONS: QuestionOption[] = [
-  { value: '1', label: '1x a settimana' },
-  { value: '2', label: '2x a settimana' },
-  { value: '3', label: '3x a settimana' },
-  { value: '4', label: '4x a settimana' },
-  { value: '5', label: '5x a settimana' },
-  { value: '6+', label: '6+ a settimana' },
-  { value: 'biweekly', label: 'Una volta ogni 2 settimane' },
-  { value: 'monthly', label: 'Una volta al mese' },
-];
-
-const GYM_EXPERIENCE_OPTIONS: QuestionOption[] = [
-  { value: 'never', label: 'Mai praticata' },
-  { value: '3-12months', label: '3-12 mesi' },
-  { value: '1-3years', label: '1-3 anni' },
-  { value: '3plusYears', label: '3+ anni' },
-];
-
 const GYM_SKILL_LEVEL_OPTIONS: QuestionOption[] = [
   { value: 'beginner', label: 'Principiante' },
   { value: 'intermediate', label: 'Intermedio' },
   { value: 'expert', label: 'Esperto' },
 ];
 
-// Real weight-room-specific question (not a generic multi-sport one) — an
-// explicit split preference overrides the experience-based default in
-// resolveSplitLabels() (exercise-library.ts) when the user has one.
-const GYM_SPLIT_PREFERENCE_OPTIONS: QuestionOption[] = [
-  { value: 'noPreference', label: 'Nessuna preferenza, decidete voi' },
-  { value: 'fullBody', label: 'Full body' },
-  { value: 'upperLower', label: 'Upper/Lower' },
-  { value: 'pushPullLegs', label: 'Push/Pull/Legs' },
-];
+/** The experience in years each level stands for: one question asks both (gymExperience is filled from it). */
+export const SKILL_TO_EXPERIENCE: Record<string, string> = { beginner: 'never', intermediate: '1-3years', expert: '3plusYears' };
 
-const FOCUS_OPTIONS_BY_ACTIVITY: Record<string, QuestionOption[]> = {
-  gym: [
-    { value: 'strength', label: 'Forza' },
-    { value: 'hypertrophy', label: 'Massa muscolare (ipertrofia)' },
-    { value: 'fatLoss', label: 'Definizione / dimagrimento' },
-    { value: 'muscularEndurance', label: 'Resistenza muscolare' },
-    { value: 'technique', label: 'Tecnica' },
-  ],
-  running: [
-    { value: 'endurance', label: 'Resistenza' },
-    { value: 'speed', label: 'Velocità' },
-    { value: 'raceTime', label: 'Migliorare i tempi' },
-    { value: 'fatLoss', label: 'Dimagrimento' },
-    { value: 'raceReady', label: 'Preparazione gara' },
-  ],
-};
+/** The gym focus follows the main goal: no separate question. */
+export const GOAL_TO_GYM_FOCUS: Record<string, string> = { loseFat: 'fatLoss', gainMuscle: 'hypertrophy', gainStrength: 'strength', improveEndurance: 'muscularEndurance' };
+
+
 
 /**
  * Builds the dynamic per-activity questions for the Training step: a
@@ -200,49 +158,28 @@ export function buildActivityQuestions(activities: string[]): Question[] {
   for (const activity of practicedActivities(activities)) {
     // Other sports are only recorded: nothing to ask, no program to build.
     if (!TRAINABLE_ACTIVITIES.has(activity)) continue;
-    const label = ACTIVITY_OPTIONS.find((o) => o.value === activity)?.label ?? activity;
-    questions.push({
-      id: `freq_${activity}`,
-      type: 'single',
-      label: `Quante volte pratichi: ${label}?`,
-      options: FREQUENCY_OPTIONS,
-    });
     if (activity === 'gym') {
-      questions.push({
-        id: 'gymExperience',
-        type: 'single',
-        label: 'Da quanto tempo pratichi palestra?',
-        options: GYM_EXPERIENCE_OPTIONS,
-      });
       questions.push({
         id: 'gymSkillLevel',
         type: 'single',
-        label: 'Come valuteresti la tua esperienza con i pesi?',
+        label: 'Che esperienza hai con i pesi?',
         options: GYM_SKILL_LEVEL_OPTIONS,
       });
-      questions.push({
-        id: 'gymSplitPreference',
-        type: 'single',
-        label: 'Hai una preferenza sulla struttura della scheda?',
-        options: GYM_SPLIT_PREFERENCE_OPTIONS,
-      });
     }
-    const focusOptions = FOCUS_OPTIONS_BY_ACTIVITY[activity];
-    if (focusOptions) {
-      questions.push({
-        id: `focus_${activity}`,
-        type: 'single',
-        label: `Cosa vuoi migliorare con ${label}?`,
-        options: focusOptions,
-      });
-    }
+    // no focus questions: the gym focus follows the main goal (GOAL_TO_GYM_FOCUS), running keeps its default
   }
+  // the week: which day for weights, runs, other sports, rest. Gives the sessions per week of each activity and
+  // their days (user-context.ts reads it), so no separate "how many times / how many days" questions.
+  if (practicedActivities(activities).some((a) => TRAINABLE_ACTIVITIES.has(a)))
+    questions.push({ id: 'weekPlan', type: 'weekPlan', label: 'Come è fatta la tua settimana?' });
   return questions;
 }
 
 export type OnboardingMode = 'diet' | 'training' | 'both';
 
 const DIET_ONLY_STEP_IDS = new Set(['eatingHabits', 'preferences']);
+/** Asked of everyone, before the plan choice: who you are, your body, your goal, how much you move. */
+export const BASE_STEP_IDS = new Set(['about', 'physical', 'goal', 'daily']);
 const TRAINING_ONLY_STEP_IDS = new Set(['training', 'availability', 'limitations']);
 
 /** Filters the full step list down to what a given diet/training/both choice should show. */
@@ -265,21 +202,30 @@ export const MEAL_SLOT_OPTIONS: QuestionOption[] = [
   { value: 'pranzo', label: 'Pranzo' },
   { value: 'spuntinoPomeriggio', label: 'Spuntino pomeriggio' },
   { value: 'cena', label: 'Cena' },
-  { value: 'spuntinoSera', label: 'Spuntino pre-nanna' },
+  { value: 'spuntinoSera', label: 'Spuntino serale' },
 ];
 
 const EATING_OUT_OPTIONS: QuestionOption[] = [
   { value: 'rarely', label: 'Quasi mai' },
-  { value: '1', label: '1 volta a settimana' },
-  { value: '2', label: '2 volte a settimana' },
-  { value: '3', label: '3 volte a settimana' },
-  { value: '4', label: '4 volte a settimana' },
-  { value: '5', label: '5 volte a settimana' },
-  { value: '6', label: '6 volte a settimana' },
-  { value: 'gt6', label: 'Più di 6 volte a settimana' },
+  { value: '1', label: '1 volta' },
+  { value: '2', label: '2 volte' },
+  { value: '3', label: '3 volte' },
+  { value: '4', label: '4 volte' },
+  { value: '5', label: '5 volte' },
+  { value: '6', label: '6 volte' },
+  { value: 'gt6', label: 'Più di 6 volte' },
 ];
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
+  {
+    id: 'about',
+    title: 'Tu',
+    questions: [
+      // The name is no longer asked at sign-up: Apple sign-in brings it (and then this screen is skipped as already
+      // answered), everyone else gives it here.
+      { id: 'firstName', type: 'text', label: 'Come ti chiami?', helper: 'Lo useremo per salutarti nell’app.', placeholder: 'Il tuo nome' },
+    ],
+  },
   {
     id: 'physical',
     title: 'Profilo fisico',
@@ -309,11 +255,11 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
         label: 'Qual è il tuo obiettivo principale?',
         options: [
           { value: 'loseFat', label: 'Perdere grasso' },
-          { value: 'gainMuscle', label: 'Aumentare massa muscolare' },
-          { value: 'maintainImprove', label: 'Mantenere il peso e migliorare la forma fisica' },
-          { value: 'gainStrength', label: 'Aumentare forza' },
-          { value: 'improveEndurance', label: 'Migliorare resistenza' },
-          { value: 'generalHealth', label: 'Migliorare salute e benessere generale' },
+          { value: 'gainMuscle', label: 'Aumentare massa' },
+          { value: 'gainStrength', label: 'Più forza' },
+          { value: 'improveEndurance', label: 'Più resistenza' },
+          { value: 'maintainImprove', label: 'Mantenere la forma' },
+          { value: 'generalHealth', label: 'Salute e benessere' },
         ],
       },
       { id: 'targetWeightKg', type: 'number', label: 'Peso obiettivo', unit: 'kg', optional: true, min: 35, max: 200 },
@@ -328,11 +274,11 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
         type: 'single',
         label: 'Che tipo di lavoro fai?',
         options: [
-          { value: 'sedentary', label: 'Prevalentemente sedentario' },
-          { value: 'seatedMobile', label: 'Seduto ma con frequenti spostamenti' },
-          { value: 'standing', label: 'In piedi per gran parte della giornata' },
-          { value: 'active', label: 'Lavoro fisicamente attivo' },
-          { value: 'veryHeavy', label: 'Lavoro molto pesante/fisico' },
+          { value: 'sedentary', label: 'Sedentario' },
+          { value: 'seatedMobile', label: 'Seduto, ma mi muovo spesso' },
+          { value: 'standing', label: 'In piedi quasi tutto il giorno' },
+          { value: 'active', label: 'Fisicamente attivo' },
+          { value: 'veryHeavy', label: 'Molto pesante' },
         ],
       },
       {
@@ -367,7 +313,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     title: 'Alimentazione',
     questions: [
       { id: 'mealsSelected', type: 'multi', label: 'Quali pasti preferisci fare al giorno?', options: MEAL_SLOT_OPTIONS },
-      { id: 'breakfastTime', type: 'time', label: 'A che ora fai normalmente colazione?', placeholder: '07:30' },
+      { id: 'breakfastTime', type: 'time', label: 'A che ora fai normalmente colazione?', placeholder: '07:30', dependsOn: { questionId: 'mealsSelected', equals: 'colazione' } },
       {
         id: 'morningSnackTime',
         type: 'time',
@@ -375,7 +321,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
         placeholder: '10:30',
         dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoMattina' },
       },
-      { id: 'lunchTime', type: 'time', label: 'A che ora pranzi?', placeholder: '13:00' },
+      { id: 'lunchTime', type: 'time', label: 'A che ora pranzi?', placeholder: '13:00', dependsOn: { questionId: 'mealsSelected', equals: 'pranzo' } },
       {
         id: 'afternoonSnackTime',
         type: 'time',
@@ -383,12 +329,36 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
         placeholder: '17:30',
         dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoPomeriggio' },
       },
-      { id: 'dinnerTime', type: 'time', label: 'A che ora ceni?', placeholder: '20:00' },
+      { id: 'dinnerTime', type: 'time', label: 'A che ora ceni?', placeholder: '20:00', dependsOn: { questionId: 'mealsSelected', equals: 'cena' } },
       {
         id: 'preSleepSnackTime',
         type: 'time',
         label: 'A che ora fai normalmente lo spuntino pre-nanna?',
         placeholder: '22:30',
+        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoSera' },
+      },
+      { id: 'usualBreakfast', type: 'text', label: 'Cosa mangi di solito a colazione?', optional: true, dependsOn: { questionId: 'mealsSelected', equals: 'colazione' } },
+      {
+        id: 'usualMorningSnack',
+        type: 'text',
+        label: 'Cosa mangi di solito allo spuntino della mattina?',
+        optional: true,
+        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoMattina' },
+      },
+      { id: 'usualLunch', type: 'text', label: 'Cosa mangi di solito a pranzo?', optional: true, dependsOn: { questionId: 'mealsSelected', equals: 'pranzo' } },
+      {
+        id: 'usualAfternoonSnack',
+        type: 'text',
+        label: 'Cosa mangi di solito allo spuntino del pomeriggio?',
+        optional: true,
+        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoPomeriggio' },
+      },
+      { id: 'usualDinner', type: 'text', label: 'Cosa mangi di solito a cena?', optional: true, dependsOn: { questionId: 'mealsSelected', equals: 'cena' } },
+      {
+        id: 'usualPreSleepSnack',
+        type: 'text',
+        label: 'Cosa mangi di solito allo spuntino pre-nanna?',
+        optional: true,
         dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoSera' },
       },
       { id: 'eatingOut', type: 'single', label: 'Quanti pasti consumi mediamente fuori casa ogni settimana?', options: EATING_OUT_OPTIONS },
@@ -398,58 +368,18 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     id: 'preferences',
     title: 'Preferenze alimentari',
     questions: [
+      // Yes/no first; the text box only after a yes (allergies-answer.tsx shows both on one screen). Pregnancy, medical
+      // conditions and eating disorders are covered by the health notice accepted at sign-up (consent).
       {
-        id: 'dietaryPattern',
+        id: 'hasAllergies',
         type: 'single',
-        label: "Segui un'alimentazione particolare?",
+        label: 'Hai allergie o intolleranze?',
         options: [
-          { value: 'none', label: 'Nessuna' },
-          { value: 'vegetarian', label: 'Vegetariana' },
-          { value: 'vegan', label: 'Vegana' },
-          { value: 'pescetarian', label: 'Pescetariana' },
-          { value: 'mediterranean', label: 'Mediterranea' },
-          { value: 'lowCarb', label: 'Low carb' },
+          { value: 'yes', label: 'Sì' },
+          { value: 'no', label: 'No' },
         ],
       },
-      { id: 'allergiesIntolerances', type: 'text', label: 'Hai allergie alimentari, intolleranze o alimenti che digerisci male?', placeholder: 'No, oppure elenca quali', optional: true },
-      {
-        id: 'specialConditions',
-        type: 'multi',
-        optional: true,
-        label: 'C’è una situazione che richiede attenzione particolare per l’alimentazione?',
-        helper: 'In questi casi non generiamo un piano alimentare automatico: va definito con un medico o un nutrizionista.',
-        options: [
-          { value: 'pregnancy', label: 'Gravidanza' },
-          { value: 'breastfeeding', label: 'Allattamento' },
-          { value: 'medical', label: 'Condizione medica o terapia in corso' },
-          { value: 'eatingDisorder', label: 'Storia di disturbi del comportamento alimentare' },
-          { value: 'none', label: 'Nessuna' },
-        ],
-      },
-      { id: 'usualBreakfast', type: 'text', label: 'Cosa mangi di solito a colazione?', optional: true },
-      {
-        id: 'usualMorningSnack',
-        type: 'text',
-        label: 'Cosa mangi di solito allo spuntino della mattina?',
-        optional: true,
-        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoMattina' },
-      },
-      { id: 'usualLunch', type: 'text', label: 'Cosa mangi di solito a pranzo?', optional: true },
-      {
-        id: 'usualAfternoonSnack',
-        type: 'text',
-        label: 'Cosa mangi di solito allo spuntino del pomeriggio?',
-        optional: true,
-        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoPomeriggio' },
-      },
-      { id: 'usualDinner', type: 'text', label: 'Cosa mangi di solito a cena?', optional: true },
-      {
-        id: 'usualPreSleepSnack',
-        type: 'text',
-        label: 'Cosa mangi di solito allo spuntino pre-nanna?',
-        optional: true,
-        dependsOn: { questionId: 'mealsSelected', equals: 'spuntinoSera' },
-      },
+      { id: 'allergiesIntolerances', type: 'text', label: 'Quali?', placeholder: 'Es. lattosio, frutta a guscio', dependsOn: { questionId: 'hasAllergies', equals: 'yes' } },
       ...(['protein', 'carb', 'fat', 'fruit', 'veg'] as const).map(
         (component): Question => ({
           id: PREFERENCE_QUESTION_ID[component],
@@ -461,29 +391,6 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
           optional: true,
         })
       ),
-      {
-        id: 'coffeeIntake',
-        type: 'single',
-        label: 'Quanto caffè bevi?',
-        options: [
-          { value: '0', label: 'Nessuno' },
-          { value: '1', label: '1' },
-          { value: '2', label: '2' },
-          { value: '3', label: '3' },
-          { value: '4+', label: '4+' },
-        ],
-      },
-      {
-        id: 'alcoholIntake',
-        type: 'single',
-        label: 'Consumi alcol?',
-        options: [
-          { value: 'never', label: 'Mai' },
-          { value: 'occasionally', label: 'Occasionalmente' },
-          { value: '1-2week', label: '1–2 volte/settimana' },
-          { value: '3+week', label: '3+ volte/settimana' },
-        ],
-      },
     ],
   },
   {
@@ -504,32 +411,6 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     id: 'availability',
     title: 'Disponibilità',
     questions: [
-      {
-        id: 'availableDays',
-        type: 'single',
-        label: 'Quanti giorni alla settimana puoi allenarti realisticamente?',
-        options: [
-          { value: '1', label: '1' },
-          { value: '2', label: '2' },
-          { value: '3', label: '3' },
-          { value: '4', label: '4' },
-          { value: '5', label: '5' },
-          { value: '6+', label: '6+' },
-          { value: 'variable', label: 'Variabile' },
-        ],
-      },
-      {
-        id: 'sessionDuration',
-        type: 'single',
-        label: 'Quanto tempo hai per ogni allenamento?',
-        options: [
-          { value: 'lt30', label: '<30 min' },
-          { value: '30-45', label: '30–45 min' },
-          { value: '45-60', label: '45–60 min' },
-          { value: '60-90', label: '60–90 min' },
-          { value: 'gt90', label: '>90 min' },
-        ],
-      },
       {
         id: 'trainingLocation',
         type: 'single',
@@ -565,73 +446,25 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
           { value: 'cardioMachine', label: 'Cardio machine' },
         ],
       },
-      {
-        id: 'trainingPriority',
-        type: 'single',
-        label: 'Se palestra e corsa non stanno tutte nei tuoi giorni, cosa ha la precedenza?',
-        dependsOn: [
-          { questionId: 'activitiesPracticed', equals: 'gym' },
-          { questionId: 'activitiesPracticed', equals: 'running' },
-        ],
-        options: [
-          { value: 'gym', label: 'La palestra' },
-          { value: 'running', label: 'La corsa' },
-          { value: 'balanced', label: 'Dividi i giorni in proporzione' },
-        ],
-      },
-      {
-        id: 'doubleSessions',
-        type: 'single',
-        label: 'Puoi fare corsa e palestra nello stesso giorno, in due momenti diversi?',
-        optional: true,
-        helper: 'Serve quando le sedute che vuoi fare sono più dei giorni disponibili: una corsa facile si può abbinare a una seduta di forza.',
-        dependsOn: [
-          { questionId: 'activitiesPracticed', equals: 'gym' },
-          { questionId: 'activitiesPracticed', equals: 'running' },
-        ],
-        options: [
-          { value: 'yes', label: 'Sì, ho tempo per due sedute (es. mattina e sera)' },
-          { value: 'no', label: 'No, una sola attività al giorno' },
-        ],
-      },
     ],
   },
   {
     id: 'limitations',
     title: 'Limitazioni fisiche',
-    banner:
-      "Se segnali dolore, un infortunio o una condizione medica rilevante, evitiamo di generare esercizi potenzialmente rischiosi e ti consigliamo di confrontarti con un professionista sanitario.",
+    // One yes/no with the description after a yes (yes-no-text.tsx). Stored as hasPain/painDetails: the exercise
+    // filter reads the text whatever it names (pain, an injury, an exercise to avoid).
     questions: [
       {
         id: 'hasPain',
         type: 'single',
-        label: 'Hai attualmente dolori o limitazioni che possono influenzare l’allenamento?',
+        label: 'Hai dolori, infortuni o esercizi che non puoi fare?',
         options: [
           { value: 'no', label: 'No' },
           { value: 'yes', label: 'Sì' },
         ],
       },
-      { id: 'painDetails', type: 'longtext', label: 'Se sì, descrivi', optional: true },
-      {
-        id: 'cannotDoExercises',
-        type: 'single',
-        label: 'Ci sono esercizi che non puoi eseguire?',
-        options: [
-          { value: 'no', label: 'No' },
-          { value: 'yes', label: 'Sì' },
-        ],
-      },
-      { id: 'cannotDoDetails', type: 'longtext', label: 'Se sì, quali', optional: true },
-      {
-        id: 'recentInjuries',
-        type: 'single',
-        label: 'Hai avuto infortuni recenti che dovremmo considerare?',
-        options: [
-          { value: 'no', label: 'No' },
-          { value: 'yes', label: 'Sì' },
-        ],
-      },
-      { id: 'recentInjuriesDetails', type: 'longtext', label: 'Se sì, quali', optional: true },
+      { id: 'painDetails', type: 'longtext', label: 'Quali?', dependsOn: { questionId: 'hasPain', equals: 'yes' } },
     ],
   },
+
 ];
