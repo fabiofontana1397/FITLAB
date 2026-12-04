@@ -74,7 +74,20 @@ const SCREEN_TITLE: Record<string, string> = {
   heightCm: 'Qual è la tua altezza?',
   currentWeightKg: 'Qual è il tuo peso?',
   targetWeightKg: 'Qual è il tuo peso obiettivo?',
-  mealsSelected: 'Quali pasti preferisci fare al giorno?',
+  mealsSelected: 'Quanti pasti fai al giorno?',
+  eatingOut: 'Quante volte mangi fuori a settimana?',
+  dietaryPattern: 'Segui una dieta particolare?',
+  hasAllergies: 'Hai allergie o intolleranze?',
+  activitiesPracticed: 'Che sport fai?',
+  availableDays: 'Quanti giorni puoi allenarti?',
+  sessionDuration: 'Quanto dura un allenamento?',
+  trainingLocation: 'Dove ti alleni?',
+  equipment: 'Che attrezzi hai?',
+  allergiesIntolerances: 'Allergie o intolleranze?',
+  specialConditions: 'Una di queste ti riguarda?',
+  jobActivity: 'Che lavoro fai?',
+  dailySteps: 'Quanti passi fai al giorno?',
+  sleepHoursRange: 'Quanto dormi a notte?',
 };
 
 /**
@@ -105,14 +118,21 @@ export function screenTitle(question: Question): string {
   return SCREEN_TITLE[question.id] ?? question.label;
 }
 
+/**
+ * Questions show their title alone: no small line under it. The one exception is a safety notice the person must
+ * read before answering (special conditions: no automatic diet plan in those cases).
+ */
+const KEEP_SUBTITLE = new Set(['specialConditions']);
+
 export function screenSubtitle(question: Question): string | undefined {
+  if (!KEEP_SUBTITLE.has(question.id)) return undefined;
   return SCREEN_SUBTITLE[question.id] ?? question.helper;
 }
 
 /** Icons for the option cards, per question. Only where an icon really tells
  * the options apart — a list of frequencies or hour buckets reads better plain. */
 const OPTION_ICONS: Record<string, Record<string, IconName>> = {
-  mode: { diet: 'nutrition', training: 'training', both: 'sparkle' },
+  mode: { diet: 'utensils', training: 'barbellLine', both: 'planBoth' },
   goal: {
     loseFat: 'flame',
     gainMuscle: 'armFlex',
@@ -160,9 +180,9 @@ export function optionIcon(questionId: string, optionValue: string): IconName | 
  * only choice whose consequence isn't already in the label itself. */
 const OPTION_DESCRIPTIONS: Record<string, Record<string, string>> = {
   mode: {
-    diet: 'Calorie, macro e menu mese per mese',
-    training: 'Scheda di allenamento con progressione',
-    both: 'Dieta e allenamento costruiti insieme',
+    diet: 'Calorie, macro e menu, mese per mese',
+    training: 'Scheda con progressione, mese per mese',
+    both: 'Menu e scheda costruiti insieme',
   },
 };
 
@@ -176,28 +196,8 @@ export function optionDescription(questionId: string, optionValue: string): stri
  * an icon per card, and a second visual on top of those just eats the space
  * the cards need.
  */
-const MEDIA_ICON: Record<string, IconName> = {
-  age: 'calendar',
-  heightCm: 'ruler',
-  currentWeightKg: 'scale',
-  targetWeightKg: 'target',
-  breakfastTime: 'mealSun',
-  morningSnackTime: 'mealSnack',
-  lunchTime: 'mealMidday',
-  afternoonSnackTime: 'mealSnack',
-  dinnerTime: 'mealMoon',
-  preSleepSnackTime: 'moon',
-  allergiesIntolerances: 'alert',
-  usualBreakfast: 'mealSun',
-  usualMorningSnack: 'mealSnack',
-  usualLunch: 'mealMidday',
-  usualAfternoonSnack: 'mealSnack',
-  usualDinner: 'mealMoon',
-  usualPreSleepSnack: 'moon',
-  painDetails: 'alert',
-  cannotDoDetails: 'alert',
-  recentInjuriesDetails: 'alert',
-};
+// No illustration above any question: the title and the answer area are the whole screen.
+const MEDIA_ICON: Record<string, IconName> = {};
 
 export function mediaIcon(question: Question): IconName | undefined {
   return MEDIA_ICON[question.id];

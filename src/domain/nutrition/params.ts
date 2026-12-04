@@ -47,6 +47,16 @@ export const NUTRITION_PARAMS = {
     strainedCut: 50,
     /** After a change in the opposite direction last month, only this share of a new step is applied (no see-saw). */
     reversalShare: 0.5,
+    /**
+     * Muscle-gain phase. In a long surplus the body's expenditure rises (heavier body, more everyday movement,
+     * harder sessions), so what was a surplus drifts to maintenance and the weight stalls: calories have to climb
+     * month after month, typically from ~2,600 to ~3,500 kcal over 4–5 months for an 80 kg man. Every step still
+     * follows the weight trend (stalled or slow), never a fixed schedule, and the ceiling below always applies.
+     */
+    bulkStallStep: 200,
+    bulkSlowStep: 100,
+    bulkMaxMonthlyStep: 200,
+    bulkMaxTotalAdjustment: 1200,
   },
   safety: {
     /** Deficit never deeper than this share of the best expenditure estimate — the same limit as the first plan. */
@@ -54,6 +64,13 @@ export const NUTRITION_PARAMS = {
     /** Surplus never larger than this share of expenditure, nor than `maxSurplusKcal`. */
     maxSurplusShare: 0.15,
     maxSurplusKcal: 500,
+    /**
+     * Absolute ceiling of the daily target, per person: resting expenditure × 2.0, the physical activity level EFSA
+     * uses for a "very active" lifestyle in its Dietary Reference Values for energy (EFSA Journal 2013;11(1):3005) —
+     * unless the person's own modelled expenditure is already higher (heavy physical job), in which case the usual
+     * surplus on that expenditure is the ceiling.
+     */
+    maxPal: 2.0,
     /** Individual floor: the larger of the sex floor and this share of the resting expenditure (BMR). */
     bmrFloorShare: 0.9,
     /** Fats never under this many g per kg nor under this share of calories. */
@@ -81,6 +98,9 @@ export const NUTRITION_PARAMS = {
     maxOffsetShare: 0.15,
     /** …and moves by at most this share of the model in one month (gradual, even with striking data). */
     maxOffsetStepShare: 0.075,
+    /** Muscle-gain phase: the observed expenditure really rises in a long surplus, so it may move further and faster. */
+    bulkMaxOffsetShare: 0.35,
+    bulkMaxOffsetStepShare: 0.1,
     kcalPerKg: 7700,
   },
   planning: {

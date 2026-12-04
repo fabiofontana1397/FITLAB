@@ -58,7 +58,7 @@ export default function WorkoutDetailScreen() {
       leading={day?.type === 'workout' ? <WorkoutBadge size={64} /> : undefined}>
       {day?.type === 'cardio' ? (
         <FlatCard radius={24} style={styles.sessionCard}>
-          <ThemedText style={styles.sessionTitle}>{day.run ? day.title : 'Sessione di cardio'}</ThemedText>
+          <ThemedText style={styles.sessionTitle}>{day.title || 'Sessione di cardio'}</ThemedText>
           <ThemedText style={styles.sessionSub} themeColor="textSecondary">
             {day.note}
           </ThemedText>

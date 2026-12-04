@@ -103,6 +103,7 @@ Interventi possibili (`InterventionKind`): conferma, aumento o riduzione delle c
 | R6 | Massa: stallo / lento / troppo rapido | +150 / +100 / −100 (il rapido solo se costante per tutto il mese) |
 | R7 | Mantenimento: peso che sale o scende in modo costante | ∓100 (variazione isolata: nessun intervento) |
 | R8 | Fame, energia, recupero | Taglio ridotto o annullato; dimagrimento rapido con fame o stanchezza: +50 |
+| R6 bis | Massa: peso fermo o aumento lento | +200 kcal (fermo) o +100 kcal (lento) al mese, fino a +1200 kcal sul modello, sempre entro il tetto individuale. Esempio: uomo di 80 kg da 2600 a circa 3550 kcal in 5 mesi se il peso si ferma ogni mese |
 | R9 | Quantità eccessive o scarse | Distribuzione, volume, densità; in massa l'aumento resta entro 100 kcal |
 | R10 | Correzione opposta al mese prima | Passo dimezzato (non per i ritmi troppo rapidi) |
 | R11 | Fame frequente | Profilo sazietà, più verdura, distribuzione più uniforme (con 4 o più pasti) |
@@ -136,6 +137,7 @@ Valgono per **ogni mese di ogni versione** del piano: `computeTargets` li applic
 
 - **Deficit** massimo del 20% sul dispendio stimato. È lo stesso limite del primo piano.
 - **Surplus** massimo del 15% e comunque non più di 500 kcal.
+- **Tetto individuale**: il target giornaliero non supera mai il metabolismo basale × 2,0 (il PAL "molto attivo" dei valori di riferimento EFSA per l'energia, EFSA Journal 2013;11(1):3005), salvo che il dispendio stimato dal modello sia già più alto (lavoro molto fisico): allora il tetto è il surplus massimo su quel dispendio.
 - **Soglia individuale**: il maggiore tra il minimo per sesso (1200 / 1500 / 1350 kcal) e il 90% del metabolismo basale.
 - **Grassi** non sotto 0,6 g/kg né sotto il 20% delle calorie. **Proteine** tra 1,2 e 2,4 g/kg di peso di riferimento. **Carboidrati**: avviso sotto i 100 g.
 - **Tolleranza di deriva (2%)**: un target che supera di poco un limite solo perché il modello si è spostato (nuovo peso, nuova stima) non viene ricalcolato. Le decisioni non usano la tolleranza: un taglio non supera mai il limite.
@@ -145,7 +147,7 @@ Valgono per **ogni mese di ogni versione** del piano: `computeTargets` li applic
 
 Il target del mese successivo è **il target seguito più il passo deciso**. Il modello energetico serve solo a collocare quel numero nel piano: giorni di allenamento e di riposo, mesi successivi. Quindi "calorie confermate" significa stesso target. Un'eventuale differenza (allenamento diverso nel mese dopo, un limite) è scritta in `DecisionLog.otherChanges`.
 
-**Stima dinamica del dispendio.** La stima si aggiorna solo con dati affidabili: almeno 20 giorni di pasti registrati, peso di qualità buona, aderenza alta, attività invariata e nessun evento. Si calcola il dispendio osservato (mangiato − variazione di peso × 7700 / 7) e si prende metà della differenza dalla stima attuale. La stima si muove al massimo del 7,5% al mese e resta entro ±15% dal modello. Serve per i limiti di deficit e surplus, non decide da sola.
+**Stima dinamica del dispendio.** La stima si aggiorna solo con dati affidabili: almeno 20 giorni di pasti registrati, peso di qualità buona, aderenza alta, attività invariata e nessun evento. Si calcola il dispendio osservato (mangiato − variazione di peso × 7700 / 7) e si prende metà della differenza dalla stima attuale. La stima si muove al massimo del 7,5% al mese e resta entro ±15% dal modello; in fase di massa al massimo del 10% al mese ed entro +35%, perché in un surplus prolungato il dispendio sale davvero (peso maggiore, più movimento spontaneo, sedute più pesanti). Serve per i limiti di deficit e surplus, non decide da sola.
 
 ## Storico
 

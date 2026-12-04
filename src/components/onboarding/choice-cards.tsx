@@ -15,6 +15,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringPressIn, SpringPressOut, TimingQuick } from '@/constants/motion';
 import { Radius, Spacing } from '@/constants/theme';
 import { hapticSelection } from '@/lib/haptics';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { optionDescription, optionIcon } from '@/lib/questionnaire/presentation';
 import type { QuestionOption } from '@/lib/questionnaire/schema';
@@ -60,7 +61,8 @@ export function ChoiceCards({ questionId, options, multi, value, onChange, exclu
   const dense = options.length >= DENSE_FROM;
   const grid =
     options.length >= GRID_FROM &&
-    options.every((o) => o.label.length <= GRID_MAX_LABEL && !optionDescription(questionId, o.value));
+    // two columns only for bare labels: with an icon beside it a word gets split
+    options.every((o) => o.label.length <= GRID_MAX_LABEL && !optionDescription(questionId, o.value) && !optionIcon(questionId, o.value));
 
   const card = (option: QuestionOption, index: number) => (
     <ChoiceCard
@@ -116,6 +118,7 @@ type ChoiceCardProps = {
 
 function ChoiceCard({ index, label, description, icon, selected, multi, dense, onPress }: ChoiceCardProps) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const reduceMotion = useReducedMotion();
   const pressed = useSharedValue(0);
   const enter = useSharedValue(reduceMotion ? 1 : 0);
@@ -144,9 +147,10 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
     ],
   }));
 
-  const surfaceStyle = useAnimatedStyle(() => ({
-    borderWidth: 1 + selectedValue.value * 0.5,
-  }));
+  // No outline and no orange: a card is a plain fill (white on the light page, raised grey on the dark one), and the
+  // chosen one turns to ink (black on light, white on dark) with its text reversed.
+  const fill = scheme === 'dark' ? theme.backgroundElement : '#FFFFFF';
+  const ink = selected ? theme.background : theme.text;
 
   return (
     <Animated.View style={animatedStyle}>
@@ -161,23 +165,19 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
           style={[
             styles.card,
             dense && styles.cardDense,
-            surfaceStyle,
-            {
-              backgroundColor: selected ? theme.accentSoft : theme.backgroundElement,
-              borderColor: selected ? theme.accent : theme.boxEdge,
-            },
+            { backgroundColor: selected ? theme.text : fill },
           ]}>
           {icon ? (
             <View style={[styles.iconWrap, dense && styles.iconWrapDense]}>
-              <Icon name={icon} size={dense ? 20 : 24} color={theme.text} />
+              <Icon name={icon} size={dense ? 20 : 24} color={ink} />
             </View>
           ) : null}
           <View style={styles.body}>
-            <ThemedText type={dense ? 'small' : 'subtitle'} style={dense ? styles.labelDense : undefined}>
+            <ThemedText type={dense ? 'small' : 'subtitle'} style={[dense ? styles.labelDense : undefined, { color: ink }]}>
               {label}
             </ThemedText>
             {description ? (
-              <ThemedText type="small" themeColor="textSecondary">
+              <ThemedText type="small" style={{ color: ink, opacity: 0.65 }}>
                 {description}
               </ThemedText>
             ) : null}
@@ -187,11 +187,11 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
               styles.mark,
               multi && styles.markSquare,
               {
-                borderColor: selected ? theme.accent : theme.borderStrong,
-                backgroundColor: selected ? theme.accent : 'transparent',
+                borderColor: selected ? theme.background : theme.textTertiary,
+                backgroundColor: selected ? theme.background : 'transparent',
               },
             ]}>
-            {selected ? <Icon name="check" size={14} color={theme.onAccent} /> : null}
+            {selected ? <Icon name="check" size={14} color={theme.text} /> : null}
           </View>
         </Animated.View>
       </Pressable>
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   labelDense: { fontWeight: '600' },
   gridRow: { flexDirection: 'row', gap: Spacing.two },
   gridCell: { flex: 1 },
-  iconWrap: { width: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { minWidth: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 2 },
   mark: { width: 24, height: 24, borderRadius: Radius.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   markSquare: { borderRadius: 8 },

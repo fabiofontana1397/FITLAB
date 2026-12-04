@@ -4,6 +4,7 @@ import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useShare
 
 import { ThemedText } from '@/components/themed-text';
 import { hapticSelection } from '@/lib/haptics';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 export const WHEEL_ITEM_HEIGHT = 54;
@@ -142,11 +143,13 @@ function WheelItem({ index, offset, label, dimmed, size }: { index: number; offs
 /** The band drawn behind the centre row of a wheel (or of a row of wheels). */
 export function WheelSelectionBand({ size = 'regular' }: { size?: WheelSize } = {}) {
   const theme = useTheme();
+  // No outline, like every field: white on the light page, the raised grey on the dark one.
+  const bandFill = useColorScheme() === 'dark' ? theme.backgroundSelected : '#FFFFFF';
   const m = METRICS[size];
   return (
     <View
       pointerEvents="none"
-      style={[styles.band, { backgroundColor: theme.backgroundSelected, borderColor: theme.boxEdge }, size === 'compact' && { height: m.item, top: (m.item * m.visible - m.item) / 2, borderRadius: 12 }]}
+      style={[styles.band, { backgroundColor: bandFill }, size === 'compact' && { height: m.item, top: (m.item * m.visible - m.item) / 2, borderRadius: 12 }]}
     />
   );
 }
@@ -161,6 +164,5 @@ const styles = StyleSheet.create({
     height: WHEEL_ITEM_HEIGHT,
     top: (WHEEL_HEIGHT - WHEEL_ITEM_HEIGHT) / 2,
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
   },
 });

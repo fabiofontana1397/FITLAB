@@ -1,90 +1,105 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View, useColorScheme } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
+import { RevealTitle, titleRevealMs } from '@/components/onboarding/reveal-title';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { FadeInView } from '@/components/ui/fade-in-view';
-import { Icon } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { SpringSnappy, TimingPulse } from '@/constants/motion';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { parseWeekPlan } from '@/lib/questionnaire/week-plan';
 import type { OnboardingMode } from '@/lib/questionnaire/schema';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { useUserStore } from '@/store/user-store';
 
-const BURST_ANGLES = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
+const TITLE = 'Il tuo piano è pronto';
+const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
+/** Counts from 0 to `to` (ease-out) after `delay`; the final value straight away with reduce motion. */
+function useCountUp(to: number, delay: number, duration = 1100) {
+  const reduce = useReducedMotion();
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    let start = 0;
+    const timer = setTimeout(() => {
+      const step = (t: number) => {
+        if (!start) start = t;
+        const k = Math.min(1, (t - start) / duration);
+        setValue(Math.round(to * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [to, delay, duration, reduce]);
+  return reduce ? to : value;
+}
+
+/**
+ * Right after "Conferma": the numbers the profile was saved with (the same engine the plans use) — daily calories
+ * counting up, the three macros under them. A training-only profile sees its week instead. Then the path.
+ */
 export default function OnboardingCreatedScreen() {
-  const mode = (useOnboardingStore((s) => s.answers.mode) as OnboardingMode | undefined) ?? 'both';
+  const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
+  const answers = useOnboardingStore((s) => s.answers);
+  const mode = (answers.mode as OnboardingMode | undefined) ?? 'both';
   const calories = useUserStore((s) => s.dailyCalorieTarget);
   const macros = useUserStore((s) => s.macroTargetsG);
-  // The numbers the profile was actually saved with (confirmProfile ran the
-  // same engine the plans use). Hidden for a training-only profile and until
-  // there is a real value — never a placeholder.
-  const showTargets = mode !== 'training' && calories > 0;
+  const showDiet = mode !== 'training' && calories > 0;
+  const start = titleRevealMs(TITLE.split(' ').length);
+  const kcal = useCountUp(showDiet ? calories : 0, start);
+  const week = parseWeekPlan(answers.weekPlan);
+  const fill = dark ? theme.backgroundElement : '#FFFFFF';
 
   return (
-    <ScreenScroll contentContainerStyle={{ flex: 1, justifyContent: 'space-between' }}>
-      <View />
-      <View style={{ alignItems: 'center', gap: Spacing.five }}>
-        <CelebrationBadge />
-        <FadeInView delay={500} style={{ alignItems: 'center', gap: Spacing.two }}>
-          <ThemedText type="display" style={{ textAlign: 'center' }}>
-            Profilo creato!
-          </ThemedText>
-          <ThemedText type="default" themeColor="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
-            Abbiamo calcolato il tuo punto di partenza. Ora ti mostriamo come funzionerà il tuo piano.
-          </ThemedText>
-        </FadeInView>
-        {showTargets ? (
-          <FadeInView delay={620} style={{ width: '100%', maxWidth: 360 }}>
-            <StartingPoint calories={calories} protein={macros.protein} carbs={macros.carbs} fats={macros.fats} />
-          </FadeInView>
+    <ScreenScroll contentContainerStyle={styles.root}>
+      <RevealTitle text={TITLE} style={styles.title} />
+      <View style={styles.center}>
+        {showDiet ? (
+          <>
+            <View style={styles.hero} accessible accessibilityLabel={`${calories} chilocalorie al giorno`}>
+              <ThemedText style={styles.number}>{thousands(kcal)}</ThemedText>
+              <ThemedText type="default" themeColor="textSecondary">
+                kcal al giorno, in media
+              </ThemedText>
+            </View>
+            <FadeInView delay={start + 700} style={[styles.macros, { backgroundColor: fill }]}>
+              <Macro label="Proteine" grams={macros.protein} />
+              <View style={[styles.split, { backgroundColor: theme.border }]} />
+              <Macro label="Carboidrati" grams={macros.carbs} />
+              <View style={[styles.split, { backgroundColor: theme.border }]} />
+              <Macro label="Grassi" grams={macros.fats} />
+            </FadeInView>
+          </>
+        ) : week ? (
+          <View style={styles.hero}>
+            <ThemedText style={styles.number}>{week.gym.length + week.running.filter((d) => !week.gym.includes(d)).length}</ThemedText>
+            <ThemedText type="default" themeColor="textSecondary">
+              giorni di allenamento a settimana
+            </ThemedText>
+          </View>
         ) : null}
       </View>
-      <FadeInView delay={750}>
+      <FadeInView delay={start + 900}>
         <PrimaryButton label="Continua" onPress={() => router.push('/onboarding-roadmap')} />
       </FadeInView>
     </ScreenScroll>
   );
 }
 
-function StartingPoint({ calories, protein, carbs, fats }: { calories: number; protein: number; carbs: number; fats: number }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.boxEdge }]}>
-      <ThemedText type="label" themeColor="textSecondary">
-        Il tuo punto di partenza
-      </ThemedText>
-      <View style={styles.kcalRow}>
-        <ThemedText style={styles.kcal}>{Math.round(calories).toLocaleString('it-IT')}</ThemedText>
-        <ThemedText type="subtitle" themeColor="textSecondary">
-          kcal al giorno
-        </ThemedText>
-      </View>
-      <View style={styles.macros}>
-        <Macro label="Proteine" grams={protein} />
-        <Macro label="Carboidrati" grams={carbs} />
-        <Macro label="Grassi" grams={fats} />
-      </View>
-    </View>
-  );
-}
-
 function Macro({ label, grams }: { label: string; grams: number }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <ThemedText type="smallBold">{Math.round(grams)} g</ThemedText>
+    <View style={styles.macro}>
+      <ThemedText style={styles.macroValue}>{Math.round(grams)} g</ThemedText>
       <ThemedText type="caption" themeColor="textSecondary">
         {label}
       </ThemedText>
@@ -92,94 +107,14 @@ function Macro({ label, grams }: { label: string; grams: number }) {
   );
 }
 
-function CelebrationBadge() {
-  const theme = useTheme();
-  const circleScale = useSharedValue(0);
-  const checkScale = useSharedValue(0);
-  const ringScale = useSharedValue(1);
-  const ringOpacity = useSharedValue(0.6);
-
-  useEffect(() => {
-    circleScale.value = withSpring(1, SpringSnappy);
-    checkScale.value = withDelay(220, withSpring(1, SpringSnappy));
-    ringScale.value = withDelay(300, withRepeat(withTiming(1.5, TimingPulse), -1, false));
-    ringOpacity.value = withDelay(300, withRepeat(withTiming(0, TimingPulse), -1, false));
-  }, [circleScale, checkScale, ringScale, ringOpacity]);
-
-  const circleStyle = useAnimatedStyle(() => ({ transform: [{ scale: circleScale.value }] }));
-  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: checkScale.value }] }));
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: ringOpacity.value,
-    transform: [{ scale: ringScale.value }],
-  }));
-
-  return (
-    <View style={styles.badgeWrap}>
-      <Animated.View style={[styles.ring, { borderColor: theme.accent }, ringStyle]} />
-      <Animated.View style={[styles.circle, { backgroundColor: theme.accent }, circleStyle]}>
-        <Animated.View style={checkStyle}>
-          <Icon name="check" size={48} color={theme.onAccent} />
-        </Animated.View>
-      </Animated.View>
-      {BURST_ANGLES.map((angle, i) => (
-        <BurstDot key={i} angle={angle} delay={260 + i * 40} color={theme.accent} />
-      ))}
-    </View>
-  );
-}
-
-function BurstDot({ angle, delay, color }: { angle: number; delay: number; color: string }) {
-  const progress = useSharedValue(0);
-
-  useEffect(() => {
-    progress.value = withDelay(delay, withTiming(1, { duration: 700 }));
-  }, [delay, progress]);
-
-  const distance = 74;
-  const style = useAnimatedStyle(() => {
-    const p = progress.value;
-    return {
-      opacity: 1 - p,
-      transform: [
-        { translateX: Math.cos(angle) * distance * p },
-        { translateY: Math.sin(angle) * distance * p },
-        { scale: 1 - p * 0.4 },
-      ],
-    };
-  });
-
-  return <Animated.View style={[styles.dot, { backgroundColor: color }, style]} />;
-}
-
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: Radius.large, padding: Spacing.four, gap: Spacing.two, alignItems: 'center' },
-  kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  kcal: { fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  macros: { flexDirection: 'row', alignSelf: 'stretch', marginTop: Spacing.one },
-  badgeWrap: {
-    width: 190,
-    height: 190,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ring: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    borderWidth: 2,
-  },
-  circle: {
-    width: 116,
-    height: 116,
-    borderRadius: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
+  root: { flex: 1, gap: Spacing.three, paddingTop: Spacing.five },
+  title: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
+  center: { flex: 1, justifyContent: 'center', gap: Spacing.five },
+  hero: { alignItems: 'center' },
+  number: { fontSize: 64, lineHeight: 72, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  macros: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.large, paddingVertical: Spacing.three },
+  macro: { flex: 1, alignItems: 'center', gap: 2 },
+  macroValue: { fontSize: 20, lineHeight: 26, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  split: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
 });

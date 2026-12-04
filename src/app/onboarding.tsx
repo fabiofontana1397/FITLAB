@@ -1,6 +1,21 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { parseWeekPlan } from '@/lib/questionnaire/week-plan';
+import { baselineKcal } from '@/domain/energy';
+import { ProfilePreparing } from '@/components/onboarding/profile-preparing';
+import { EquipmentPicker } from '@/components/onboarding/equipment-picker';
+import { WeekPlanner, weekPlanComplete } from '@/components/onboarding/week-planner';
+import { YesNoText } from '@/components/onboarding/yes-no-text';
+import { FoodPrefs } from '@/components/onboarding/food-prefs';
+import { UsualMeals } from '@/components/onboarding/usual-meals';
+import { MealTimes } from '@/components/onboarding/meal-times';
+import { EnergyReveal } from '@/components/onboarding/energy-reveal';
+import { HealthConnectScreen } from '@/components/onboarding/health-connect-screen';
+import { healthProvider } from '@/lib/health/health-provider';
+import { useHealthStore } from '@/store/health-store';
+import { HealthSteps } from '@/components/onboarding/health-steps';
+import { GoalTimelineBox } from '@/components/onboarding/goal-timeline-box';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
 import { GlassSurface } from '@/components/glass/glass-surface';
 import { ChoiceCards } from '@/components/onboarding/choice-cards';
@@ -9,23 +24,19 @@ import { OnboardingHeader } from '@/components/onboarding/onboarding-header';
 import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { QuestionMedia } from '@/components/onboarding/question-media';
 import { QuestionRenderer } from '@/components/onboarding/question-renderer';
+import { RevealTitle, titleRevealMs } from '@/components/onboarding/reveal-title';
 import { ThemedText } from '@/components/themed-text';
-import { BrandWordmark } from '@/components/ui/brand-wordmark';
 import { FadeInView } from '@/components/ui/fade-in-view';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { initialTargets } from '@/domain/plan-engine';
 import { profileFromContext } from '@/domain/profile';
 import { buildUserContext, cleanAnswersForMode } from '@/domain/user-context';
 import { daysAgoISO } from '@/lib/mock/dates';
-import { sportIcon } from '@/lib/mock/training';
 import { buildFlow, flowProgress, resumeIndex } from '@/lib/questionnaire/flow';
-import { parseNumericAnswer } from '@/lib/questionnaire/parse-answer';
 import { mediaIcon, screenSubtitle, screenTitle } from '@/lib/questionnaire/presentation';
 import {
-  ACTIVITY_TO_SPORT,
-  buildActivityQuestions,
   practicedActivities,
   findQuestion,
   labelFor,
@@ -37,10 +48,11 @@ import { useOnboardingStore, type AnswerValue } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
 
+// "Entrambi" first and preselected: FitLab's own plan for both is the path it recommends.
 const MODE_OPTIONS = [
-  { value: 'diet', label: 'Piano alimentare' },
-  { value: 'training', label: 'Programma di allenamento' },
-  { value: 'both', label: 'Entrambi' },
+  { value: 'both', label: 'Dieta e allenamento' },
+  { value: 'diet', label: 'Solo dieta' },
+  { value: 'training', label: 'Solo allenamento' },
 ];
 
 /**
@@ -61,18 +73,39 @@ export default function OnboardingScreen() {
   const generatePlans = usePlanStore((s) => s.generatePlans);
 
   const [mode, setMode] = useState<OnboardingMode | null>((answers.mode as OnboardingMode) ?? null);
+
+  // Apple sign-in already gave us the name: count it as answered so the name screen is skipped.
+  useEffect(() => {
+    const known = useUserStore.getState().name.trim();
+    if (known && !answers.firstName) setAnswer('firstName', known);
+    // Only on opening the questionnaire.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The three main meals come already ticked (snacks are the person's to add): Continua is on, and a day is never
+  // reduced to a lone snack by mistake.
+  useEffect(() => {
+    if (answers.mode && answers.mealsSelected == null) setAnswer('mealsSelected', ['colazione', 'pranzo', 'cena']);
+  }, [answers.mode, answers.mealsSelected, setAnswer]);
   // Answers are saved question by question, so the flow opens where it was
   // left off rather than at the top — see resumeIndex.
   const [cursor, setCursor] = useState(() => {
     const saved = (answers.mode as OnboardingMode) ?? null;
-    const savedFlow = buildFlow(saved, answers);
+    const savedFlow = buildFlow(saved, answers, { health: useHealthStore.getState().provider == null });
     const start = saved ? resumeIndex(savedFlow, answers) : 0;
     return { id: savedFlow[start].id, index: start };
   });
   const [direction, setDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
 
-  const flow = useMemo(() => buildFlow(mode, answers), [mode, answers]);
+  // The health-store screen only where there is one to link (iPhone / Android app) and it isn't linked yet.
+  const connectHealth = useHealthStore((s) => s.connect);
+  const [healthAvailable, setHealthAvailable] = useState(false);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const [healthShown] = useState(() => useHealthStore.getState().provider == null);
+  useEffect(() => {
+    healthProvider.availability().then((a) => setHealthAvailable(a.available)).catch(() => {});
+  }, []);
+  const flow = useMemo(() => buildFlow(mode, answers, { health: healthAvailable && healthShown }), [mode, answers, healthAvailable, healthShown]);
 
   // Position is held as the *id* of the screen being shown, with its last
   // known index only as a fallback: answering a question can insert or remove
@@ -89,7 +122,6 @@ export default function OnboardingScreen() {
   const isSummary = screen.kind === 'summary';
 
   const activitiesPracticed = useMemo(() => practicedActivities(answers.activitiesPracticed), [answers.activitiesPracticed]);
-  const activityQuestions = useMemo(() => buildActivityQuestions(activitiesPracticed), [activitiesPracticed]);
 
   // The single place the questionnaire becomes numbers: the same context and engine the plans will use.
   const results = useMemo(() => {
@@ -111,7 +143,15 @@ export default function OnboardingScreen() {
 
   const canContinue = (() => {
     if (screen.kind === 'intro') return mode != null;
+    if (screen.kind === 'health') return !healthBusy;
+    if (screen.kind === 'energy') return true;
+    if (screen.kind === 'usualMeals' || screen.kind === 'foodPrefs') return true;
+    if (screen.kind === 'yesNoText')
+      return answers[screen.question.id] === 'no' || (answers[screen.question.id] === 'yes' && String(answers[screen.textId] ?? '').trim().length > 0);
+    if (screen.kind === 'mealTimes') return screen.questions.every((q) => isAnswered(q, answers[q.id]));
     if (screen.kind === 'summary') return summaryComplete && blockingIssues.length === 0 && !submitting;
+    if (screen.kind === 'preparing') return true;
+    if (screen.question.type === 'weekPlan') return weekPlanComplete(answers.weekPlan, answers.activitiesPracticed);
     return screen.question.optional || isAnswered(screen.question, answers[screen.question.id]);
   })();
 
@@ -121,10 +161,20 @@ export default function OnboardingScreen() {
     setCursor({ id: flow[index + 1].id, index: index + 1 });
   };
 
+  // from the summary: back to one question, then forward again through the rest
+  const editQuestion = (questionId: string) => {
+    const to = flow.findIndex((x) => (x.kind === 'question' && x.question.id === questionId) || (x.kind === 'yesNoText' && x.question.id === questionId));
+    if (to < 0) return;
+    setDirection(-1);
+    setCursor({ id: flow[to].id, index: to });
+  };
+
   const goBack = () => {
     if (index === 0) return;
     setDirection(-1);
-    setCursor({ id: flow[index - 1].id, index: index - 1 });
+    // the "preparing" moment plays only going forward
+    const to = flow[index - 1].kind === 'preparing' ? index - 2 : index - 1;
+    setCursor({ id: flow[to].id, index: to });
   };
 
   const selectMode = (value: string) => {
@@ -142,6 +192,9 @@ export default function OnboardingScreen() {
     // Stale answers from an earlier questionnaire (other mode) are dropped before anything is computed.
     const cleaned = cleanAnswersForMode(answers);
     replaceAnswers(cleaned as Record<string, AnswerValue>);
+    // The name from the first screen goes into the profile with everything else (finalizeOnboarding saves it).
+    const firstName = typeof answers.firstName === 'string' ? answers.firstName.trim() : '';
+    if (firstName) useUserStore.setState({ name: firstName });
     finalizeOnboarding(profileFromContext(results.ctx, results.targets));
     resetStartingWeight(results.ctx.weightKg, daysAgoISO(0));
     // Fire-and-forget: the congratulations/roadmap screens don't need the plan
@@ -151,19 +204,34 @@ export default function OnboardingScreen() {
     router.push('/onboarding-created');
   };
 
+  const linkHealth = async () => {
+    if (healthBusy) return;
+    setHealthBusy(true);
+    // whatever the answer (granted, denied, an error), the questionnaire goes on: the steps question is right after
+    await connectHealth().catch(() => null);
+    setHealthBusy(false);
+    goNext();
+  };
+
   const header =
-    screen.kind === 'intro' ? (
+    screen.kind === 'preparing' ? null : index === 0 ? (
       <OnboardingHeader progress={0} />
     ) : (
       <OnboardingHeader
         progress={flowProgress(index, flow.length)}
         onBack={goBack}
-        kicker={screen.kind === 'question' ? `${screen.step.title} · ${screen.stepNumber}/${screen.stepCount}` : 'Riepilogo'}
+        onSkip={screen.kind === 'health' ? goNext : undefined}
       />
     );
 
   const footer = (() => {
+    if (screen.kind === 'preparing') return null;
     if (screen.kind === 'intro') return <OnboardingFooter label="Continua" onPress={goNext} disabled={!canContinue} />;
+    if (screen.kind === 'energy') return <OnboardingFooter label="Continua" onPress={goNext} />;
+    if (screen.kind === 'usualMeals' || screen.kind === 'foodPrefs') return <OnboardingFooter label="Continua" onPress={goNext} />;
+    if (screen.kind === 'yesNoText') return <OnboardingFooter label="Continua" onPress={goNext} disabled={!canContinue} />;
+    if (screen.kind === 'mealTimes') return <OnboardingFooter label="Continua" onPress={goNext} disabled={!canContinue} />;
+    if (screen.kind === 'health') return <OnboardingFooter label={healthBusy ? 'Collego…' : 'Continua'} onPress={linkHealth} disabled={!canContinue} />;
     if (screen.kind === 'summary') {
       return (
         <OnboardingFooter
@@ -182,17 +250,65 @@ export default function OnboardingScreen() {
         onPress={goNext}
         disabled={!canContinue}
         secondary={question.optional && !answered ? { label: 'Salta', onPress: goNext } : undefined}
-        note={footerNote(question.id, answers)}
       />
     );
   })();
 
   return (
     <OnboardingShell screenKey={screen.id} direction={direction} header={header} footer={footer}>
-      {screen.kind === 'intro' ? (
+      {screen.kind === 'preparing' ? (
+        <ProfilePreparing
+          steps={[
+            'Fabbisogno calcolato',
+            ...(mode !== 'diet' ? ['Settimana di allenamento'] : []),
+            ...(mode !== 'training' ? ['Pasti e preferenze'] : []),
+            'Profilo pronto',
+          ]}
+          onDone={goNext}
+        />
+      ) : screen.kind === 'health' ? (
+        <HealthConnectScreen />
+      ) : screen.kind === 'energy' ? (
+        <EnergyReveal answers={answers} />
+      ) : screen.kind === 'yesNoText' ? (
+        <View style={styles.questionScreen}>
+          <RevealTitle text={screenTitle(screen.question)} style={styles.questionTitle} />
+          <FadeInView delay={titleRevealMs(screenTitle(screen.question).split(/\s+/).length) - 120} style={styles.answers}>
+            <YesNoText
+              has={answers[screen.question.id]}
+              text={answers[screen.textId]}
+              onHas={(v) => setAnswer(screen.question.id, v)}
+              onText={(v) => setAnswer(screen.textId, v)}
+              placeholder={screen.question.id === 'hasPain' ? 'Quali? Es. dolore alla spalla, niente squat' : 'Quali? Es. lattosio, frutta a guscio'}
+              textLabel={screen.question.id === 'hasPain' ? 'Quali dolori, infortuni o esercizi' : 'Quali allergie o intolleranze'}
+            />
+          </FadeInView>
+        </View>
+      ) : screen.kind === 'foodPrefs' ? (
+        <View style={styles.questionScreen}>
+          <RevealTitle text={FOOD_PREFS_TITLE} style={styles.questionTitle} />
+          <FadeInView delay={titleRevealMs(FOOD_PREFS_TITLE.split(/\s+/).length) - 120}>
+            <FoodPrefs questions={screen.questions} answers={answers} onChange={setAnswer} />
+          </FadeInView>
+        </View>
+      ) : screen.kind === 'usualMeals' ? (
+        <View style={styles.questionScreen}>
+          <RevealTitle text={USUAL_MEALS_TITLE} style={styles.questionTitle} />
+          <FadeInView delay={titleRevealMs(USUAL_MEALS_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
+            <UsualMeals questions={screen.questions} answers={answers} onChange={setAnswer} />
+          </FadeInView>
+        </View>
+      ) : screen.kind === 'mealTimes' ? (
+        <View style={styles.questionScreen}>
+          <RevealTitle text={MEAL_TIMES_TITLE} style={styles.questionTitle} />
+          <FadeInView delay={titleRevealMs(MEAL_TIMES_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
+            <MealTimes questions={screen.questions} answers={answers} onChange={setAnswer} />
+          </FadeInView>
+        </View>
+      ) : screen.kind === 'intro' ? (
         <IntroScreen mode={mode} onSelect={selectMode} />
       ) : screen.kind === 'summary' ? (
-        <SummaryScreen answers={answers} mode={mode} activitiesPracticed={activitiesPracticed} activityQuestions={activityQuestions} issues={blockingIssues} />
+        <SummaryScreen answers={answers} mode={mode} activitiesPracticed={activitiesPracticed} issues={blockingIssues} onEdit={editQuestion} />
       ) : (
         <QuestionScreenBody
           key={screen.question.id}
@@ -205,37 +321,24 @@ export default function OnboardingScreen() {
   );
 }
 
-/** A derived fact about the answer just given — never a new question. */
-function footerNote(questionId: string, answers: Record<string, AnswerValue>): string | undefined {
-  if (questionId !== 'targetWeightKg') return undefined;
-  const current = parseNumericAnswer(answers.currentWeightKg);
-  const target = parseNumericAnswer(answers.targetWeightKg);
-  if (current == null || target == null) return undefined;
-  const delta = target - current;
-  if (Math.abs(delta) < 0.05) return 'Stesso peso di oggi: punteremo al mantenimento.';
-  const sign = delta > 0 ? '+' : '−';
-  return `${sign}${Math.abs(delta).toFixed(1).replace('.', ',')} kg rispetto al peso attuale.`;
-}
+const INTRO_TITLE = 'Quale piano vuoi?';
+const MEAL_TIMES_TITLE = 'A che ora mangi?';
+const USUAL_MEALS_TITLE = 'Cosa mangi di solito?';
+const FOOD_PREFS_TITLE = 'Quali alimenti preferisci?';
 
 function IntroScreen({ mode, onSelect }: { mode: OnboardingMode | null; onSelect: (value: string) => void }) {
+  // preselected: the recommended path is already chosen, Continua is on
+  useEffect(() => {
+    if (!mode) onSelect('both');
+    // only on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <View style={{ gap: Spacing.five }}>
-      <View style={{ gap: Spacing.three, alignItems: 'center' }}>
-        <BrandWordmark height={52} />
-        <View style={{ gap: Spacing.two }}>
-          <ThemedText type="display" style={{ textAlign: 'center' }}>
-            Prima di iniziare
-          </ThemedText>
-          <ThemedText type="default" themeColor="textSecondary" style={{ textAlign: 'center' }}>
-            Per costruirti un piano davvero su misura ti faremo qualche domanda sul tuo profilo, le tue abitudini e i tuoi
-            obiettivi. Bastano pochi minuti e potrai rivedere le risposte in qualsiasi momento dal tuo profilo.
-          </ThemedText>
-        </View>
-      </View>
-      <View style={{ gap: Spacing.three }}>
-        <ThemedText type="subtitle">Cosa vuoi costruire con FITLAB?</ThemedText>
+    <View style={styles.questionScreen}>
+      <RevealTitle text={INTRO_TITLE} style={styles.questionTitle} />
+      <FadeInView delay={titleRevealMs(INTRO_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
         <ChoiceCards questionId="mode" options={MODE_OPTIONS} multi={false} value={mode ?? undefined} onChange={(value) => onSelect(value as string)} />
-      </View>
+      </FadeInView>
     </View>
   );
 }
@@ -255,9 +358,10 @@ function QuestionScreenBody({
   const { question, step, isStepOpener } = screen;
   const subtitle = screenSubtitle(question);
   const media = mediaIcon(question);
+  const title = screenTitle(question).trim();
 
   return (
-    <View style={{ gap: Spacing.three }}>
+    <View style={styles.questionScreen}>
       {isStepOpener && step.banner ? (
         <GlassSurface level="subtle" radius={Radius.large} style={styles.banner}>
           <Icon name="alert" size={18} color={theme.warning} />
@@ -267,63 +371,70 @@ function QuestionScreenBody({
         </GlassSurface>
       ) : null}
 
-      {media ? <QuestionMedia icon={media} /> : null}
-
+      {/* First the title, appearing left to right; then, as it lands, everything below it. */}
       <View style={{ gap: Spacing.one }}>
-        {/* "Facoltativa" on a line of its own: appended to the title with spaces, a wrapped title started its
-            second line with a blank. */}
-        {question.optional ? (
-          <ThemedText type="caption" themeColor="textTertiary" style={styles.optionalTag}>
-            FACOLTATIVA
-          </ThemedText>
-        ) : null}
-        <ThemedText type="display" style={styles.questionTitle} accessibilityRole="header">
-          {screenTitle(question).trim()}
-        </ThemedText>
+        <RevealTitle text={title} style={styles.questionTitle} />
         {subtitle ? (
           <ThemedText type="default" themeColor="textSecondary" style={{ textAlign: 'center' }}>
             {subtitle}
           </ThemedText>
         ) : null}
-        {isStepOpener && step.subtitle && step.subtitle !== subtitle ? (
-          <ThemedText type="caption" themeColor="textTertiary" style={{ textAlign: 'center' }}>
-            {step.subtitle}
-          </ThemedText>
-        ) : null}
       </View>
 
-      <QuestionRenderer question={question} value={answers[question.id]} onChange={onChange} answers={answers} />
+      {/* Title at the top, answers centred in the space below it. */}
+      <FadeInView delay={titleRevealMs(title.split(/\s+/).length) - 120} style={styles.answers}>
+        {media ? <QuestionMedia icon={media} /> : null}
+        {question.id === 'dailySteps' ? <HealthSteps value={answers[question.id]} onChange={onChange} /> : null}
+        {question.type === 'weekPlan' ? (
+          <WeekPlanner value={answers.weekPlan} activities={answers.activitiesPracticed} onChange={onChange} />
+        ) : question.id === 'equipment' ? (
+          <EquipmentPicker question={question} value={answers.equipment} onChange={onChange} />
+        ) : (
+          <QuestionRenderer question={question} value={answers[question.id]} onChange={onChange} answers={answers} />
+        )}
+        {question.id === 'targetWeightKg' ? <GoalTimelineBox answers={answers} /> : null}
+      </FadeInView>
     </View>
   );
 }
+
+const WEEK_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
 function SummaryScreen({
   answers,
   mode,
   activitiesPracticed,
-  activityQuestions,
   issues,
+  onEdit,
 }: {
   answers: Record<string, AnswerValue>;
   mode: OnboardingMode | null;
   activitiesPracticed: string[];
-  activityQuestions: ReturnType<typeof buildActivityQuestions>;
   issues: { message: string }[];
+  /** Opens the question again, to change an answer from here. */
+  onEdit: (questionId: string) => void;
 }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
+  const fill = dark ? theme.backgroundElement : '#FFFFFF';
+  const label = (id: string) => labelFor(findQuestion(id), answers[id]);
+  const kg = (v: unknown) => (v == null || v === '' ? '–' : `${String(v).replace('.', ',')} kg`);
+  const base = useMemo(() => baselineKcal(buildUserContext(answers)).total, [answers]);
+  const week = parseWeekPlan(answers.weekPlan);
+  const meals = Array.isArray(answers.mealsSelected) ? answers.mealsSelected.map((m) => labelFor(findQuestion('mealsSelected'), m) ?? m) : [];
+  const sports = activitiesPracticed.map((a) => labelFor(findQuestion('activitiesPracticed'), a) ?? a);
 
   return (
-    <View style={{ gap: Spacing.five }}>
-      <View style={{ gap: Spacing.one }}>
-        {/* The header above already reads "RIEPILOGO". */}
-        <ThemedText type="display">La tua scheda profilo</ThemedText>
+    <View style={{ gap: Spacing.four }}>
+      <View style={{ gap: 2 }}>
+        <ThemedText style={styles.summaryTitle}>{answers.firstName ? `Ecco il tuo profilo, ${String(answers.firstName)}` : 'Ecco il tuo profilo'}</ThemedText>
         <ThemedText type="default" themeColor="textSecondary">
-          Controlla i dati raccolti: sono la base su cui costruiamo il tuo piano su misura.
+          Tocca una riga per cambiarla.
         </ThemedText>
       </View>
 
       {issues.length > 0 ? (
-        <GlassSurface level="subtle" radius={Radius.large} style={styles.banner}>
+        <View style={[styles.summaryIssue, { backgroundColor: fill }]}>
           <Icon name="alert" size={18} color={theme.danger} />
           <View style={{ flex: 1, gap: 2 }}>
             {issues.map((issue) => (
@@ -332,181 +443,161 @@ function SummaryScreen({
               </ThemedText>
             ))}
           </View>
-        </GlassSurface>
+        </View>
       ) : null}
 
-      <FadeInView delay={80}>
-        <GlassSurface level="card" radius={Radius.large} style={{ padding: Spacing.four }}>
-          <View style={styles.factsGrid}>
-            <FactTile icon="target" label="Obiettivo" value={labelFor(findQuestion('goal'), answers.goal) ?? '–'} />
-            <FactTile
-              icon="scale"
-              label="Peso attuale → obiettivo"
-              value={`${answers.currentWeightKg ?? '–'} → ${answers.targetWeightKg ?? '–'} kg`}
-            />
-            <FactTile icon="ruler" label="Altezza" value={`${answers.heightCm ?? '–'} cm`} />
-            <FactTile
-              icon="calendar"
-              label="Età · Sesso"
-              value={`${answers.age ?? '–'} anni · ${labelFor(findQuestion('sex'), answers.sex) ?? '–'}`}
-            />
-          </View>
-        </GlassSurface>
+      {/* hero: where you are, where you are going, what you burn */}
+      <FadeInView delay={60} style={[styles.hero, { backgroundColor: fill }]}>
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.heroKicker}>
+          {(label('goal') ?? '').toUpperCase()}
+        </ThemedText>
+        <View style={styles.heroRow}>
+          <Pressable onPress={() => onEdit('currentWeightKg')} style={styles.heroCell} accessibilityRole="button">
+            <ThemedText style={styles.heroNumber}>{kg(answers.currentWeightKg)}</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Oggi
+            </ThemedText>
+          </Pressable>
+          <Icon name="chevronRight" size={18} color={theme.textTertiary} />
+          <Pressable onPress={() => onEdit('targetWeightKg')} style={styles.heroCell} accessibilityRole="button">
+            <ThemedText style={styles.heroNumber}>{kg(answers.targetWeightKg)}</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Obiettivo
+            </ThemedText>
+          </Pressable>
+        </View>
+        <View style={[styles.heroRule, { backgroundColor: theme.border }]} />
+        <View style={styles.infoRow}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Fabbisogno giornaliero
+          </ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1}>{base.toLocaleString('it-IT').replace(/(\d)(?=(\d{3})+$)/, '$1.')} kcal</ThemedText>
+        </View>
+      </FadeInView>
+
+      <FadeInView delay={140}>
+        <Group title="Tu">
+          <Row label="Nome" value={String(answers.firstName ?? '–')} onPress={() => onEdit('firstName')} />
+          <Row label="Età" value={answers.age ? `${answers.age} anni` : '–'} onPress={() => onEdit('age')} />
+          <Row label="Sesso" value={label('sex') ?? '–'} onPress={() => onEdit('sex')} />
+          <Row label="Altezza" value={answers.heightCm ? `${answers.heightCm} cm` : '–'} onPress={() => onEdit('heightCm')} />
+          <Row label="Lavoro" value={label('jobActivity') ?? '–'} onPress={() => onEdit('jobActivity')} last />
+        </Group>
       </FadeInView>
 
       {mode !== 'training' ? (
-        <FadeInView delay={160}>
-          <SummarySection icon="nutrition" title="Alimentazione">
-            <InfoRow
-              label="Pattern alimentare"
-              value={labelFor(findQuestion('dietaryPattern'), answers.dietaryPattern) ?? 'Nessuna preferenza'}
+        <FadeInView delay={220}>
+          <Group title="Alimentazione">
+            <Row label="Pasti" value={meals.length ? `${meals.length} · ${meals.join(', ')}` : '–'} onPress={() => onEdit('mealsSelected')} />
+            <Row label="Fuori casa" value={label('eatingOut') ?? '–'} onPress={() => onEdit('eatingOut')} />
+            <Row
+              label="Allergie"
+              value={answers.hasAllergies === 'yes' && answers.allergiesIntolerances ? String(answers.allergiesIntolerances) : 'Nessuna'}
+              onPress={() => onEdit('hasAllergies')}
+              last
             />
-            <InfoRow
-              label="Pasti selezionati"
-              value={
-                Array.isArray(answers.mealsSelected) && answers.mealsSelected.length > 0
-                  ? answers.mealsSelected.map((m) => labelFor(findQuestion('mealsSelected'), m) ?? m).join(', ')
-                  : '–'
-              }
-            />
-            {answers.allergiesIntolerances ? <InfoRow label="Allergie/intolleranze" value={String(answers.allergiesIntolerances)} /> : null}
-          </SummarySection>
+          </Group>
         </FadeInView>
       ) : null}
 
       {mode !== 'diet' ? (
-        <FadeInView delay={240}>
-          <SummarySection icon="training" title="Allenamento">
-            {activitiesPracticed.length > 0 ? (
-              <View style={styles.sportsRow}>
-                {activitiesPracticed.map((activity) => {
-                  const freqLabel = labelFor(
-                    activityQuestions.find((q) => q.id === `freq_${activity}`),
-                    answers[`freq_${activity}`]
-                  );
-                  const activityLabel = labelFor(findQuestion('activitiesPracticed'), activity) ?? activity;
-                  return (
-                    <View key={activity} style={[styles.sportChip, { backgroundColor: theme.backgroundElement }]}>
-                      <Icon name={sportIcon[ACTIVITY_TO_SPORT[activity]] ?? 'otherSport'} size={16} color={theme.text} />
-                      <ThemedText type="caption">
-                        {activityLabel}
-                        {freqLabel ? ` · ${freqLabel}` : ''}
-                      </ThemedText>
-                    </View>
-                  );
-                })}
-              </View>
+        <FadeInView delay={300}>
+          <Group title="Allenamento">
+            <Row label="Sport" value={sports.join(', ') || '–'} onPress={() => onEdit('activitiesPracticed')} />
+            {answers.gymSkillLevel ? <Row label="Esperienza" value={label('gymSkillLevel') ?? '–'} onPress={() => onEdit('gymSkillLevel')} /> : null}
+            {answers.gymSplitPreference ? <Row label="Scheda" value={label('gymSplitPreference') ?? '–'} onPress={() => onEdit('gymSplitPreference')} /> : null}
+            {week ? (
+              <Pressable onPress={() => onEdit('weekPlan')} accessibilityRole="button" style={[styles.groupRow, styles.weekRow]}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Settimana
+                </ThemedText>
+                <View style={styles.weekStrip}>
+                  {WEEK_LETTERS.map((l, d) => {
+                    const on = week.gym.includes(d) || week.running.includes(d) || week.sport.includes(d);
+                    return (
+                      <View key={d} style={[styles.weekDot, { backgroundColor: on ? theme.text : dark ? theme.backgroundSelected : theme.backgroundElement }]}>
+                        <ThemedText type="caption" style={{ color: on ? theme.background : theme.textSecondary, fontWeight: '700' }}>
+                          {l}
+                        </ThemedText>
+                      </View>
+                    );
+                  })}
+                </View>
+              </Pressable>
             ) : null}
-            <InfoRow label="Giorni disponibili" value={labelFor(findQuestion('availableDays'), answers.availableDays) ?? '–'} />
-            <InfoRow label="Durata sessione" value={labelFor(findQuestion('sessionDuration'), answers.sessionDuration) ?? '–'} />
-            <InfoRow label="Dove ti alleni" value={labelFor(findQuestion('trainingLocation'), answers.trainingLocation) ?? '–'} />
-          </SummarySection>
+            <Row label="Dove" value={label('trainingLocation') ?? '–'} onPress={() => onEdit('trainingLocation')} />
+            <Row
+              label="Limitazioni"
+              value={answers.hasPain === 'yes' && answers.painDetails ? String(answers.painDetails) : 'Nessuna'}
+              onPress={() => onEdit('hasPain')}
+              last
+            />
+          </Group>
         </FadeInView>
       ) : null}
     </View>
   );
 }
 
-function FactTile({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+/** An iOS inset grouped list: small caps title, white rounded block, hairlines between rows. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   return (
-    <View style={styles.factTile}>
-      <View style={styles.factIcon}>
-        <Icon name={icon} size={20} color={theme.text} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <ThemedText type="caption" themeColor="textSecondary">
-          {label}
-        </ThemedText>
-        <ThemedText type="smallBold">{value}</ThemedText>
-      </View>
+    <View style={{ gap: 6 }}>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.groupTitle}>
+        {title.toUpperCase()}
+      </ThemedText>
+      <View style={[styles.group, { backgroundColor: dark ? theme.backgroundElement : '#FFFFFF' }]}>{children}</View>
     </View>
   );
 }
 
-function SummarySection({ icon, title, children }: { icon: IconName; title: string; children: React.ReactNode }) {
+function Row({ label, value, onPress, last }: { label: string; value: string; onPress: () => void; last?: boolean }) {
   const theme = useTheme();
   return (
-    <View style={{ gap: Spacing.two }}>
-      <View style={styles.sectionHeaderRow}>
-        <View style={styles.sectionIcon}>
-          <Icon name={icon} size={20} color={theme.text} />
-        </View>
-        <ThemedText type="smallBold">{title}</ThemedText>
-      </View>
-      <GlassSurface level="card" radius={Radius.large} style={{ padding: Spacing.four, gap: Spacing.three }}>
-        {children}
-      </GlassSurface>
-    </View>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Modifica`} style={({ pressed }) => [styles.groupRow, { opacity: pressed ? 0.6 : 1 }]}>
+      <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
-      <ThemedText type="smallBold" style={{ flex: 1, textAlign: 'right' }}>
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.rowValue}>
         {value}
       </ThemedText>
-    </View>
+      <Icon name="chevronRight" size={14} color={theme.textTertiary} />
+      {!last ? <View style={[styles.rowRule, { backgroundColor: theme.border }]} /> : null}
+    </Pressable>
   );
 }
 
+
+
+
 const styles = StyleSheet.create({
+  summaryTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.3 },
+  summaryIssue: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.large },
+  hero: { borderRadius: 22, padding: Spacing.four, gap: Spacing.three },
+  heroKicker: { letterSpacing: 0.8, fontWeight: '600' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroCell: { gap: 2 },
+  heroNumber: { fontSize: 30, lineHeight: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  heroRule: { height: StyleSheet.hairlineWidth },
+  groupTitle: { letterSpacing: 0.6, paddingHorizontal: Spacing.three },
+  group: { borderRadius: 16, overflow: 'hidden' },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48, paddingHorizontal: Spacing.three, paddingVertical: 10 },
+  rowValue: { flex: 1, textAlign: 'right' },
+  rowRule: { position: 'absolute', left: Spacing.three, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  weekRow: { justifyContent: 'space-between' },
+  weekStrip: { flexDirection: 'row', gap: 4 },
+  weekDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   // A notch below the Large Title: two-line questions plus their answers fit one phone screen without scrolling.
   questionTitle: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
-  optionalTag: { textAlign: 'center', letterSpacing: 0.8, fontWeight: '700' },
+  questionScreen: { flex: 1, gap: Spacing.three, paddingTop: Spacing.four },
+  answers: { flex: 1, justifyContent: 'center' },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     padding: Spacing.three,
-  },
-  factsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.three,
-  },
-  factTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    minWidth: '45%',
-    flexGrow: 1,
-  },
-  factIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.small,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  sectionIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.small,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sportsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  sportChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Radius.pill,
   },
   infoRow: {
     flexDirection: 'row',

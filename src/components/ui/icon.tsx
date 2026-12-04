@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
+import { BrandMark } from '@/components/ui/brand-mark';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type MCIName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -83,6 +84,10 @@ const ICONS = {
   home: { set: 'ion', name: 'home' },
   homeActive: { set: 'ion', name: 'home' },
   training: { set: 'mci', name: 'dumbbell' },
+  speedFast: { set: 'mci', name: 'speedometer' },
+  sportBall: { set: 'mci', name: 'soccer' },
+  speedMedium: { set: 'mci', name: 'speedometer-medium' },
+  speedSlow: { set: 'mci', name: 'speedometer-slow' },
   body: { set: 'mci', name: 'human' },
   progress: { set: 'mci', name: 'chart-line' },
   plans: { set: 'ion', name: 'clipboard-outline' },
@@ -213,7 +218,10 @@ const LINE_ICONS = {
   barbellLine: ['M2 12h3', 'M19 12h3', 'M10 12h4', { r: [5, 6, 2.5, 12] }, { r: [16.5, 6, 2.5, 12] }, { r: [7.5, 8.5, 2, 7] }, { r: [14.5, 8.5, 2, 7] }],
 } as const satisfies Record<string, readonly LineShape[]>;
 
-export type IconName = keyof typeof ICONS | keyof typeof LUCIDE_ICONS | keyof typeof CUSTOM_ICONS | keyof typeof LINE_ICONS;
+/** The FitLab mark as an icon ("diet and training", the plan choice). */
+type ComposedIcon = 'planBoth';
+
+export type IconName = keyof typeof ICONS | keyof typeof LUCIDE_ICONS | keyof typeof CUSTOM_ICONS | keyof typeof LINE_ICONS | ComposedIcon;
 
 export type IconProps = {
   name: IconName;
@@ -239,6 +247,10 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: IconProps) {
         )}
       </Svg>
     );
+  }
+  if (name === 'planBoth') {
+    // the FitLab mark: diet and training together is FitLab's own full plan
+    return <BrandMark height={Math.round(size * 0.78)} color={color} />;
   }
   if (name in CUSTOM_ICONS) {
     return (

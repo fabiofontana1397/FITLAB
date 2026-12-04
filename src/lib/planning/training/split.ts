@@ -67,7 +67,43 @@ function strengthOverhead(sessions: SessionTemplate[], p: ProgramProfile): Sessi
   return sessions.map((x, k) => (k === i ? { ...s, groups } : x));
 }
 
+/** "Per gruppi muscolari": the classic pairings, one session per pair, each group once a week. */
+function muscleGroupSplit(days: number): SplitPlan {
+  const CHEST_BI = T('gChestBi', 'Petto e bicipiti', 'Petto e bicipiti', ['chest', 'biceps']);
+  const BACK_TRI = T('gBackTri', 'Dorso e tricipiti', 'Dorso e tricipiti', ['lats', 'upperBack', 'rearDelts', 'triceps']);
+  const LEGS_SH = T('gLegsSh', 'Gambe e spalle', 'Gambe e spalle', ['quads', 'hamstrings', 'glutes', 'sideDelts', 'calves'], true);
+  const CHEST_TRI = T('gChestTri', 'Petto e tricipiti', 'Petto e tricipiti', ['chest', 'triceps']);
+  const BACK_BI = T('gBackBi', 'Dorso e bicipiti', 'Dorso e bicipiti', ['lats', 'upperBack', 'rearDelts', 'biceps']);
+  const LEGS = T('gLegs', 'Gambe', 'Gambe', ['quads', 'hamstrings', 'glutes', 'calves', 'abs'], true);
+  const SHOULDERS = T('gSh', 'Spalle', 'Spalle e addome', ['sideDelts', 'rearDelts', 'abs']);
+  const ARMS = T('gArms', 'Braccia', 'Bicipiti e tricipiti', ['biceps', 'triceps']);
+  const byDays: Record<number, SessionTemplate[]> = {
+    2: [T('gUpper', 'Petto, dorso e braccia', 'Parte alta', ['chest', 'lats', 'upperBack', 'biceps', 'triceps']), LEGS_SH],
+    3: [CHEST_BI, BACK_TRI, LEGS_SH],
+    4: [CHEST_TRI, BACK_BI, LEGS, SHOULDERS],
+    5: [CHEST_TRI, BACK_BI, LEGS, SHOULDERS, ARMS],
+    6: [CHEST_TRI, BACK_BI, LEGS, SHOULDERS, ARMS, LEGS],
+  };
+  return { kind: 'broSplit', sessions: byDays[days] ?? [FB_A], reason: 'Per gruppi muscolari, come richiesto: ogni gruppo una volta a settimana con più volume nella sua seduta.' };
+}
+
 function byPreference(pref: string, days: number, level: Level): SplitPlan | null {
+  if (pref === 'muscleGroups') return days >= 2 ? muscleGroupSplit(days) : null;
+  // monofrequenza: each group once a week (PPL at 3, the group split from 4)
+  if (pref === 'monoFrequency') {
+    if (days < 3) return null;
+    if (days === 3) return { kind: 'pushPullLegs', sessions: [PUSH, PULL, LEGS], reason: 'Monofrequenza: Push/Pull/Legs, ogni gruppo una volta a settimana.' };
+    return { ...muscleGroupSplit(days), reason: 'Monofrequenza: un gruppo per seduta, ogni gruppo una volta a settimana.' };
+  }
+  // multifrequenza: each group at least twice a week
+  if (pref === 'multiFrequency') {
+    if (days === 1) return null;
+    if (days === 2) return { kind: 'fullBody', sessions: [FB_A, FB_B], reason: 'Multifrequenza: Full Body A/B, ogni gruppo due volte a settimana.' };
+    if (days === 3) return { kind: 'upperLowerFull', sessions: [UPPER_A, LOWER_A, FB_C], reason: 'Multifrequenza: Upper, Lower e Full Body, ogni gruppo due volte a settimana.' };
+    if (days === 4) return { kind: 'upperLower', sessions: [UPPER_A, LOWER_A, UPPER_B, LOWER_B], reason: 'Multifrequenza: Upper/Lower due volte.' };
+    if (days === 5) return { kind: 'pplUpperLower', sessions: [UPPER_A, LOWER_A, PUSH, PULL, LEGS], reason: 'Multifrequenza: Upper/Lower + Push/Pull/Legs.' };
+    return { kind: 'pushPullLegs', sessions: [PUSH, PULL, LEGS, PUSH, PULL, LEGS], reason: 'Multifrequenza: Push/Pull/Legs due volte.' };
+  }
   if (pref === 'fullBody') return { kind: 'fullBody', sessions: cycle([FB_A, FB_B, FB_C], days), reason: 'Full Body come richiesto.' };
   if (pref === 'upperLower') {
     if (days === 1) return null;

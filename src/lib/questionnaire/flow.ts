@@ -11,10 +11,24 @@
  * current answers after every change without losing the user's place.
  */
 import { getStepQuestions, isAnswered } from '@/lib/questionnaire/step-questions';
-import { stepsForMode, type OnboardingMode, type OnboardingStep, type Question } from '@/lib/questionnaire/schema';
+import { BASE_STEP_IDS, stepsForMode, type OnboardingMode, type OnboardingStep, type Question } from '@/lib/questionnaire/schema';
 
 export const INTRO_SCREEN_ID = '__intro';
 export const SUMMARY_SCREEN_ID = '__summary';
+/** The short "preparing your profile" moment right before the summary. */
+export const PREPARING_SCREEN_ID = '__preparing';
+/** Linking Apple Salute / Health Connect, just before the steps question (only where a health store exists). */
+export const HEALTH_SCREEN_ID = '__health';
+/** The daily energy needs, revealed once the base questions are answered, before the plan choice. */
+export const ENERGY_SCREEN_ID = '__energy';
+/** All the meal times on one screen (the separate `time` questions of the eating-habits step). */
+export const MEAL_TIMES_SCREEN_ID = '__mealTimes';
+/** "What do you usually eat" for every meal on one screen (the `usual*` text questions). */
+export const USUAL_MEALS_SCREEN_ID = '__usualMeals';
+/** The five favourite-food pickers on one screen, one tab each. */
+export const FOOD_PREFS_SCREEN_ID = '__foodPrefs';
+/** Yes/no questions whose details open on the same screen after a yes: yes/no id → details id. */
+export const YES_NO_TEXT: Record<string, string> = { hasAllergies: 'allergiesIntolerances', hasPain: 'painDetails' };
 
 export type FlowScreen =
   | { id: typeof INTRO_SCREEN_ID; kind: 'intro' }
@@ -29,6 +43,13 @@ export type FlowScreen =
       stepNumber: number;
       stepCount: number;
     }
+  | { id: typeof HEALTH_SCREEN_ID; kind: 'health' }
+  | { id: typeof ENERGY_SCREEN_ID; kind: 'energy' }
+  | { id: typeof MEAL_TIMES_SCREEN_ID; kind: 'mealTimes'; questions: Question[] }
+  | { id: typeof USUAL_MEALS_SCREEN_ID; kind: 'usualMeals'; questions: Question[] }
+  | { id: typeof FOOD_PREFS_SCREEN_ID; kind: 'foodPrefs'; questions: Question[] }
+  | { id: string; kind: 'yesNoText'; question: Question; textId: string }
+  | { id: typeof PREPARING_SCREEN_ID; kind: 'preparing' }
   | { id: typeof SUMMARY_SCREEN_ID; kind: 'summary' };
 
 /**
@@ -37,13 +58,36 @@ export type FlowScreen =
  * conditional questions honest (answering "mi alleno a casa" inserts the
  * equipment screen right after the current one, un-answering removes it).
  */
-export function buildFlow(mode: OnboardingMode | null, answers: Record<string, unknown>): FlowScreen[] {
-  const screens: FlowScreen[] = [{ id: INTRO_SCREEN_ID, kind: 'intro' }];
-  if (!mode) return screens;
-
-  const steps = stepsForMode(mode);
-  steps.forEach((step, index) => {
-    getStepQuestions(step, answers).forEach((question, questionIndex) => {
+export function buildFlow(mode: OnboardingMode | null, answers: Record<string, unknown>, opts: { health?: boolean } = {}): FlowScreen[] {
+  // Base questions first (name, body, goal, daily activity), for everyone; then the plan choice ("intro");
+  // then the questions of the chosen plan, and the summary.
+  const steps = stepsForMode(mode ?? 'both');
+  const screens: FlowScreen[] = [];
+  const pushStep = (step: OnboardingStep, index: number) => {
+    const questions = getStepQuestions(step, answers);
+    const times = questions.filter((q) => q.type === 'time');
+    const usual = questions.filter((q) => q.id.startsWith('usual'));
+    const pickers = questions.filter((q) => q.type === 'foodPicker');
+    questions.forEach((question, questionIndex) => {
+      if (question.id === 'dailySteps' && opts.health) screens.push({ id: HEALTH_SCREEN_ID, kind: 'health' });
+      if (question.type === 'time') {
+        // the first time question stands for all of them: one screen with every meal's time
+        if (question === times[0]) screens.push({ id: MEAL_TIMES_SCREEN_ID, kind: 'mealTimes', questions: times });
+        return;
+      }
+      if (YES_NO_TEXT[question.id]) {
+        screens.push({ id: `__yn_${question.id}`, kind: 'yesNoText', question, textId: YES_NO_TEXT[question.id] });
+        return;
+      }
+      if (Object.values(YES_NO_TEXT).includes(question.id)) return;
+      if (question.type === 'foodPicker') {
+        if (question === pickers[0]) screens.push({ id: FOOD_PREFS_SCREEN_ID, kind: 'foodPrefs', questions: pickers });
+        return;
+      }
+      if (question.id.startsWith('usual')) {
+        if (question === usual[0]) screens.push({ id: USUAL_MEALS_SCREEN_ID, kind: 'usualMeals', questions: usual });
+        return;
+      }
       screens.push({
         id: question.id,
         kind: 'question',
@@ -54,16 +98,27 @@ export function buildFlow(mode: OnboardingMode | null, answers: Record<string, u
         stepCount: steps.length,
       });
     });
-  });
+  };
 
+  steps.forEach((step, index) => {
+    if (BASE_STEP_IDS.has(step.id)) pushStep(step, index);
+  });
+  screens.push({ id: ENERGY_SCREEN_ID, kind: 'energy' });
+  screens.push({ id: INTRO_SCREEN_ID, kind: 'intro' });
+  if (!mode) return screens;
+
+  steps.forEach((step, index) => {
+    if (!BASE_STEP_IDS.has(step.id)) pushStep(step, index);
+  });
+  screens.push({ id: PREPARING_SCREEN_ID, kind: 'preparing' });
   screens.push({ id: SUMMARY_SCREEN_ID, kind: 'summary' });
   return screens;
 }
 
 /**
  * Where to open the questionnaire for answers saved earlier: the first
- * mandatory question still unanswered, or the intro when there is nothing to
- * resume. Answers are saved one by one (onboarding-store), so an app killed
+ * mandatory question still unanswered, or the plan choice when there is
+ * nothing to resume. Answers are saved one by one (onboarding-store), so an app killed
  * mid-flow — or a second device — comes back with part of the questionnaire
  * filled in; with one question per screen, starting from the top again would
  * mean tapping Continua through two dozen answered screens. A questionnaire
@@ -74,7 +129,10 @@ export function resumeIndex(flow: FlowScreen[], answers: Record<string, unknown>
   const firstOpen = flow.findIndex(
     (screen) => screen.kind === 'question' && !screen.question.optional && !isAnswered(screen.question, answers[screen.question.id])
   );
-  return firstOpen === -1 ? 0 : firstOpen;
+  if (firstOpen !== -1) return firstOpen;
+  // Nothing left to answer: open at the plan choice, where a person reviewing the questionnaire starts.
+  const intro = flow.findIndex((screen) => screen.kind === 'intro');
+  return intro === -1 ? 0 : intro;
 }
 
 /**

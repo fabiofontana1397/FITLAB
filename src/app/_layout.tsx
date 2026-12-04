@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
+import { WelcomeTransition } from '@/components/motion/welcome-transition';
 
 import { WebChrome } from '@/components/web-chrome';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -220,6 +221,7 @@ export default function RootLayout() {
       </AuthGate>
       </Animated.View>
       <WebChrome />
+      <WelcomeTransition />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />
     </ThemeProvider>
     </GestureHandlerRootView>

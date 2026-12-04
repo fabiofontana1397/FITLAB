@@ -14,8 +14,9 @@
  * Pure TypeScript, no React Native / store imports, so it runs in the app, in
  * the test harness (scripts/agent-tests) and, later, inside Edge Functions.
  */
+import { parseWeekPlan, type WeekPlan } from '@/lib/questionnaire/week-plan';
 import { parseNumericAnswer } from '@/lib/questionnaire/parse-answer';
-import { ONBOARDING_STEPS, practicedActivities, stepsForMode, TRAINABLE_ACTIVITIES } from '@/lib/questionnaire/schema';
+import { GOAL_TO_GYM_FOCUS, ONBOARDING_STEPS, practicedActivities, SKILL_TO_EXPERIENCE, stepsForMode, TRAINABLE_ACTIVITIES } from '@/lib/questionnaire/schema';
 
 export type Answers = Record<string, unknown>;
 
@@ -46,7 +47,7 @@ export type GymProfile = {
   daysPerWeek: number;
   skill: Skill;
   experience: 'never' | '3-12months' | '1-3years' | '3plusYears';
-  splitPreference: 'noPreference' | 'fullBody' | 'upperLower' | 'pushPullLegs';
+  splitPreference: 'noPreference' | 'muscleGroups' | 'monoFrequency' | 'multiFrequency' | 'fullBody' | 'upperLower' | 'pushPullLegs';
   focus: GymFocus;
 };
 
@@ -66,6 +67,8 @@ export type TrainingProfile = {
   priority: 'gym' | 'running' | 'balanced' | null;
   /** Can run and lift on the same day in two separate moments (answer `doubleSessions`); null = not asked/answered. */
   doubleSessions: boolean | null;
+  /** The person's own week (answer `weekPlan`): the exact weekdays of weights, runs and other sports. */
+  weekPlan?: WeekPlan | null;
 };
 
 export type UserContext = {
@@ -119,6 +122,9 @@ function inRange(field: string, value: number | null, range: { min: number; max:
   return value;
 }
 
+/** gymRunPlan → which activity keeps its days when both do not fit (doubles: the balanced split). */
+const GYM_RUN_PRIORITY: Record<string, 'gym' | 'running' | 'balanced'> = { double: 'balanced', gymFirst: 'gym', runFirst: 'running', balanced: 'balanced' };
+
 export function buildUserContext(answers: Answers): UserContext {
   const issues: ContextIssue[] = [];
   const mode = oneOf<Mode>(answers.mode, ['diet', 'training', 'both'], 'both');
@@ -155,18 +161,23 @@ export function buildUserContext(answers: Answers): UserContext {
   let training: TrainingProfile | null = null;
   if (mode !== 'diet') {
     const activities = Array.isArray(answers.activitiesPracticed) ? (answers.activitiesPracticed as string[]) : [];
+    // since v7 the week planner gives the sessions of each activity and their days
+    const week = parseWeekPlan(answers.weekPlan);
+    const weekDays = week ? new Set([...week.gym, ...week.running]).size : 0;
     const bucket = oneOf<TrainingProfile['sessionBucket']>(answers.sessionDuration, ['lt30', '30-45', '45-60', '60-90', 'gt90'], '45-60');
     const gym: GymProfile | null = activities.includes('gym')
       ? {
-          daysPerWeek: frequencyFrom(answers.freq_gym),
+          daysPerWeek: week ? Math.max(1, week.gym.length) : frequencyFrom(answers.freq_gym),
           skill: oneOf<Skill>(answers.gymSkillLevel, ['beginner', 'intermediate', 'expert'], 'beginner'),
-          experience: oneOf(answers.gymExperience, ['never', '3-12months', '1-3years', '3plusYears'], 'never'),
-          splitPreference: oneOf(answers.gymSplitPreference, ['noPreference', 'fullBody', 'upperLower', 'pushPullLegs'], 'noPreference'),
-          focus: oneOf<GymFocus>(answers.focus_gym, ['strength', 'hypertrophy', 'fatLoss', 'muscularEndurance', 'technique'], 'hypertrophy'),
+          // asked once as a level since questionnaire v7 (the years follow from it); older answers keep their own
+          experience: oneOf(answers.gymExperience ?? SKILL_TO_EXPERIENCE[String(answers.gymSkillLevel)], ['never', '3-12months', '1-3years', '3plusYears'], 'never'),
+          splitPreference: oneOf(answers.gymSplitPreference, ['noPreference', 'muscleGroups', 'monoFrequency', 'multiFrequency', 'fullBody', 'upperLower', 'pushPullLegs'], 'noPreference'),
+          // from the main goal since v7 (no separate question); older answers keep their own
+          focus: oneOf<GymFocus>(answers.focus_gym ?? GOAL_TO_GYM_FOCUS[String(answers.goal)], ['strength', 'hypertrophy', 'fatLoss', 'muscularEndurance', 'technique'], 'hypertrophy'),
         }
       : null;
     const running: RunProfile | null = activities.includes('running')
-      ? { daysPerWeek: frequencyFrom(answers.freq_running), focus: oneOf<RunFocus>(answers.focus_running, ['endurance', 'speed', 'raceTime', 'fatLoss', 'raceReady'], 'endurance') }
+      ? { daysPerWeek: week ? Math.max(1, week.running.length) : frequencyFrom(answers.freq_running), focus: oneOf<RunFocus>(answers.focus_running, ['endurance', 'speed', 'raceTime', 'fatLoss', 'raceReady'], 'endurance') }
       : null;
     for (const [id, value] of [['freq_gym', answers.freq_gym], ['freq_running', answers.freq_running]] as const) {
       if (value === 'biweekly' || value === 'monthly') issues.push({ field: id, severity: 'warning', message: 'Meno di una volta a settimana: nel piano diventa 1 seduta a settimana' });
@@ -174,13 +185,23 @@ export function buildUserContext(answers: Answers): UserContext {
     training = {
       gym,
       running,
-      availableDays: daysFrom(answers.availableDays, 3),
+      availableDays: week ? Math.max(1, weekDays) : daysFrom(answers.availableDays, 3),
       sessionMinutes: SESSION_MINUTES[bucket],
       sessionBucket: bucket,
       location: oneOf(answers.trainingLocation, ['gym', 'home', 'outdoor', 'mixed'], 'gym'),
       equipment: Array.isArray(answers.equipment) ? (answers.equipment as string[]) : [],
-      priority: answers.trainingPriority === 'gym' || answers.trainingPriority === 'running' || answers.trainingPriority === 'balanced' ? answers.trainingPriority : null,
-      doubleSessions: answers.doubleSessions === 'yes' ? true : answers.doubleSessions === 'no' ? false : null,
+      // one question since v7 (gymRunPlan); older answers kept trainingPriority / doubleSessions apart
+      priority: GYM_RUN_PRIORITY[String(answers.gymRunPlan)] ?? (answers.trainingPriority === 'gym' || answers.trainingPriority === 'running' || answers.trainingPriority === 'balanced' ? answers.trainingPriority : null),
+      doubleSessions: week
+        ? week.gym.some((d) => week.running.includes(d))
+        : answers.gymRunPlan
+          ? answers.gymRunPlan === 'double'
+          : answers.doubleSessions === 'yes'
+            ? true
+            : answers.doubleSessions === 'no'
+              ? false
+              : null,
+      weekPlan: week,
     };
     if (!gym && !running) issues.push({ field: 'activitiesPracticed', severity: 'warning', message: 'Nessuna attività selezionata: nessun piano di allenamento' });
   }
