@@ -150,6 +150,7 @@ export type InterventionKind =
   | 'increase_volume'
   | 'eat_out_alternatives'
   | 'simplify_week'
+  | 'increase_activity'
   | 'request_info'
   | 'professional_review'
   | 'training_signal';

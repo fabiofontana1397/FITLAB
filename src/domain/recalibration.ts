@@ -305,6 +305,11 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     decision.interventions.unshift({ kind, text, rule: 'R20 limite di sicurezza' });
     decision.rules.push('R20 limite di sicurezza');
   }
+  // calories can't go lower (already at the safe deficit) but the weight is stuck: the lever left is daily movement
+  if (supervision.length === 0 && decision.calorieStep < 0 && effectiveStep === 0 && enforced.value === targets.calories && ctx.goal === 'loseFat') {
+    decision.interventions.push({ kind: 'increase_activity', text: 'Sei già al deficit massimo sicuro: le calorie non scendono. Per sbloccare il peso aumenta il movimento quotidiano, circa 2.000 passi in più al giorno rispetto a ora.', rule: 'R21 deficit al limite' });
+    decision.rules.push('R21 deficit al limite: movimento al posto del taglio');
+  }
   const lowAdherence = adh.level === 'low';
   const verdict: Verdict = supervision.length > 0 ? 'professional_review' : lowAdherence && weight.classification !== 'insufficient_data' ? 'low_adherence' : weight.classification;
   // training: its own adaptation engine (performance, recovery, pain, requests) — see lib/planning/training/adaptation.ts
@@ -324,6 +329,21 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     training.calibration = adaptation.calibration;
     training.changes = adaptation.changes.map((text) => ({ area: 'allenamento' as const, text }));
     training.reasons = adaptation.reasons;
+    // Safety engine: the same conditions that freeze the diet stop the training progression too. Protective
+    // changes (pain areas, shorter sessions, fewer days) stay; nothing that adds load or intensity does.
+    if (supervision.length > 0) {
+      const c = { ...adaptation.calibration };
+      c.supervised = true;
+      c.volumeFactor = Math.min(c.volumeFactor ?? 1, 1);
+      c.groupSets = c.groupSets ? Object.fromEntries(Object.entries(c.groupSets).filter(([, v]) => (v ?? 0) < 0)) : undefined;
+      c.rirShift = Math.max(c.rirShift ?? 0, 1);
+      training.calibration = c;
+      training.changes = [
+        { area: 'allenamento', text: `Scheda in pausa di progressione: con ${supervision.join(', ')} non aumentano carichi, serie né intensità finché un professionista non la rivede. Allenati più lontano dal cedimento (almeno una ripetizione in più in riserva).` },
+        ...training.changes.filter((ch) => !/Progressione normale|aumenta|più serie|\+\d+ serie/i.test(ch.text)),
+      ];
+      training.reasons.push('Allenamento: progressione sospesa per supervisione professionale.');
+    }
   }
 
   const next: PlanCalibration = {
@@ -370,6 +390,8 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
   else if (effectiveStep !== 0) changes.push({ area: 'dieta', text: `Calorie ${effectiveStep > 0 ? '+' : ''}${effectiveStep} kcal al giorno (da ${targets.calories} a ${targets.calories + effectiveStep}).` });
   else changes.push({ area: 'dieta', text: `Calorie confermate a ${targets.calories} kcal${Math.abs(stepShown) >= 5 ? ` (${nextTargets.calories} nel mese prossimo per il diverso allenamento)` : ''}.` });
   for (const i of decision.interventions) {
+    // the training engine shows its own change for time and days: the nutrition engine's note would repeat it
+    if (i.rule.startsWith('R16') && i.text.startsWith('Tempo e giorni')) continue;
     if (i.kind === 'confirm_calories' || i.kind === 'increase_calories' || i.kind === 'decrease_calories' || i.kind === 'request_info' || i.kind === 'professional_review') continue;
     changes.push({ area: i.kind === 'training_signal' ? 'allenamento' : 'dieta', text: i.text });
   }

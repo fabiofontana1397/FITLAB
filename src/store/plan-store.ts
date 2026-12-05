@@ -338,7 +338,12 @@ export const usePlanStore = create<PlanState>()(
         if (!confirmation.professionalAssessment) still.push('manca la conferma della valutazione di un professionista');
         if (still.length > 0) return still;
         const unfrozen = dietPlan ? { ...dietPlan, supervision: undefined } : null;
-        set({ dietPlan: unfrozen });
+        // the professional's go-ahead releases the training progression too
+        const { trainingPlan } = get();
+        const tc = trainingPlan?.calibration?.training;
+        const training = trainingPlan && tc?.supervised ? { ...trainingPlan, calibration: { ...trainingPlan.calibration!, training: { ...tc, supervised: false } } } : trainingPlan;
+        set({ dietPlan: unfrozen, trainingPlan: training });
+        if (training !== trainingPlan) persistPlans(null, training, 'adaptation', false);
         await get().generatePlans(answers, { only: 'diet', skipAi: true, keepProgress: unfrozen != null, fromMonth: unfrozen ? currentMonthIndex(unfrozen) : undefined, currentWeightKg });
         return [];
       },

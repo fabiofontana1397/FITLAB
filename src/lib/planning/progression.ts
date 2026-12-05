@@ -27,10 +27,16 @@ export function parseRepRange(reps: string): [number, number] {
   return [min, max];
 }
 
-export function suggestNextLoad(history: ProgressionSetPoint[], targetReps: string, fallbackKg: number | null, opts?: { rir?: number; incrementKg?: number }): ProgressionSuggestion {
+export function suggestNextLoad(history: ProgressionSetPoint[], targetReps: string, fallbackKg: number | null, opts?: { rir?: number; incrementKg?: number; hold?: boolean }): ProgressionSuggestion {
   const [repsMin, repsMax] = parseRepRange(targetReps);
   const points = history.filter((h) => h.weightKg > 0).map((h) => ({ date: h.date, weightKg: h.weightKg, reps: h.reps ?? repsMin, rir: h.rir }));
   if (points.length === 0) return { suggestedKg: fallbackKg ?? 0, note: null };
   const d = doubleProgression(points, { repsMin, repsMax, rir: opts?.rir ?? 2, increment: opts?.incrementKg ?? 2.5 }, fallbackKg);
+  // plan under professional review: the load never rises automatically (reductions still apply)
+  if (opts?.hold && d.action === 'increase') {
+    const last = [...points].sort((a, b) => a.date.localeCompare(b.date)).pop()!;
+    const lastKg = Math.max(...points.filter((p) => p.date === last.date).map((p) => p.weightKg));
+    return { suggestedKg: lastKg, note: 'Carico invariato: la scheda è in attesa della valutazione di un professionista.' };
+  }
   return { suggestedKg: d.kg, note: d.action === 'calibrate' ? null : d.note };
 }

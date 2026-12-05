@@ -20,6 +20,7 @@ import { nearDuplicate, patternOf } from '@/lib/planning/training/session-builde
 import { validateMonth } from '@/lib/planning/training/safety';
 import { compareVersions, deloadApplied } from './training-compare';
 import { doubleProgression } from '@/lib/planning/training/loads';
+import { suggestNextLoad } from '@/lib/planning/progression';
 import { buildProgramProfile, equipmentFor } from '@/lib/planning/training/profile';
 import { broSplit } from '@/lib/planning/training/split';
 import type { TrainingCalibration } from '@/lib/planning/training/types';
@@ -721,6 +722,14 @@ test(49, 'M — Aderenza dichiarata vs sedute segnate', 'Allenamenti 8/10 con so
     ok((unrated.calibration.volumeFactor ?? 1) < 1, 'senza risposta valgono le spunte (30%)', 'spunte ignorate'),
   ];
 });
+
+test(50, 'N — Scheda in supervisione', 'Con piano in attesa di un professionista il range completato non fa salire il carico; senza blocco sale.', () => {
+  const sets = [1, 2, 3].map(() => ({ date: '2026-01-10', weightKg: 60, reps: 12, rir: 2 }));
+  const free = suggestNextLoad(sets, '8-12', 60, { rir: 2, incrementKg: 2.5 });
+  const held = suggestNextLoad(sets, '8-12', 60, { rir: 2, incrementKg: 2.5, hold: true });
+  return [ok(free.suggestedKg === 62.5, 'senza blocco: 62,5 kg', `senza blocco: ${free.suggestedKg}`), ok(held.suggestedKg === 60, 'in supervisione: 60 kg', `in supervisione: ${held.suggestedKg}`)];
+});
+
 
 function perf(delta: number) {
   return ['panca-piana', 'back-squat', 'lat-machine'].map((id) => ({ exerciseId: id, name: id, firstE1rm: 100, lastE1rm: 100 * (1 + delta), sessions: 8, avgRir: 2 }));
