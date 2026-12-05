@@ -217,14 +217,14 @@ export default function ProgressScreen() {
         {/* Three key figures right under the weight: iOS-style tiles, small label on top, the value large below. */}
         <View style={styles.statRow}>
           {[
-            { key: 'start', label: 'Da inizio piano', icon: sinceStart <= 0 ? 'trendDown' : 'trendUp', value: signedKg(sinceStart), unit: 'kg', color: deltaColor(sinceStart) },
-            { key: 'week', label: 'Ultima settimana', icon: weekDelta <= 0 ? 'trendDown' : 'trendUp', value: signedKg(weekDelta), unit: 'kg', color: deltaColor(weekDelta) },
+            { key: 'start', label: "Dall'inizio", icon: sinceStart <= 0 ? 'trendDown' : 'trendUp', value: signedKg(sinceStart), unit: 'kg', color: deltaColor(sinceStart) },
+            { key: 'week', label: '7 giorni', icon: weekDelta <= 0 ? 'trendDown' : 'trendUp', value: signedKg(weekDelta), unit: 'kg', color: deltaColor(weekDelta) },
             { key: 'goal', label: 'Obiettivo', icon: 'crosshair', value: hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—', unit: hasGoal ? 'kg' : '', color: theme.text },
           ].map((stat) => (
             <View key={stat.key} style={[styles.statTile, { backgroundColor: theme.backgroundElement }]}>
               <View style={styles.statHead}>
                 <Icon name={stat.icon as 'trendDown' | 'trendUp' | 'crosshair'} size={13} color={theme.textSecondary} />
-                <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1}>
+                <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                   {stat.label}
                 </ThemedText>
               </View>
