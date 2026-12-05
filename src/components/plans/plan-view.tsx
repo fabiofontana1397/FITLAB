@@ -23,6 +23,8 @@ import { currentMonthIndex, monthEndInfo, monthProgress } from '@/lib/planning/p
 import { planMonthName } from '@/lib/planning/targets-plan';
 import type { PlanPhaseKind } from '@/lib/planning/types';
 import { checkinUnlockedThroughMonth, useMonthlyCheckinStore } from '@/store/monthly-checkin-store';
+import { appLocale } from '@/lib/i18n/locale';
+import { tr } from '@/lib/i18n';
 
 const DAY_MS = 86_400_000;
 const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((weekday) => ({ value: weekday, label: weekday }));
@@ -106,7 +108,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
   const isDone = selectedMonth < currentMonth;
 
   const { daysLeft, end: monthEnd } = monthEndInfo(plan, selectedMonth);
-  const monthEndLabel = monthEnd.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  const monthEndLabel = monthEnd.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' });
   const monthSub = isDone ? 'Concluso' : isCurrent ? null : 'Bloccato';
   const monthName = planMonthName(plan.generatedAt, selectedMonth);
 
@@ -117,7 +119,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
       hapticSuccess();
       setDownloadOpen(false);
     } catch {
-      Alert.alert('Non riesco a generare il PDF', 'Riprova tra qualche istante.');
+      Alert.alert(tr('Non riesco a generare il PDF'), tr('Riprova tra qualche istante.'));
     } finally {
       setExporting(false);
     }
@@ -212,7 +214,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                         <ThemedText style={styles.summaryLabel} themeColor="textSecondary" numberOfLines={1}>
                           {item.label}
                         </ThemedText>
-                        <CountUpText value={item.value} play={monthInfoOpen} format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.summaryValue} />
+                        <CountUpText value={item.value} play={monthInfoOpen} format={(n) => Math.round(n).toLocaleString(appLocale())} style={styles.summaryValue} />
                       </Pressable>
                     </View>
                   ))}
@@ -241,7 +243,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 <View style={[styles.stats, { backgroundColor: theme.backgroundElement }]}>
                   {stats.map((st) => (
                     <View key={st.label} style={styles.stat}>
-                      <CountUpText value={st.value} play={monthInfoOpen} format={(n) => Math.round(n).toLocaleString('it-IT')} suffix={st.unit ? ` ${st.unit}` : ''} style={styles.statValue} />
+                      <CountUpText value={st.value} play={monthInfoOpen} format={(n) => Math.round(n).toLocaleString(appLocale())} suffix={st.unit ? ` ${st.unit}` : ''} style={styles.statValue} />
                       <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1}>
                         {st.label}
                       </ThemedText>
@@ -380,7 +382,7 @@ function CustomPlanSummary({ kind, own, startedAt, now, onUpdate }: { kind: 'tra
   const isDiet = kind === 'diet';
   const updateLabel = isDiet ? 'Aggiorna dieta' : own ? 'Modifica programma' : 'Aggiorna scheda';
   const startMs = new Date(startedAt).getTime();
-  const startLabel = new Date(startMs).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  const startLabel = new Date(startMs).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' });
 
   return (
     <FlatCard radius={Radius.large} style={styles.summary}>

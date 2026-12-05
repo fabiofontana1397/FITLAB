@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, UIManager, View, useColorScheme } from 'react-native';
+import { LayoutAnimation, Platform, Pressable, StyleSheet, type TextInput, UIManager, View, useColorScheme } from 'react-native';
+
+import { AppTextInput } from '@/components/ui/app-text';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -65,7 +67,7 @@ export function YesNoText({
         })}
       </View>
       {yes ? (
-        <TextInput
+        <AppTextInput
           ref={input}
           value={typeof text === 'string' ? text : ''}
           onChangeText={onText}

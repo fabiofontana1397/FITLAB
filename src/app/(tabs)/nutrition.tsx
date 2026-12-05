@@ -34,6 +34,7 @@ import {
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
 import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
 /** The hero's top: pure black in both schemes, so the box starts black at the top edge of the screen. */
@@ -50,7 +51,7 @@ const HERO_CALORIE_BAR = '#FF8F2A';
 const HERO_PADDING_TOP = 6;
 
 /** Italian thousands-separated magnitude ("2.254"), hand-rolled for the
- * same reason as Home's: toLocaleString('it-IT') doesn't reliably group on
+ * same reason as Home's: toLocaleString(appLocale()) doesn't reliably group on
  * Hermes / minimal-ICU web builds. */
 function formatKcal(n: number): string {
   return Math.round(Math.abs(n))
@@ -122,7 +123,7 @@ function CalorieTracking() {
   const mealsHeading =
     selectedDate === today
       ? 'Pasti di oggi'
-      : `Pasti del ${new Date(selectedDate).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
+      : `Pasti del ${new Date(selectedDate).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' })}`;
 
 
   const dayEntries = entries.filter((e) => e.date === selectedDate);

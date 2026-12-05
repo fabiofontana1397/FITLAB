@@ -8,6 +8,7 @@ import { SheetScreen } from '@/components/ui/sheet-screen';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { planMonthName } from '@/lib/planning/targets-plan';
+import { appLocale } from '@/lib/i18n/locale';
 
 const DOT = 26;
 const DOT_GAP = 10;
@@ -124,7 +125,7 @@ function JourneyBody({ onClose, title, generatedAt, months, currentMonth, select
                       {f.label}
                     </ThemedText>
                   ) : null}
-                  <ThemedText style={styles.figureValue}>{Math.round(f.value).toLocaleString('it-IT')}</ThemedText>
+                  <ThemedText style={styles.figureValue}>{Math.round(f.value).toLocaleString(appLocale())}</ThemedText>
                 </View>
               ))}
               {day ? (

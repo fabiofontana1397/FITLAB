@@ -16,28 +16,29 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticSuccess } from '@/lib/haptics';
 import type { OnboardingMode } from '@/lib/questionnaire/schema';
 import { parseWeekPlan } from '@/lib/questionnaire/week-plan';
+import { appLocale } from '@/lib/i18n/locale';
 import { useAppStore } from '@/store/app-store';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
 
 const TITLE = 'Il tuo percorso';
-const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const kg = (n: number) => String(n).replace('.', ',');
 const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-function monthFromNow(months: number): { m: number; y: number } {
+function monthFromNow(months: number): { m: string; y: number } {
   const d = new Date();
+  d.setDate(1);
   d.setMonth(d.getMonth() + months);
-  return { m: d.getMonth(), y: d.getFullYear() };
+  return { m: d.toLocaleDateString(appLocale(), { month: 'long' }), y: d.getFullYear() };
 }
 
 /** "tra marzo e maggio 2027" (or "tra dicembre 2026 e febbraio 2027" across the year). */
 function dateRange(min: number, max: number): string {
   const a = monthFromNow(min);
   const b = monthFromNow(max);
-  if (a.y === b.y) return `tra ${MONTHS[a.m]} e ${MONTHS[b.m]} ${b.y}`;
-  return `tra ${MONTHS[a.m]} ${a.y} e ${MONTHS[b.m]} ${b.y}`;
+  if (a.y === b.y) return `tra ${a.m} e ${b.m} ${b.y}`;
+  return `tra ${a.m} ${a.y} e ${b.m} ${b.y}`;
 }
 
 type Step = { when: string; text: string };

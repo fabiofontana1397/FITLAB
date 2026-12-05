@@ -28,6 +28,7 @@ import { addDaysISO, daysAgoISO, formatFullDay } from '@/lib/mock/dates';
 import { POSE_LABELS, useBodyStore, type BodyPhoto, type BodyPhotoPose } from '@/store/body-store';
 import { useUserStore } from '@/store/user-store';
 import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
 const CARD_RADIUS = Radius.large;
@@ -305,7 +306,7 @@ export default function ProgressScreen() {
               ]}>
               <View style={[styles.logDot, { backgroundColor: i === 0 ? theme.accent : theme.textTertiary }]} />
               <ThemedText style={styles.logDate} themeColor="textSecondary">
-                {new Date(entry.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}
+                {new Date(entry.date).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}
               </ThemedText>
               <ThemedText style={styles.logWeight}>{entry.weightKg.toFixed(1)} kg</ThemedText>
               <Icon name="chevronRight" size={16} color={theme.textTertiary} />

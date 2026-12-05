@@ -14,6 +14,7 @@ import { healthProvider } from '@/lib/health/health-provider';
 import type { HealthProviderId } from '@/lib/health/types';
 import { daysAgoISO } from '@/lib/mock/dates';
 import { useHealthStore } from '@/store/health-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 type ProviderMeta = { id: HealthProviderId; name: string; detail: string; platform: 'ios' | 'android'; icon: IconName };
 
@@ -28,7 +29,7 @@ const PROVIDERS: ProviderMeta[] = [
   },
 ];
 
-const fmt = (n: number) => Math.round(n).toLocaleString('it-IT');
+const fmt = (n: number) => Math.round(n).toLocaleString(appLocale());
 
 /**
  * "Dispositivi e app salute" in Impostazioni: connects the phone's health store
@@ -147,7 +148,7 @@ export function IntegrationsSection() {
                         : lastError
                           ? lastError
                           : lastSyncAt
-                            ? `Aggiornato alle ${new Date(lastSyncAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`
+                            ? `Aggiornato alle ${new Date(lastSyncAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}`
                             : ''}
                     </ThemedText>
                     <Pressable onPress={() => void sync({ force: true })} hitSlop={8} disabled={isSyncing}>

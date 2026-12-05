@@ -16,9 +16,10 @@ import { mondayIndex } from '@/lib/mock/dates';
 import { currentMonthIndex, elapsedMonthsAt, planMonthBounds } from '@/lib/planning/plan-progress';
 import { macroPercents, monthDayTargets, planMonthName, type DayKind } from '@/lib/planning/targets-plan';
 import type { DietPlan } from '@/lib/planning/types';
+import { appLocale } from '@/lib/i18n/locale';
 
 const DAY_MS = 86_400_000;
-const shortDate = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const shortDate = (d: Date) => d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
 
 /**
  * The Piani page for a plan of the person's own targets: no menu, only the numbers. "Il tuo piano": the path of the
@@ -99,7 +100,7 @@ export function TargetsPlanView({ plan, checkinPendingMonth, onCheckin }: { plan
           ) : null}
 
           <View style={styles.kcalRow} accessibilityLabel={`${t.calories} kcal al giorno`}>
-            <ThemedText style={styles.kcal}>{t.calories.toLocaleString('it-IT')}</ThemedText>
+            <ThemedText style={styles.kcal}>{t.calories.toLocaleString(appLocale())}</ThemedText>
             <ThemedText style={styles.kcalUnit} themeColor="textSecondary">
               {split ? `kcal nei giorni di ${shownKind === 'training' ? 'allenamento' : 'riposo'}` : 'kcal al giorno'}
             </ThemedText>

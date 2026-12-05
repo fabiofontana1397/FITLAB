@@ -34,6 +34,8 @@ import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { latestWeightForExercise, useTrainingProgressStore } from '@/store/training-progress-store';
 import { useUserStore } from '@/store/user-store';
+import { appLocale } from '@/lib/i18n/locale';
+import { tr } from '@/lib/i18n';
 
 type PlanActions = {
   /** The ended month still waiting for its check-in, or null when none is due. */
@@ -307,7 +309,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
                           itemIndex,
                           substituteFoodId: foodId,
                         });
-                        if (!res.ok) Alert.alert('Sostituzione non applicata', res.reason);
+                        if (!res.ok) Alert.alert(tr('Sostituzione non applicata'), res.reason);
                       }
                 }
               />
@@ -366,7 +368,7 @@ function DietDaySummary({ day, month }: { day: DietDayPlan; month: DietMonthPlan
     <FlatCard radius={Radius.large} style={styles.daySummary}>
       <View style={styles.dayRow}>
         <View style={styles.dayKcalRow} accessibilityLabel={`${kcal} kcal da assumere`}>
-          <CountUpText value={kcal} play format={(n) => Math.round(n).toLocaleString('it-IT')} style={styles.dayKcal} />
+          <CountUpText value={kcal} play format={(n) => Math.round(n).toLocaleString(appLocale())} style={styles.dayKcal} />
           <ThemedText style={styles.dayKcalUnit} themeColor="textSecondary">
             kcal
           </ThemedText>

@@ -47,6 +47,8 @@ import { useBodyStore } from '@/store/body-store';
 import { useOnboardingStore, type AnswerValue } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
+import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
+import { useTr } from '@/lib/i18n';
 
 // "Entrambi" first and preselected: FitLab's own plan for both is the path it recommends.
 const MODE_OPTIONS = [
@@ -398,7 +400,6 @@ function QuestionScreenBody({
   );
 }
 
-const WEEK_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
 function SummaryScreen({
   answers,
@@ -421,8 +422,9 @@ function SummaryScreen({
   const kg = (v: unknown) => (v == null || v === '' ? '–' : `${String(v).replace('.', ',')} kg`);
   const base = useMemo(() => baselineKcal(buildUserContext(answers)).total, [answers]);
   const week = parseWeekPlan(answers.weekPlan);
-  const meals = Array.isArray(answers.mealsSelected) ? answers.mealsSelected.map((m) => labelFor(findQuestion('mealsSelected'), m) ?? m) : [];
-  const sports = activitiesPracticed.map((a) => labelFor(findQuestion('activitiesPracticed'), a) ?? a);
+  const tr = useTr();
+  const meals = Array.isArray(answers.mealsSelected) ? answers.mealsSelected.map((m) => tr(labelFor(findQuestion('mealsSelected'), m) ?? m)) : [];
+  const sports = activitiesPracticed.map((a) => tr(labelFor(findQuestion('activitiesPracticed'), a) ?? a));
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -471,7 +473,7 @@ function SummaryScreen({
           <ThemedText type="small" themeColor="textSecondary">
             Fabbisogno giornaliero
           </ThemedText>
-          <ThemedText type="smallBold" numberOfLines={1}>{base.toLocaleString('it-IT').replace(/(\d)(?=(\d{3})+$)/, '$1.')} kcal</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1}>{base.toLocaleString(appLocale()).replace(/(\d)(?=(\d{3})+$)/, '$1.')} kcal</ThemedText>
         </View>
       </FadeInView>
 
@@ -512,7 +514,7 @@ function SummaryScreen({
                   Settimana
                 </ThemedText>
                 <View style={styles.weekStrip}>
-                  {WEEK_LETTERS.map((l, d) => {
+                  {weekdayLetters().map((l, d) => {
                     const on = week.gym.includes(d) || week.running.includes(d) || week.sport.includes(d);
                     return (
                       <View key={d} style={[styles.weekDot, { backgroundColor: on ? theme.text : dark ? theme.backgroundSelected : theme.backgroundElement }]}>

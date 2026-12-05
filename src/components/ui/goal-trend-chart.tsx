@@ -15,6 +15,7 @@ import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { useTheme } from '@/hooks/use-theme';
 import { addDaysISO, formatDayRange } from '@/lib/mock/dates';
 import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** One axis slot (a day/week/month depending on the series).
  * `value` is null when nothing was logged for that slot: the line runs straight through it to the nearest real points
@@ -149,9 +150,9 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
 /** "mar 27 ott" / "sett. 24 nov" / "nov 2026". */
 function tipDate(iso: string, granularity: 'day' | 'week' | 'month') {
   const d = new Date(iso);
-  if (granularity === 'month') return d.toLocaleDateString('it-IT', { month: 'short', year: 'numeric' });
-  if (granularity === 'week') return `sett. ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}`;
-  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  if (granularity === 'month') return d.toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' });
+  if (granularity === 'week') return `sett. ${d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}`;
+  return d.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function capitalize(s: string) {
@@ -162,7 +163,7 @@ function capitalize(s: string) {
 function formatMonthRange(startISO: string, endISO: string) {
   const start = new Date(startISO);
   const end = new Date(endISO);
-  const month = (d: Date) => capitalize(d.toLocaleDateString('it-IT', { month: 'long' }));
+  const month = (d: Date) => capitalize(d.toLocaleDateString(appLocale(), { month: 'long' }));
   if (start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()) return `${month(start)} ${start.getFullYear()}`;
   if (start.getFullYear() === end.getFullYear()) return `${month(start)} - ${month(end)} ${start.getFullYear()}`;
   return `${month(start)} ${start.getFullYear()} - ${month(end)} ${end.getFullYear()}`;

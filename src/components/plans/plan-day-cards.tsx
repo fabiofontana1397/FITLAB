@@ -16,6 +16,7 @@ import { getExerciseMedia } from '@/lib/exercise-media/exercise-media';
 import { dishImage } from '@/lib/planning/fitlab/dish-images';
 import { recipeForDish } from '@/lib/planning/fitlab/recipes';
 import type { PlanMeal } from '@/lib/planning/types';
+import { appLocale } from '@/lib/i18n/locale';
 
 export type ExerciseCardItem = {
   key: string;
@@ -108,7 +109,7 @@ export function ExerciseSummaryCard({ item }: { item: ExerciseCardItem }) {
   );
 }
 
-const round = (n: number) => Math.round(n).toLocaleString('it-IT');
+const round = (n: number) => Math.round(n).toLocaleString(appLocale());
 
 const MEAL_MACROS = [
   { key: 'protein', letter: 'P', icon: 'protein', name: 'Proteine' },

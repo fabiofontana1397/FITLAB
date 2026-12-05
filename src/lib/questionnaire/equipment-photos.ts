@@ -1,25 +1,21 @@
 import type { IconName } from '@/components/ui/icon';
 
 /**
- * Photos for the "Che attrezzi hai?" tiles. Put each image in assets/images/equipment/ with the file name below
- * (square, white background like the food photos, ~600×600 .webp) and replace its `null` with
- * `require('../../../assets/images/equipment/<name>.webp')`. Until then the tile shows the icon.
- *
- *   dumbbells.webp  barbell.webp  rack.webp  bench.webp  machines.webp  cables.webp
- *   kettlebell.webp  bands.webp  pullupBar.webp  dipBars.webp  cardioMachine.webp
+ * Photos for the "Che attrezzi hai?" tiles: assets/images/equipment/<name>.webp, square 600×600 on white like the
+ * food photos. A new tool without a photo yet: `null`, and the tile shows its icon.
  */
 export const EQUIPMENT_PHOTOS: Record<string, number | null> = {
-  dumbbells: null,
-  barbell: null,
-  rack: null,
-  bench: null,
-  machines: null,
-  cables: null,
-  kettlebell: null,
-  bands: null,
-  pullupBar: null,
-  dipBars: null,
-  cardioMachine: null,
+  dumbbells: require('../../../assets/images/equipment/dumbbells.webp'),
+  barbell: require('../../../assets/images/equipment/barbell.webp'),
+  rack: require('../../../assets/images/equipment/rack.webp'),
+  bench: require('../../../assets/images/equipment/bench.webp'),
+  machines: require('../../../assets/images/equipment/machines.webp'),
+  cables: require('../../../assets/images/equipment/cables.webp'),
+  kettlebell: require('../../../assets/images/equipment/kettlebell.webp'),
+  bands: require('../../../assets/images/equipment/bands.webp'),
+  pullupBar: require('../../../assets/images/equipment/pullupBar.webp'),
+  dipBars: require('../../../assets/images/equipment/dipBars.webp'),
+  cardioMachine: require('../../../assets/images/equipment/cardioMachine.webp'),
 };
 
 /** Shown on the tile while its photo is missing. */

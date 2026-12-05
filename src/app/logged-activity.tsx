@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO } from '@/lib/mock/dates';
 import { ACTIVITY_INTENSITY_OPTIONS, ACTIVITY_TYPE_OPTIONS } from '@/lib/nutrition/activity-log';
 import { useActivityLogStore } from '@/store/activity-log-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** The tile beside the title: the activity's glyph in the training green. */
 const TILE = 64;
@@ -35,7 +36,7 @@ export default function LoggedActivityScreen() {
     : entry.date === daysAgoISO(0)
       ? 'Oggi'
       : (() => {
-          const label = new Date(entry.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+          const label = new Date(entry.date).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
           return label.charAt(0).toUpperCase() + label.slice(1);
         })();
 
