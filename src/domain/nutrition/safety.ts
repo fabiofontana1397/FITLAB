@@ -115,6 +115,8 @@ export function enforceCalorieLimits(followed: number, step: number, limits: Cal
   let value = proposed;
   if (step < 0 && value < limits.min) value = Math.max(value, Math.min(followed, limits.min));
   if (step > 0 && value > limits.max) value = Math.min(value, Math.max(followed, limits.max));
+  // a step the limits shrink to almost nothing is dropped: calories are confirmed instead of moving by a few kcal
+  if (step !== 0 && value !== proposed && Math.abs(value - followed) < P.safety.minUsefulStep) value = followed;
   if (value < limits.min - tolerance) value = limits.min;
   if (value > limits.max + tolerance) value = limits.max;
   const why = limits.min === limits.floor ? `soglia individuale di ${limits.floor} kcal` : `deficit massimo del ${Math.round(P.safety.maxDeficitShare * 100)}% su un dispendio stimato di ${limits.expenditure} kcal`;

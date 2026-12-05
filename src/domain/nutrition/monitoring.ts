@@ -28,6 +28,9 @@ import type { ActivityChange, Energy, Hunger, MonitoringData, NoteFacts, Quantit
 
 /** The check-in as the engine receives it (see `checkinSignals` in lib/planning/month-adherence.ts). */
 export type CheckinInput = {
+  /** Self-rated adherence to the DIET this month, 1–10. Weighs more than the meal logs (people forget to track). */
+  dietAdherence?: number;
+  /** @deprecated one 1–5 answer for both plans (older check-ins and test fixtures); read only when dietAdherence is missing. */
   adherence?: number;
   energy?: Energy;
   hunger?: Hunger;
@@ -135,7 +138,12 @@ export function monitor(c: CheckinInput): MonitoringData {
   const clarifications: string[] = [];
   const mark = (id: string, present: boolean) => { if (present) used.push(id); };
 
-  const adherenceSelf = c.adherence != null && c.adherence >= 1 && c.adherence <= 5 ? Math.round(c.adherence) : null;
+  const adherenceSelf =
+    c.dietAdherence != null && c.dietAdherence >= 1 && c.dietAdherence <= 10
+      ? Math.round(c.dietAdherence)
+      : c.adherence != null && c.adherence >= 1 && c.adherence <= 5
+        ? Math.round(c.adherence * 2)
+        : null;
   mark('aderenza', adherenceSelf != null);
   const energy = c.energy && ENERGIES.includes(c.energy) ? c.energy : null;
   mark('energia', energy != null);

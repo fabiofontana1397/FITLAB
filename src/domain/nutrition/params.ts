@@ -30,6 +30,13 @@ export const NUTRITION_PARAMS = {
   adherence: {
     high: 0.75,
     low: 0.5,
+    /** Self-rating (1–10) at or below this is low adherence on its own; at or above `selfTrusted` the logs can't make it low. */
+    selfLow: 4,
+    selfTrusted: 7,
+    /** Weights of the score: the person's own answer counts most, the logs are partial by nature. */
+    selfWeight: 0.6,
+    intakeWeight: 0.2,
+    skippedWeight: 0.2,
     /** Logged intake further than this from the target means the weight reflects what was eaten, not the plan. */
     intakeOffShare: 0.2,
     minTrackedDays: 10,
@@ -61,6 +68,8 @@ export const NUTRITION_PARAMS = {
   safety: {
     /** Deficit never deeper than this share of the best expenditure estimate — the same limit as the first plan. */
     maxDeficitShare: 0.2,
+    /** A step that the limits cut below this many kcal is not applied (a −5 kcal change means nothing to the person). Kept low: 20–50 kcal steps still add up when the metabolism adapts. */
+    minUsefulStep: 20,
     /** Surplus never larger than this share of expenditure, nor than `maxSurplusKcal`. */
     maxSurplusShare: 0.15,
     maxSurplusKcal: 500,

@@ -31,6 +31,11 @@ export type TrainingCalibration = {
   runHoldMonths?: number;
   /** Engine v5: recovery verdict of each check-in so far (oldest first): decisions look at the trend, not one answer. */
   recoveryLog?: ('good' | 'ok' | 'poor')[];
+  /**
+   * A check-in reported a condition that needs a professional (pregnancy, breastfeeding, medical condition):
+   * no automatic progression — volume never rises, sessions stay further from failure and the suggested loads hold.
+   */
+  supervised?: boolean;
   /** Engine v5: why the last decision about recovery was taken (shown in the plan). */
   recoveryNote?: string;
 };

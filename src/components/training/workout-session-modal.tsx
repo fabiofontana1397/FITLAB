@@ -29,6 +29,7 @@ import {
 } from '@/store/training-progress-store';
 import { hapticHeavy, hapticPress, hapticSelection, hapticTap } from '@/lib/haptics';
 import { savedElapsedMs, useWorkoutSessionStore } from '@/store/workout-session-store';
+import { usePlanStore } from '@/store/plan-store';
 
 // A white canvas with light grey tiles, green for done/go, orange for the
 // countdown and the watch's yellow for the running clock. The palette lives in
@@ -113,6 +114,8 @@ function SessionView({ onClose, title, exercises, date, spot }: Omit<WorkoutSess
   const ctx = useUserContext();
   const bmrPerDay = bmr(ctx);
   const progressSets = useTrainingProgressStore((s) => s.sets);
+  // plan under professional review (check-in): suggested loads hold instead of rising
+  const holdLoads = usePlanStore((s) => !!s.trainingPlan?.calibration?.training?.supervised);
   const completed = useTrainingProgressStore((s) => s.completed);
   const logSet = useTrainingProgressStore((s) => s.logSet);
   const toggleCompleted = useTrainingProgressStore((s) => s.toggleCompleted);
@@ -161,7 +164,7 @@ function SessionView({ onClose, title, exercises, date, spot }: Omit<WorkoutSess
       initial.loads ??
       Object.fromEntries(
         exercises.map((ex) => {
-          const load = suggestedNextLoadForExercise(progressSets, ex.id, ex.reps, ex.suggestedKg, { rir: ex.rir, incrementKg: ex.loadIncrementKg }).suggestedKg;
+          const load = suggestedNextLoadForExercise(progressSets, ex.id, ex.reps, ex.suggestedKg, { rir: ex.rir, incrementKg: ex.loadIncrementKg, hold: holdLoads }).suggestedKg;
           return [ex.id, ex.suggestedKg == null && !load ? null : load || ex.suggestedKg];
         })
       )

@@ -4,7 +4,13 @@ import type { CheckinSignals } from '@/domain/recalibration';
 export function checkinSignals(answers: Record<string, unknown>): CheckinSignals {
   const asArray = (v: unknown) => (Array.isArray(v) ? (v as string[]) : undefined);
   const asText = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-  const adherence = Number(answers.checkinAdherence);
+  // self-rated adherence 1–10, one per plan; check-ins saved before had one 1–5 answer for both
+  const rate10 = (v: unknown) => {
+    const n = Number(v);
+    return v != null && Number.isFinite(n) && n >= 1 && n <= 10 ? Math.round(n) : undefined;
+  };
+  const legacy = Number(answers.checkinAdherence);
+  const legacy10 = answers.checkinAdherence != null && Number.isFinite(legacy) && legacy >= 1 && legacy <= 5 ? Math.round(legacy * 2) : undefined;
   const eatingOut = Number(answers.checkinEatingOut);
   const waist = Number(answers.checkinWaistCm);
   const days = Number(answers.checkinTrainingDays);
@@ -14,7 +20,8 @@ export function checkinSignals(answers: Record<string, unknown>): CheckinSignals
   const areas = asArray(answers.checkinPainAreas)?.filter((a) => ['knee', 'shoulder', 'lowerBack', 'wrist', 'hip'].includes(a)) as CheckinSignals['painAreas'];
   const level = (v: unknown) => (v === 'good' || v === 'ok' || v === 'poor' ? v : undefined);
   return {
-    adherence: Number.isFinite(adherence) && adherence > 0 ? adherence : undefined,
+    dietAdherence: rate10(answers.checkinDietAdherence) ?? legacy10,
+    trainingAdherence: rate10(answers.checkinTrainingAdherence) ?? legacy10,
     energy: answers.checkinEnergyLevel as CheckinSignals['energy'],
     hunger: answers.checkinHungerLevel as CheckinSignals['hunger'],
     difficulty,

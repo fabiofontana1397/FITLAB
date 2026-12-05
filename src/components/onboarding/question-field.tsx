@@ -86,24 +86,38 @@ export function QuestionField({ question, value, onChange, compact = false }: Qu
     const min = question.min ?? 1;
     const max = question.max ?? 5;
     const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+    // 1–10 scales must fit an iPhone row: smaller circles when there are many steps
+    const size = options.length > 6 ? 30 : 40;
     return (
-      <View style={styles.scaleRow}>
-        {options.map((n) => {
-          const isSelected = value === n || value === String(n);
-          return (
-            <Pressable key={n} onPress={() => onChange(n)} style={styles.scaleCell}>
-              <View
-                style={[
-                  styles.scaleCircle,
-                  { backgroundColor: isSelected ? theme.accent : theme.backgroundElement, borderColor: theme.boxEdge },
-                ]}>
-                <ThemedText type="smallBold" style={{ color: isSelected ? theme.onAccent : theme.text }}>
-                  {n}
-                </ThemedText>
-              </View>
-            </Pressable>
-          );
-        })}
+      <View>
+        <View style={styles.scaleRow}>
+          {options.map((n) => {
+            const isSelected = value === n || value === String(n);
+            return (
+              <Pressable key={n} onPress={() => onChange(n)} style={styles.scaleCell} hitSlop={4}>
+                <View
+                  style={[
+                    styles.scaleCircle,
+                    { width: size, height: size, backgroundColor: isSelected ? theme.accent : theme.backgroundElement, borderColor: theme.boxEdge },
+                  ]}>
+                  <ThemedText type="smallBold" style={{ color: isSelected ? theme.onAccent : theme.text }}>
+                    {n}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {question.minLabel || question.maxLabel ? (
+          <View style={styles.scaleLabels}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {question.minLabel ?? ''}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {question.maxLabel ?? ''}
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -190,6 +204,12 @@ const styles = StyleSheet.create({
   scaleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  scaleLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    paddingHorizontal: 2,
   },
   scaleCell: {
     flex: 1,

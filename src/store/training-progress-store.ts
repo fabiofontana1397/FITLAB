@@ -126,7 +126,7 @@ export function latestWeightForExercise(sets: LoggedSet[], exerciseId: string): 
 }
 
 /** Next load for an exercise with double progression on the logged sets (lib/planning/progression.ts). */
-export function suggestedNextLoadForExercise(sets: LoggedSet[], exerciseId: string, targetReps: string, fallbackKg: number | null, opts?: { rir?: number; incrementKg?: number }): ProgressionSuggestion {
+export function suggestedNextLoadForExercise(sets: LoggedSet[], exerciseId: string, targetReps: string, fallbackKg: number | null, opts?: { rir?: number; incrementKg?: number; hold?: boolean }): ProgressionSuggestion {
   const forExercise = sets.filter((s) => s.exerciseId === exerciseId).map((s) => ({ date: s.date, weightKg: s.weightKg, reps: s.reps, rir: s.rir }));
   return suggestNextLoad(forExercise, targetReps, latestWeightForExercise(sets, exerciseId) ?? fallbackKg, opts);
 }

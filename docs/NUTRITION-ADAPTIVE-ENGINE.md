@@ -215,3 +215,25 @@ Storico: fitlab-7 35/39 check-in superati; fitlab-8 49/57 test superati, 0 falli
 - Elena (pescetariana senza lattosio): 7–8 pasti con uova a settimana, contro 8–9 in fitlab-8. Le colazioni compatibili senza uova sono due su sei e le uova sono tra i suoi alimenti preferiti; le altre ripetizioni sono scelte per non scendere con le proteine (priorità sopra la varietà). La ripetizione tra mesi resta al 59–63%.
 - Il pasto libero si registra dal piano (`logFreeMeal`); il diario non ha ancora una schermata dedicata per descriverlo e mostra il giorno senza quel pasto finché non si inseriscono gli alimenti.
 - In un caso di bassa aderenza con calorie invariate (banco storico, M4) il mese rigenerato coincide con quello precedente: con gli stessi input la scelta dei piatti è deterministica.
+
+## Aderenza autovalutata (check-in mensile)
+
+I dati registrati nell'app sono parziali per natura: gli utenti dimenticano di tracciare pasti e spuntare sedute. Per questo il check-in chiede due voti da 1 a 10, mostrati solo se il piano corrispondente è attivo:
+
+- **Dieta** — "Da 1 a 10, quanto hai seguito la dieta questo mese?"
+- **Allenamenti** — "Da 1 a 10, quanto hai seguito gli allenamenti?"
+
+| Regola | Dieta | Allenamento |
+|---|---|---|
+| Peso nel punteggio | voto 60%, pasti registrati 20%, pasti saltati 20% | — |
+| Aderenza bassa | voto ≤ 4, oppure dati che non tornano **solo** se il voto è < 7 | voto ≤ 4, oppure voto 5–6 con meno del 50% di sedute spuntate |
+| Voto ≥ 7 | i dati registrati non possono renderla bassa; il motivo viene spiegato | le poche spunte non semplificano la scheda; il motivo viene spiegato |
+| Nessun voto | decidono i dati registrati (come prima) | decidono le sedute spuntate (come prima) |
+
+I check-in salvati prima (un solo voto 1–5 per entrambi i piani) vengono letti raddoppiando il valore.
+
+## Correzioni emerse dagli esempi
+
+- **Passi calorici inutili.** Se i limiti di sicurezza riducono un passo sotto i 20 kcal (`safety.minUsefulStep`), il passo non si applica: calorie confermate. In definizione, se il taglio è bloccato dal deficit massimo, il check-in propone più movimento quotidiano (intervento `increase_activity`, regola R21).
+- **Allenamento sotto supervisione.** Le condizioni che sospendono la dieta (gravidanza, allattamento, condizione medica, storia di DCA) fermano anche la progressione della scheda: volume mai in aumento, RIR +1, carichi suggeriti invariati (`TrainingCalibration.supervised`). Restano le modifiche protettive (zone doloranti, sedute più corte). La riattivazione con conferma del professionista sblocca anche l'allenamento.
+- **Nota tecnica nascosta.** La segnalazione del motore nutrizionale su tempo e giorni di allenamento resta nei log ma non compare più tra le modifiche mostrate all'utente.
