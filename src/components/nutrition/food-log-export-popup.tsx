@@ -14,6 +14,7 @@ import { buildFoodLogExport, dayShort, fmtInt } from '@/lib/nutrition/food-log-e
 import { exportFoodLogPdf } from '@/lib/nutrition/food-log-pdf';
 import { useNutritionStore } from '@/store/nutrition-store';
 import { useUserStore } from '@/store/user-store';
+import { tr } from '@/lib/i18n';
 
 type RangeKind = 'day' | 'week' | 'month' | 'custom';
 /** A longer custom range is cut here: past ~3 months the PDF stops being something anyone reads. */
@@ -87,7 +88,7 @@ export function FoodLogExportPopup({ visible, onClose, selectedDate, targetFor }
       hapticSuccess();
       onClose();
     } catch {
-      Alert.alert('Non riesco a generare il PDF', 'Riprova tra qualche istante.');
+      Alert.alert(tr('Non riesco a generare il PDF'), tr('Riprova tra qualche istante.'));
     } finally {
       setExporting(false);
     }

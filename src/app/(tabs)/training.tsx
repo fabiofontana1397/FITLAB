@@ -32,6 +32,7 @@ import { usePlanStore } from '@/store/plan-store';
 import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-progress-store';
 import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store';
 import { savedElapsedMs, useWorkoutSessionStore } from '@/store/workout-session-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** "12:34" for the workout time of a session in progress. */
 function sessionClock(ms: number): string {
@@ -160,7 +161,7 @@ function PlanTraining() {
     date === today
       ? 'Allenamento di oggi'
       : (() => {
-          const label = new Date(date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+          const label = new Date(date).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
           return label.charAt(0).toUpperCase() + label.slice(1);
         })();
 

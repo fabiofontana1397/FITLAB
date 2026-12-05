@@ -17,6 +17,7 @@ import {
   type NotificationPreferences,
 } from '@/lib/notifications/web-push';
 import { useAuthStore } from '@/store/auth-store';
+import { tr } from '@/lib/i18n';
 
 const TIME_FIELDS: { key: keyof NotificationPreferences; label: string }[] = [
   { key: 'breakfast_time', label: 'Colazione' },
@@ -44,7 +45,7 @@ export default function NotificationSettingsScreen() {
 
   const reportError = (message: string) => {
     if (typeof window !== 'undefined') window.alert(message);
-    else Alert.alert('FitLab', message);
+    else Alert.alert('FitLab', tr(message));
   };
 
   const onEnablePush = async () => {

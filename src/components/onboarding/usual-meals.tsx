@@ -1,4 +1,6 @@
-import { StyleSheet, TextInput, View, useColorScheme } from 'react-native';
+import { StyleSheet, View, useColorScheme } from 'react-native';
+
+import { AppTextInput } from '@/components/ui/app-text';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -34,7 +36,7 @@ export function UsualMeals({ questions, answers, onChange }: { questions: Questi
                 {meal.label}
               </ThemedText>
             </View>
-            <TextInput
+            <AppTextInput
               value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
               onChangeText={(v) => onChange(q.id, v)}
               placeholder={meal.example}

@@ -24,6 +24,7 @@ import { useBodyStore } from '@/store/body-store';
 import { useOnboardingStore, type AnswerValue } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 const GOAL_LABEL: Record<string, string> = {
   loseFat: 'Perdere grasso',
@@ -185,18 +186,18 @@ export default function ProfileScreen() {
           {toGoal != null && toGoal !== 0 ? (
             <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
               {toGoal > 0 ? '+' : '−'}
-              {Math.abs(toGoal).toLocaleString('it-IT')} kg al traguardo
+              {Math.abs(toGoal).toLocaleString(appLocale())} kg al traguardo
             </ThemedText>
           ) : null}
         </View>
 
         <View style={styles.statsRow}>
           <StatBox icon="ruler" label="Altezza" value={currentUser.heightCm > 0 ? `${currentUser.heightCm}` : '—'} unit="cm" />
-          <StatBox icon="scale" label="Peso" value={weightKg > 0 ? weightKg.toLocaleString('it-IT') : '—'} unit="kg" />
+          <StatBox icon="scale" label="Peso" value={weightKg > 0 ? weightKg.toLocaleString(appLocale()) : '—'} unit="kg" />
           <StatBox
             icon="trophy"
             label="Traguardo"
-            value={currentUser.targetWeightKg > 0 ? currentUser.targetWeightKg.toLocaleString('it-IT') : '—'}
+            value={currentUser.targetWeightKg > 0 ? currentUser.targetWeightKg.toLocaleString(appLocale()) : '—'}
             unit={currentUser.targetWeightKg > 0 ? 'kg' : undefined}
           />
         </View>

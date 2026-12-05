@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { useTr } from '@/lib/i18n';
 
 /** Delay between one word and the next: the dissolve travels left to right at this pace. */
 const WORD_STAGGER_MS = 110;
@@ -26,8 +27,10 @@ export function titleRevealMs(words: number) {
  * the title fills in like a soft sweep. Opacity and a few points of drift only, animated on the UI thread. With
  * Reduce Motion the title is simply there.
  */
-export function RevealTitle({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+export function RevealTitle({ text: source, style }: { text: string; style?: StyleProp<TextStyle> }) {
   const reduceMotion = useReducedMotion();
+  // translated as a whole sentence before it is split into words (each word is its own Text)
+  const text = useTr()(source);
   const words = text.split(/\s+/).filter(Boolean);
   const progress = useSharedValue(reduceMotion ? 1 : 0);
 

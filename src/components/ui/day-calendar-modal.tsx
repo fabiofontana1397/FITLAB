@@ -11,8 +11,8 @@ import { useDayGoalStatus } from '@/hooks/use-day-goal-status';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { daysAgoISO, mondayIndex } from '@/lib/mock/dates';
+import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
 
-const WEEKDAY_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 const CIRCLE = 40;
 const SWIPE_DISTANCE = 40;
 
@@ -26,7 +26,7 @@ function isoDate(year: number, month0: number, day: number): string {
 }
 
 function monthLabel(year: number, month0: number): string {
-  const label = new Date(year, month0, 1).toLocaleDateString('it-IT', { month: 'long' });
+  const label = new Date(year, month0, 1).toLocaleDateString(appLocale(), { month: 'long' });
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -181,7 +181,7 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
           </View>
 
           <View style={styles.weekdayRow}>
-            {WEEKDAY_LETTERS.map((letter, i) => (
+            {weekdayLetters().map((letter, i) => (
               <View key={i} style={styles.cell}>
                 <ThemedText style={styles.weekday} themeColor="textTertiary">
                   {letter}

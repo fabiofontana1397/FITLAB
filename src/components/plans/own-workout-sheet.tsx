@@ -30,11 +30,11 @@ import {
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
+import { weekdayLetters } from '@/lib/i18n/locale';
 
 /** Exit durations of the confirmation popup and of the sheet (TimingExit, 240 ms), with a little slack. */
 const POPUP_EXIT_MS = 200;
 const SHEET_EXIT_MS = 280;
-const DAY_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 /** The browser's focus ring around the search field: the field already has its own background. */
 const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
@@ -124,7 +124,7 @@ export function OwnWorkoutSheet() {
         <>
           <ListGroup header="Giorni di allenamento" footer={days.length === 0 ? 'Nessun giorno scelto.' : `${days.length} ${days.length === 1 ? 'allenamento' : 'allenamenti'} a settimana, gli altri giorni sono di riposo.`}>
             <View key="days" style={styles.weekRow}>
-              {DAY_LETTERS.map((l, i) => {
+              {weekdayLetters().map((l, i) => {
                 const on = week[i] != null;
                 return (
                   <Pressable

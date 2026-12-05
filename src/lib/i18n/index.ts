@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import type { Language } from '@/lib/i18n/language';
+import { translateFor } from './auto';
 import { useAppStore } from '@/store/app-store';
 
 /**
@@ -133,4 +134,18 @@ export function translate(language: Language, key: TranslationKey, vars?: Record
 export function useT() {
   const language = useAppStore((s) => s.language);
   return useCallback((key: TranslationKey, vars?: Record<string, string | number>) => translate(language, key, vars), [language]);
+}
+
+/**
+ * For interface text that does not go through AppText (placeholders of plain TextInputs, alerts, accessibility labels,
+ * tab titles): the Italian text in the chosen language, from the same dictionary (lib/i18n/auto.ts).
+ */
+export function useTr() {
+  const language = useAppStore((s) => s.language);
+  return (text: string) => translateFor(language, text);
+}
+
+/** The same outside React (alerts fired from handlers): reads the current language. */
+export function tr(text: string): string {
+  return translateFor(useAppStore.getState().language, text);
 }

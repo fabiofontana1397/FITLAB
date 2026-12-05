@@ -6,6 +6,7 @@ import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { Layout } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { appLocale } from '@/lib/i18n/locale';
 
 export type MissedWorkout = {
   date: string;
@@ -24,7 +25,7 @@ export type MissedWorkoutsCardProps = {
 
 /** "Sab 24", short and capitalised. */
 function dayLabel(date: string): string {
-  const label = new Date(date).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+  const label = new Date(date).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric' });
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 

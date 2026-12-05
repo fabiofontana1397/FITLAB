@@ -13,6 +13,7 @@ import { OnBrand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO } from '@/lib/mock/dates';
 import { hapticSelection, hapticSuccess } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const STEP_PX = 9; // width of one 0.1 kg tick
 const RANGE_KG = 15; // how far either side of the starting weight the wheel reaches
@@ -176,7 +177,7 @@ function WeightEntryForm({
     []
   );
 
-  const dateLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
   const padding = Math.max(viewport / 2 - STEP_PX / 2, 0);
 
