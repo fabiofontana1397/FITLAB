@@ -58,8 +58,8 @@ export const NUTRITION_PARAMS = {
   safety: {
     /** Deficit never deeper than this share of the best expenditure estimate — the same limit as the first plan. */
     maxDeficitShare: 0.2,
-    /** A step that the limits cut below this many kcal is not applied: a −5 kcal change means nothing to the person. */
-    minUsefulStep: 50,
+    /** A step that the limits cut below this many kcal is not applied (a −5 kcal change means nothing to the person). Kept low: 20–50 kcal steps still add up when the metabolism adapts. */
+    minUsefulStep: 20,
     /** Surplus never larger than this share of expenditure, nor than `maxSurplusKcal`. */
     maxSurplusShare: 0.15,
     maxSurplusKcal: 500,

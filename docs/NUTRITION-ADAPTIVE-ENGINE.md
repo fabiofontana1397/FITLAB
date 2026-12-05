@@ -232,6 +232,6 @@ I check-in salvati prima (un solo voto 1–5 per entrambi i piani) vengono letti
 
 ## Correzioni emerse dagli esempi
 
-- **Passi calorici inutili.** Se i limiti di sicurezza riducono un passo sotto i 50 kcal (`safety.minUsefulStep`), il passo non si applica: calorie confermate. In definizione, se il taglio è bloccato dal deficit massimo, il check-in propone più movimento quotidiano (intervento `increase_activity`, regola R21).
+- **Passi calorici inutili.** Se i limiti di sicurezza riducono un passo sotto i 20 kcal (`safety.minUsefulStep`), il passo non si applica: calorie confermate. In definizione, se il taglio è bloccato dal deficit massimo, il check-in propone più movimento quotidiano (intervento `increase_activity`, regola R21).
 - **Allenamento sotto supervisione.** Le condizioni che sospendono la dieta (gravidanza, allattamento, condizione medica, storia di DCA) fermano anche la progressione della scheda: volume mai in aumento, RIR +1, carichi suggeriti invariati (`TrainingCalibration.supervised`). Restano le modifiche protettive (zone doloranti, sedute più corte). La riattivazione con conferma del professionista sblocca anche l'allenamento.
 - **Nota tecnica nascosta.** La segnalazione del motore nutrizionale su tempo e giorni di allenamento resta nei log ma non compare più tra le modifiche mostrate all'utente.
