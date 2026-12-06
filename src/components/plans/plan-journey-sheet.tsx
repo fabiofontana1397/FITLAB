@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -11,8 +11,7 @@ import { planMonthName } from '@/lib/planning/targets-plan';
 import { appLocale } from '@/lib/i18n/locale';
 
 const DOT = 26;
-const DOT_GAP = 10;
-const COL = DOT + 8 + DOT_GAP;
+const RING = DOT + 8;
 const STAGGER_MS = 45;
 
 type JourneyMonth = { monthIndex: number; title: string };
@@ -38,8 +37,8 @@ export type PlanJourneySheetProps = {
 };
 
 /**
- * "Il tuo piano" from the bottom: the macro plan's name and aim, then a dot per month. Tapping a dot shows that month
- * under it, locked months included, so the whole path is known in advance: its name, title, aim and key figures.
+ * "Il tuo piano" from the bottom: the macro plan's name and aim, then the months one under the other. Tapping a month opens it
+ * in place, locked months included, so the whole path is known in advance: its name, title, aim and key figures.
  * An open month can be shown on the page.
  */
 export function PlanJourneySheet({ visible, onClose, ...rest }: PlanJourneySheetProps) {
@@ -53,13 +52,6 @@ export function PlanJourneySheet({ visible, onClose, ...rest }: PlanJourneySheet
 function JourneyBody({ onClose, title, generatedAt, months, currentMonth, selectedMonth, currentProgress, isUnlocked, objectiveOf, figuresOf, onSelect }: Omit<PlanJourneySheetProps, 'visible'>) {
   const theme = useTheme();
   const [shown, setShown] = useState(selectedMonth);
-  const month = months.find((m) => m.monthIndex === shown) ?? months[0];
-  const open = isUnlocked(month.monthIndex);
-  const state = month.monthIndex < currentMonth ? 'done' : month.monthIndex === currentMonth ? 'running' : 'ahead';
-  const name = planMonthName(generatedAt, month.monthIndex);
-  const day = state === 'running' && open ? `${currentProgress.dayInMonth}/30` : null;
-
-  const figures = figuresOf ? figuresOf(month.monthIndex) : [];
 
   return (
     <SheetScreen title="Il tuo piano" onClose={onClose}>
@@ -69,89 +61,109 @@ function JourneyBody({ onClose, title, generatedAt, months, currentMonth, select
             <ThemedText style={styles.planName}>{title}</ThemedText>
           </Animated.View>
 
-          {/* A dot per month on a line drawn in ink up to today; the chosen one is ringed. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dotsRow}>
+          {/* The months one under the other: a dot per month on a line drawn in ink up to today. The chosen month opens
+              under its title with its aim and key figures. */}
+          <View>
             {months.map((m, i) => {
               const mOpen = isUnlocked(m.monthIndex);
               const done = m.monthIndex < currentMonth && mOpen;
               const running = m.monthIndex === currentMonth && mOpen;
               const chosen = m.monthIndex === shown;
+              const last = i === months.length - 1;
+              const name = planMonthName(generatedAt, m.monthIndex);
+              const figures = chosen && figuresOf ? figuresOf(m.monthIndex) : [];
+              const day = chosen && running ? `${currentProgress.dayInMonth}/30` : null;
+              const lineInk = m.monthIndex < currentMonth;
               return (
-                <Animated.View key={m.monthIndex} entering={FadeInDown.delay(120 + i * STAGGER_MS).springify().damping(16)} style={styles.dotCol}>
-                  {i > 0 ? <View style={[styles.link, { backgroundColor: m.monthIndex <= currentMonth ? theme.text : theme.backgroundElement }]} /> : null}
+                <Animated.View
+                  key={m.monthIndex}
+                  entering={FadeInDown.delay(120 + i * STAGGER_MS).springify().damping(16)}
+                  layout={LinearTransition.duration(240)}
+                  style={styles.row}
+                >
+                  <View style={styles.rail}>
+                    <View style={[styles.ring, { borderColor: chosen ? theme.text : 'transparent' }]}>
+                      <View style={[styles.dot, { backgroundColor: done || running ? theme.text : theme.backgroundElement }]}>
+                        {done ? (
+                          <Icon name="check" size={12} strokeWidth={2.6} color={theme.background} />
+                        ) : (
+                          <ThemedText style={[styles.dotNumber, { color: running ? theme.background : mOpen ? theme.text : theme.textTertiary }]}>{m.monthIndex}</ThemedText>
+                        )}
+                      </View>
+                    </View>
+                    {!last ? <View style={[styles.link, { backgroundColor: lineInk ? theme.text : theme.backgroundElement }]} /> : null}
+                  </View>
+
                   <Pressable
                     onPress={() => {
                       hapticSelection();
                       setShown(m.monthIndex);
                     }}
-                    hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: chosen }}
-                    accessibilityLabel={`${planMonthName(generatedAt, m.monthIndex)}, Mese ${m.monthIndex}${mOpen ? '' : ', bloccato'}`}
-                    style={[styles.ring, { borderColor: chosen ? theme.text : 'transparent' }]}
+                    accessibilityState={{ selected: chosen, expanded: chosen }}
+                    accessibilityLabel={`${name}, Mese ${m.monthIndex}, ${m.title}${mOpen ? '' : ', bloccato'}`}
+                    style={[styles.body, last && styles.bodyLast]}
                   >
-                    <View style={[styles.dot, { backgroundColor: done || running ? theme.text : theme.backgroundElement }]}>
-                      {done ? (
-                        <Icon name="check" size={12} strokeWidth={2.6} color={theme.background} />
-                      ) : (
-                        <ThemedText style={[styles.dotNumber, { color: running ? theme.background : mOpen ? theme.text : theme.textTertiary }]}>{m.monthIndex}</ThemedText>
-                      )}
+                    <View style={styles.statusRow}>
+                      {!mOpen ? <Icon name="lock" size={12} color={theme.textTertiary} /> : null}
+                      <ThemedText style={styles.eyebrow} themeColor="textSecondary" numberOfLines={1}>
+                        {name.toUpperCase()}
+                      </ThemedText>
                     </View>
+                    <ThemedText style={[styles.monthTitle, !chosen && styles.monthTitleQuiet]} themeColor={chosen || mOpen ? 'text' : 'textSecondary'}>
+                      {m.title}
+                    </ThemedText>
+
+                    {chosen ? (
+                      <Animated.View entering={FadeIn.duration(260)} style={styles.detail}>
+                        <ThemedText style={styles.monthAim} themeColor="textSecondary" numberOfLines={3}>
+                          {objectiveOf(m.monthIndex)}
+                        </ThemedText>
+
+                        {figures.length || day ? (
+                          <View style={styles.figures}>
+                            {figures.map((f, k) => (
+                              <View key={k} style={styles.figure}>
+                                {f.icon ? <Icon name={f.icon} size={15} color={theme.textSecondary} /> : null}
+                                {f.label ? (
+                                  <ThemedText style={styles.figureText} themeColor="textSecondary">
+                                    {f.label}
+                                  </ThemedText>
+                                ) : null}
+                                <ThemedText style={styles.figureValue}>{Math.round(f.value).toLocaleString(appLocale())}</ThemedText>
+                              </View>
+                            ))}
+                            {day ? (
+                              <ThemedText style={[styles.figureText, styles.day]} themeColor="textSecondary">
+                                {day}
+                              </ThemedText>
+                            ) : null}
+                          </View>
+                        ) : null}
+
+                        {mOpen && m.monthIndex !== selectedMonth ? (
+                          <Pressable
+                            onPress={() => {
+                              hapticSelection();
+                              onSelect(m.monthIndex);
+                              close();
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Apri il Mese ${m.monthIndex}`}
+                            hitSlop={10}
+                            style={({ pressed }) => [styles.cta, { opacity: pressed ? 0.5 : 1 }]}
+                          >
+                            <ThemedText style={styles.ctaLabel}>Apri</ThemedText>
+                            <Icon name="chevronRight" size={14} color={theme.text} />
+                          </Pressable>
+                        ) : null}
+                      </Animated.View>
+                    ) : null}
                   </Pressable>
                 </Animated.View>
               );
             })}
-          </ScrollView>
-
-          {/* The chosen month. */}
-          <Animated.View key={month.monthIndex} entering={FadeIn.duration(260)} style={styles.month}>
-            <View style={styles.statusRow}>
-              {!open ? <Icon name="lock" size={12} color={theme.textTertiary} /> : null}
-              <ThemedText style={styles.eyebrow} themeColor="textSecondary" numberOfLines={1}>
-                {name.toUpperCase()}
-              </ThemedText>
-            </View>
-            <ThemedText style={styles.monthTitle}>{month.title}</ThemedText>
-            <ThemedText style={styles.monthAim} themeColor="textSecondary" numberOfLines={2}>
-              {objectiveOf(month.monthIndex)}
-            </ThemedText>
-
-            <View style={styles.figures}>
-              {figures.map((f, k) => (
-                <View key={k} style={styles.figure}>
-                  {f.icon ? <Icon name={f.icon} size={15} color={theme.textSecondary} /> : null}
-                  {f.label ? (
-                    <ThemedText style={styles.figureText} themeColor="textSecondary">
-                      {f.label}
-                    </ThemedText>
-                  ) : null}
-                  <ThemedText style={styles.figureValue}>{Math.round(f.value).toLocaleString(appLocale())}</ThemedText>
-                </View>
-              ))}
-              {day ? (
-                <ThemedText style={[styles.figureText, styles.day]} themeColor="textSecondary">
-                  {day}
-                </ThemedText>
-              ) : null}
-            </View>
-
-            {open && month.monthIndex !== selectedMonth ? (
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  onSelect(month.monthIndex);
-                  close();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Apri il Mese ${month.monthIndex}`}
-                hitSlop={10}
-                style={({ pressed }) => [styles.cta, { opacity: pressed ? 0.5 : 1 }]}
-              >
-                <ThemedText style={styles.ctaLabel}>Apri</ThemedText>
-                <Icon name="chevronRight" size={14} color={theme.text} />
-              </Pressable>
-            ) : null}
-          </Animated.View>
+          </View>
         </View>
       )}
     </SheetScreen>
@@ -159,19 +171,22 @@ function JourneyBody({ onClose, title, generatedAt, months, currentMonth, select
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 20, paddingBottom: 24 },
+  page: { gap: 24, paddingBottom: 24 },
   hero: { gap: 4 },
   planName: { fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4 },
-  dotsRow: { paddingVertical: 2, paddingRight: 4 },
-  dotCol: { alignItems: 'center', width: COL },
-  link: { position: 'absolute', top: 2 + 2 + DOT / 2 - 0.5, right: COL / 2 + DOT / 2 + 4, width: COL - DOT - 8, height: 1, borderRadius: 0.5 },
-  ring: { padding: 2, borderRadius: (DOT + 8) / 2, borderWidth: 1.5 },
+  row: { flexDirection: 'row', gap: 16 },
+  rail: { width: RING, alignItems: 'center' },
+  ring: { padding: 2, borderRadius: RING / 2, borderWidth: 1.5 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, alignItems: 'center', justifyContent: 'center' },
   dotNumber: { fontSize: 12, lineHeight: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  month: { gap: 6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  link: { flex: 1, width: 1, borderRadius: 0.5, marginVertical: 4, minHeight: 14 },
+  body: { flex: 1, paddingTop: 1, paddingBottom: 26, gap: 4 },
+  bodyLast: { paddingBottom: 0 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 14 },
   eyebrow: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8 },
   monthTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4 },
+  monthTitleQuiet: { fontSize: 16, lineHeight: 21, fontWeight: '600', letterSpacing: -0.2 },
+  detail: { gap: 6, marginTop: 2 },
   monthAim: { fontSize: 14, lineHeight: 20 },
   figures: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 6 },
   figure: { flexDirection: 'row', alignItems: 'center', gap: 5 },
