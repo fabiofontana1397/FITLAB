@@ -126,7 +126,7 @@ const RAW_PERSONAS: Persona[] = [
     id: 'matteo-17',
     name: 'Matteo, 17 anni — magro, vuole mettere massa',
     summary: 'Ragazzo di 17 anni, 62 kg per 176 cm, vuole arrivare a 67 kg. Principiante, 3 allenamenti a settimana.',
-    expectation: 'Surplus lieve e sostenuto, proteine ~1,9 g/kg, split full body per principianti, mese di adattamento.',
+    expectation: 'Surplus lieve e sostenuto, proteine ~2,2 g/kg, split full body per principianti, mese di adattamento.',
     answers: base({
       age: 17,
       heightCm: 176,
@@ -171,7 +171,7 @@ const RAW_PERSONAS: Persona[] = [
     id: 'luca-22',
     name: 'Luca, 22 anni — massa muscolare, esperto',
     summary: 'Studente magro (68 kg per 180 cm), vuole arrivare a 75 kg. Esperto, 5 allenamenti a settimana da 60-90 min, 5 pasti.',
-    expectation: 'Surplus controllato, proteine ~1,9 g/kg, split a 5 giorni senza mese di adattamento, progressione di carichi mese dopo mese.',
+    expectation: 'Surplus controllato, proteine ~2,2 g/kg, split a 5 giorni senza mese di adattamento, progressione di carichi mese dopo mese.',
     answers: base({
       age: 22,
       heightCm: 180,

@@ -88,7 +88,9 @@ export const NUTRITION_PARAMS = {
     /** Protein range in g per kg of reference weight. */
     minProteinPerKg: 1.2,
     maxProteinPerKg: 2.4,
-    /** Satiety profile: extra protein per kg (within the 30% of calories cap). */
+    /** Protein never above this share of calories (leaves room for carbs on low-calorie plans). */
+    maxProteinKcalShare: 0.3,
+    /** Satiety profile: extra protein per kg (within the `maxProteinKcalShare` cap). */
     satietyProteinBonusPerKg: 0.2,
     minCarbsG: 100,
     /**
