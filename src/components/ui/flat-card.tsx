@@ -33,9 +33,6 @@ function splitStyle(style: StyleProp<ViewStyle>): { outer: ViewStyle; inner: Vie
 /** Cards drawn inside another card (Piani's single box): a flat fill a shade off the box, no shadow. */
 export const InsetCardContext = createContext(false);
 
-/** A white card on the white box needs a slightly firmer shadow to read as a card. */
-const NESTED_LIGHT_SHADOW = '0px 2px 14px rgba(0, 0, 0, 0.08), 0px 0px 1px rgba(0, 0, 0, 0.10)';
-
 const CARD_SHADOW = {
   light: FlatCardShadow.light,
   dark: FlatCardShadow.dark,
@@ -75,7 +72,7 @@ export function FlatCard({
     backgroundColor: tint ?? (inset ? theme.backgroundElement : theme.backgroundElevated),
     borderRadius: inset ? Math.min(radius, Radius.medium) : radius,
     borderColor: theme.cardEdge,
-    boxShadow: inset ? 'none' : nested ? NESTED_LIGHT_SHADOW : CARD_SHADOW[scheme],
+    boxShadow: nested ? 'none' : CARD_SHADOW[scheme],
   };
 
   if (!split) {
