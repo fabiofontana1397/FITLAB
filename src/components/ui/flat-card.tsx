@@ -1,5 +1,5 @@
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import type { ComponentProps } from 'react';
+import { createContext, useContext, type ComponentProps } from 'react';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
 import { useRevealProgress } from '@/components/motion/reveal';
@@ -30,6 +30,9 @@ function splitStyle(style: StyleProp<ViewStyle>): { outer: ViewStyle; inner: Vie
   return { outer: outer as ViewStyle, inner: inner as ViewStyle };
 }
 
+/** Cards drawn inside another card (Piani's single box): a flat fill a shade off the box, no shadow. */
+export const InsetCardContext = createContext(false);
+
 const CARD_SHADOW = {
   light: FlatCardShadow.light,
   dark: FlatCardShadow.dark,
@@ -56,6 +59,7 @@ export function FlatCard({
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const reveal = useRevealProgress();
+  const inset = useContext(InsetCardContext);
   // Inside a Reveal the card enters first and its content a beat later, as in the reference animation.
   const innerStyle = useAnimatedStyle(() => ({
     opacity: interpolate(reveal.value, [0.4, 0.95], [0, 1], 'clamp'),
@@ -63,10 +67,10 @@ export function FlatCard({
   }));
   const split = hasAnimatedStyle(style) ? null : splitStyle(style);
   const frame = {
-    backgroundColor: tint ?? theme.backgroundElevated,
-    borderRadius: radius,
+    backgroundColor: tint ?? (inset ? theme.backgroundElement : theme.backgroundElevated),
+    borderRadius: inset ? Math.min(radius, Radius.medium) : radius,
     borderColor: theme.cardEdge,
-    boxShadow: CARD_SHADOW[scheme],
+    boxShadow: inset ? 'none' : CARD_SHADOW[scheme],
   };
 
   if (!split) {

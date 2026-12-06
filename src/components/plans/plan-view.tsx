@@ -10,7 +10,7 @@ import { Reveal } from '@/components/motion/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { CheckinInfoPopup } from '@/components/training/checkin-info-popup';
 import { Collapsible } from '@/components/ui/collapsible';
-import { FlatCard } from '@/components/ui/flat-card';
+import { FlatCard, InsetCardContext } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -20,7 +20,6 @@ import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 import { mondayIndex } from '@/lib/mock/dates';
 import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
 import { currentMonthIndex, monthEndInfo, monthProgress } from '@/lib/planning/plan-progress';
-import { planMonthName } from '@/lib/planning/targets-plan';
 import type { PlanPhaseKind } from '@/lib/planning/types';
 import { checkinUnlockedThroughMonth, useMonthlyCheckinStore } from '@/store/monthly-checkin-store';
 import { appLocale } from '@/lib/i18n/locale';
@@ -109,8 +108,6 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
   const { daysLeft, end: monthEnd } = monthEndInfo(plan, selectedMonth);
   const monthEndLabel = monthEnd.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' });
-  const monthSub = isDone ? 'Concluso' : isCurrent ? null : 'Bloccato';
-  const monthName = planMonthName(plan.generatedAt, selectedMonth);
 
   const handleExport = async () => {
     setExporting(true);
@@ -143,16 +140,86 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
     <>
       {/* The macro plan, in one small box: where the plan stands, the month selector, the chosen month. */}
       {custom ? (
-        <Reveal index={0}>
-          <CustomPlanSummary kind={kind} own={custom.own} startedAt={plan.generatedAt} now={now} onUpdate={custom.onUpdate} />
-        </Reveal>
+        <>
+          <Reveal index={0}>
+            <CustomPlanSummary kind={kind} own={custom.own} startedAt={plan.generatedAt} now={now} onUpdate={custom.onUpdate} />
+          </Reveal>
+      {notice ? <View style={styles.section}>{notice}</View> : null}
+
+      {/* The week: the heart of the page, under its heading with the month's PDF on the right. */}
+      <Reveal index={1} style={styles.section}>
+        <View style={styles.weekHead}>
+          <ThemedText style={styles.weekHeading} accessibilityRole="header">
+            {kind === 'training' ? 'Il tuo piano di allenamento' : 'Il tuo piano alimentare'}
+          </ThemedText>
+          {unlocked ? (
+            <Pressable
+              onPress={() => setDownloadOpen(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
+              style={({ pressed }) => [styles.weekDownload, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Icon name="download" size={18} color={theme.text} />
+            </Pressable>
+          ) : null}
+        </View>
+        {unlocked ? (
+          <View style={styles.stack}>
+            <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+            <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
+              {renderDay(selectedMonth, selectedWeekday)}
+            </Animated.View>
+            {footer}
+          </View>
+        ) : (
+          <Animated.View key={`locked-${selectedMonth}`} entering={FadeInDown.duration(340)} style={styles.locked}>
+            <View style={styles.lockedIcon}>
+              <Icon name="lock" size={24} color={theme.text} />
+            </View>
+            <ThemedText style={styles.lockedTitle}>{needsCheckin ? 'Fai il check-in per sbloccare' : 'Ancora da sbloccare'}</ThemedText>
+            <ThemedText style={[styles.infoText, styles.center]} themeColor="textSecondary">
+              {needsCheckin ? `Il Mese ${selectedMonth - 1} è finito: il check-in sblocca e adatta il Mese ${selectedMonth}.` : `Si sblocca al termine del Mese ${selectedMonth - 1}.`}
+            </ThemedText>
+            {needsCheckin ? <PrimaryButton label="Fai il check-in" onPress={onCheckin} style={{ marginTop: Spacing.two }} /> : null}
+          </Animated.View>
+        )}
+      </Reveal>
+
+        </>
       ) : (
+        <>
       <Reveal index={0}>
-        <FlatCard radius={Radius.medium} style={styles.box}>
-          {/* The chosen month: its name on top, the month's plan as the headline, its four weeks filling up under it.
-              Tapping it opens what the month is and aims at; "Il piano" opens the whole plan, month by month. */}
+        <FlatCard radius={Radius.large} style={styles.box}>
+          {/* The macro plan: its name, and the button that opens the whole plan month by month. */}
+          <View style={styles.headRow}>
+            <View style={styles.flex}>
+              <ThemedText style={styles.planTitle} numberOfLines={1} accessibilityRole="header">
+                {title}
+              </ThemedText>
+              <ThemedText style={styles.planMeta} themeColor="textSecondary" numberOfLines={1}>
+                {`Piano di ${total} ${total === 1 ? 'mese' : 'mesi'}`}
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={() => {
+                hapticSelection();
+                setJourneyOpen(true);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Panoramica del piano: tutti i mesi"
+              style={({ pressed }) => [styles.roundButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+            >
+              <Icon name="folder" size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <View style={[styles.rule, { backgroundColor: theme.border }]} />
+
+          {/* The month being lived: "Piano del mese", its PDF on the right; tapping the title opens what the month is. */}
           <View>
-            <Animated.View key={`month-${selectedMonth}`} entering={FadeInDown.duration(320)} style={styles.monthHead}>
+            <Animated.View key={`month-${selectedMonth}`} entering={FadeInDown.duration(320)} style={styles.headRow}>
               <Pressable
                 onPress={() => {
                   hapticSelection();
@@ -161,39 +228,31 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: monthInfoOpen }}
-                accessibilityLabel={`${monthName}, Mese ${selectedMonth} di ${total}: ${month.title}. Dettagli`}
-                style={({ pressed }) => [styles.monthMain, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityLabel={`Piano del mese: ${month.title}. Dettagli`}
+                style={({ pressed }) => [styles.flex, styles.titleLine, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <ThemedText style={[styles.monthEyebrow, { color: isCurrent ? theme.accent : theme.textSecondary }]} numberOfLines={1}>
-                  {`${monthName.toUpperCase()}  ·  MESE ${selectedMonth} DI ${total}${monthSub ? `  ·  ${monthSub.toUpperCase()}` : ''}`}
+                <ThemedText style={[styles.monthTitle, styles.shrink]} numberOfLines={1}>
+                  {isCurrent ? 'Piano del mese' : month.title.replace(/^Mese \d+ · /, '')}
                 </ThemedText>
-                <View style={styles.titleLine}>
-                  <ThemedText style={[styles.monthTitle, styles.shrink]} numberOfLines={2}>
-                    {month.title}
-                  </ThemedText>
-                  <View style={{ transform: [{ rotate: monthInfoOpen ? '180deg' : '0deg' }] }}>
-                    <Icon name="chevronDown" size={16} color={theme.textTertiary} />
-                  </View>
-                </View>
-                <View style={styles.weeksBar}>
-                  <MonthWeeksProgress bare daysElapsed={Math.round(monthProgress(plan, selectedMonth).fraction * 30)} />
+                <View style={{ transform: [{ rotate: monthInfoOpen ? '180deg' : '0deg' }] }}>
+                  <Icon name="chevronDown" size={16} color={theme.textTertiary} />
                 </View>
               </Pressable>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setJourneyOpen(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Il piano: tutti i mesi"
-                style={({ pressed }) => [styles.planButton, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
-              >
-                <View style={[styles.planButtonIcon, { backgroundColor: theme.text }]}>
-                  <Icon name="folder" size={21} color={theme.background} />
-                </View>
-              </Pressable>
+              {unlocked ? (
+                <Pressable
+                  onPress={() => setDownloadOpen(true)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
+                  style={({ pressed }) => [styles.roundButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+                >
+                  <Icon name="download" size={18} color={theme.text} />
+                </Pressable>
+              ) : null}
             </Animated.View>
-
+            <View style={styles.weeksBar}>
+              <MonthWeeksProgress daysElapsed={Math.round(monthProgress(plan, selectedMonth).fraction * 30)} />
+            </View>
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
                 {/* The month at a glance, shown with its description. */}
               {monthSummary && unlocked ? (
@@ -283,51 +342,42 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               </ThemedText>
             </Pressable>
           )}
+
+          {notice}
+
+          {/* The week, inside the same box: the day selector, then that day's meals or workouts. */}
+          {unlocked ? (
+            <InsetCardContext.Provider value>
+              <View style={styles.stack}>
+                <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+                <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
+                  {renderDay(selectedMonth, selectedWeekday)}
+                </Animated.View>
+              </View>
+            </InsetCardContext.Provider>
+          ) : (
+            <Animated.View key={`locked-${selectedMonth}`} entering={FadeInDown.duration(340)} style={styles.locked}>
+              <View style={styles.lockedIcon}>
+                <Icon name="lock" size={24} color={theme.text} />
+              </View>
+              <ThemedText style={styles.lockedTitle}>{needsCheckin ? 'Fai il check-in per sbloccare' : 'Ancora da sbloccare'}</ThemedText>
+              <ThemedText style={[styles.infoText, styles.center]} themeColor="textSecondary">
+                {needsCheckin ? `Il Mese ${selectedMonth - 1} è finito: il check-in sblocca e adatta il Mese ${selectedMonth}.` : `Si sblocca al termine del Mese ${selectedMonth - 1}.`}
+              </ThemedText>
+              {needsCheckin ? <PrimaryButton label="Fai il check-in" onPress={onCheckin} style={{ marginTop: Spacing.two }} /> : null}
+            </Animated.View>
+          )}
         </FlatCard>
       </Reveal>
+
+      {unlocked && footer ? (
+        <Reveal index={1} style={styles.section}>
+          {footer}
+        </Reveal>
+      ) : null}
+
+        </>
       )}
-
-      {notice ? <View style={styles.section}>{notice}</View> : null}
-
-      {/* The week: the heart of the page, under its heading with the month's PDF on the right. */}
-      <Reveal index={1} style={styles.section}>
-        <View style={styles.weekHead}>
-          <ThemedText style={styles.weekHeading} accessibilityRole="header">
-            {kind === 'training' ? 'Il tuo piano di allenamento' : 'Il tuo piano alimentare'}
-          </ThemedText>
-          {unlocked ? (
-            <Pressable
-              onPress={() => setDownloadOpen(true)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
-              style={({ pressed }) => [styles.weekDownload, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.5 : 1 }]}
-            >
-              <Icon name="download" size={18} color={theme.text} />
-            </Pressable>
-          ) : null}
-        </View>
-        {unlocked ? (
-          <View style={styles.stack}>
-            <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
-            <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
-              {renderDay(selectedMonth, selectedWeekday)}
-            </Animated.View>
-            {footer}
-          </View>
-        ) : (
-          <Animated.View key={`locked-${selectedMonth}`} entering={FadeInDown.duration(340)} style={styles.locked}>
-            <View style={styles.lockedIcon}>
-              <Icon name="lock" size={24} color={theme.text} />
-            </View>
-            <ThemedText style={styles.lockedTitle}>{needsCheckin ? 'Fai il check-in per sbloccare' : 'Ancora da sbloccare'}</ThemedText>
-            <ThemedText style={[styles.infoText, styles.center]} themeColor="textSecondary">
-              {needsCheckin ? `Il Mese ${selectedMonth - 1} è finito: il check-in sblocca e adatta il Mese ${selectedMonth}.` : `Si sblocca al termine del Mese ${selectedMonth - 1}.`}
-            </ThemedText>
-            {needsCheckin ? <PrimaryButton label="Fai il check-in" onPress={onCheckin} style={{ marginTop: Spacing.two }} /> : null}
-          </Animated.View>
-        )}
-      </Reveal>
 
       <PlanJourneySheet
         visible={journeyOpen}
@@ -428,7 +478,12 @@ const styles = StyleSheet.create({
   stack: { gap: 12 },
   section: { marginTop: 16 },
   center: { textAlign: 'center' },
-  box: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16, gap: 14 },
+  box: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 16, gap: 16 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  planTitle: { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.6 },
+  planMeta: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  rule: { height: StyleSheet.hairlineWidth, marginHorizontal: -16 },
+  roundButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   caption: { fontSize: 13, lineHeight: 18 },
   captionStrong: { fontWeight: '700' },
   info: { gap: 8, paddingTop: 12 },
@@ -436,10 +491,10 @@ const styles = StyleSheet.create({
   monthHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   monthMain: { flex: 1, minWidth: 0 },
   monthEyebrow: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },
-  monthTitle: { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.6 },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  monthTitle: { fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   shrink: { flexShrink: 1 },
-  weeksBar: { marginTop: 12 },
+  weeksBar: { marginTop: 14 },
   planButton: { paddingTop: 2 },
   planButtonIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   weekHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
