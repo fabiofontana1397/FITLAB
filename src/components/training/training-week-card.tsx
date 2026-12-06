@@ -22,7 +22,7 @@ export type TrainingWeekCardProps = {
 };
 
 /** The Figma "Calendario settimanale": one card, seven columns of weekday,
- * date and a marker — on workout days a tappable minimal dumbbell (orange
+ * date and a marker — on workout days a tappable filled dumbbell (orange
  * when the session is done, full ink when it is today, grey otherwise),
  * on rest days a non-interactive moon. */
 export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayComplete, onToggleDayComplete, dayType }: TrainingWeekCardProps) {
@@ -59,12 +59,7 @@ export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayC
                   accessibilityState={{ checked: complete }}
                   accessibilityLabel={complete ? 'Allenamento fatto' : 'Segna allenamento come fatto'}
                   style={styles.marker}>
-                  <Icon
-                    name="dumbbellLine"
-                    size={17}
-                    strokeWidth={complete ? 2.2 : 1.6}
-                    color={complete ? theme.accent : today ? theme.text : theme.textTertiary}
-                  />
+                  <Icon name="dumbbellFill" size={18} color={complete ? theme.accent : today ? theme.text : theme.textTertiary} />
                 </Pressable>
               ) : type === 'rest' ? (
                 <View style={styles.marker} accessibilityLabel="Giorno di riposo">
