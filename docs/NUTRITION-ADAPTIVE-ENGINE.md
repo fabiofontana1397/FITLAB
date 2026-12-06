@@ -139,7 +139,7 @@ Valgono per **ogni mese di ogni versione** del piano: `computeTargets` li applic
 - **Surplus** massimo del 15% e comunque non più di 500 kcal.
 - **Tetto individuale**: il target giornaliero non supera mai il metabolismo basale × 2,0 (il PAL "molto attivo" dei valori di riferimento EFSA per l'energia, EFSA Journal 2013;11(1):3005), salvo che il dispendio stimato dal modello sia già più alto (lavoro molto fisico): allora il tetto è il surplus massimo su quel dispendio.
 - **Soglia individuale**: il maggiore tra il minimo per sesso (1200 / 1500 / 1350 kcal) e il 90% del metabolismo basale.
-- **Grassi** non sotto 0,6 g/kg né sotto il 20% delle calorie. **Proteine** tra 1,2 e 2,4 g/kg di peso di riferimento. **Carboidrati**: avviso sotto i 100 g.
+- **Grassi** non sotto 0,6 g/kg né sotto il 20% delle calorie. **Proteine** tra 1,2 e 2,4 g/kg di peso di riferimento; obiettivo per goal: 2,2 g/kg massa muscolare e dimagrimento, 2,0 forza, 1,8 mantenimento, 1,5 endurance, 1,4 salute generale; mai oltre il 30% delle calorie. **Carboidrati**: avviso sotto i 100 g.
 - **Tolleranza di deriva (2%)**: un target che supera di poco un limite solo perché il modello si è spostato (nuovo peso, nuova stima) non viene ricalcolato. Le decisioni non usano la tolleranza: un taglio non supera mai il limite.
 - Un passo che supera un limite viene **bloccato o ridotto, con il motivo** (R20).
 
