@@ -1,12 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -74,7 +67,7 @@ export function RulerPicker({
   const theme = useTheme();
   const horizontal = axis === 'horizontal';
   const gap = TICK_GAP[axis];
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [viewport, setViewport] = useState(0);
   const count = Math.max(1, Math.round((max - min) / step) + 1);
 

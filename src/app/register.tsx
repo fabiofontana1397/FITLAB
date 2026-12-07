@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, type TextInput } from 'react-native';
+import { Pressable, StyleSheet, type TextInput, type TextInputInstance } from 'react-native';
 
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthShell } from '@/components/auth/auth-shell';
@@ -25,7 +25,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   // Same as Supabase Auth's minimum_password_length (8, see supabase/config.toml).
   const passwordOk = password.length >= 8;

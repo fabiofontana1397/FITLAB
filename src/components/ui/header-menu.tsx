@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle, type ViewInstance } from 'react-native';
 import Animated, { Easing, interpolate, runOnJS, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { GlassLens, LiquidGlass, LiquidGlassButton, NATIVE_GLASS } from '@/components/glass/liquid-glass';
@@ -42,7 +42,7 @@ const ITEMS: Item[] = [
  */
 export function HeaderMenu({ size = 40 }: { size?: number }) {
   const theme = useTheme();
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<ViewInstance>(null);
   const { width: windowWidth } = useWindowDimensions();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [open, setOpen] = useState(false);

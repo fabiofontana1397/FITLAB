@@ -1,7 +1,7 @@
 import { dayForWeek, weekOfMonth } from '@/lib/planning/training/week';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
 import { openPopup } from '@/lib/open-popup';
 import { PressableScale } from '@/components/motion/pressable-scale';
@@ -138,7 +138,7 @@ function PlanTraining() {
   const showMissed = !viewingPast && missedWorkouts.length > 0;
 
   // Picking a day starts the list at that day: back to the top, where the week is.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const selectDate = (date: string) => {
     setSelectedDate(date);
     scrollRef.current?.scrollTo({ y: 0, animated: true });

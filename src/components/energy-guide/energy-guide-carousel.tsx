@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { CalorieComparisonChart } from '@/components/energy-guide/calorie-comparison-chart';
@@ -79,7 +79,7 @@ export function EnergyGuideCarousel({
   const [pagerHeight, setPagerHeight] = useState(0);
   const [pageHeights, setPageHeights] = useState<number[]>(() => pages.map(() => 0));
   const compact = pagerHeight > 0 && pagerHeight < COMPACT_BELOW;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [visited, setVisited] = useState<boolean[]>(() => pages.map((_, i) => i === 0));

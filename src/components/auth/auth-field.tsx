@@ -1,5 +1,5 @@
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type TextInput, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInput, type TextInputProps, type TextInputInstance } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppTextInput } from '@/components/ui/app-text';
@@ -25,7 +25,7 @@ export type AuthFieldProps = Omit<TextInputProps, 'style' | 'secureTextEntry'> &
  * inline error, an optional live requirement tick and a show/hide toggle on passwords. It is a plain controlled
  * TextInput underneath, so the screens keep owning value and validation.
  */
-export const AuthField = forwardRef<TextInput, AuthFieldProps>(function AuthField({ label, secure, error, hint, check, onFocus, onBlur, placeholder, ...rest }, ref) {
+export const AuthField = forwardRef<TextInputInstance, AuthFieldProps>(function AuthField({ label, secure, error, hint, check, onFocus, onBlur, placeholder, ...rest }, ref) {
   const theme = useTheme();
   const t = useT();
   // Without an outline the field needs its fill to stand out: white on the light page, the raised grey on the dark one.

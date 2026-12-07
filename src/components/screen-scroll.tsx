@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, forwardRef, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps, type ScrollViewInstance } from 'react-native';
 import Animated, {
   interpolate,
   runOnJS,
@@ -62,7 +62,7 @@ export function washColorAt(top: string, middle: string, bottom: string, t: numb
   return bottom;
 }
 
-export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function ScreenScroll(
+export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(function ScreenScroll(
   { children, contentContainerStyle, reveal = false, header, headerAccessory, topSurface, topSurfaceGradient, heroHeight, pinned, pinnedProgress, scrollOffset, onLayout, enterOnMount: enterOnMountProp, active: activeProp, ...rest },
   ref
 ) {

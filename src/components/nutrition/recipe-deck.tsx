@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
@@ -215,7 +215,7 @@ type ChipBox = { x: number; w: number };
 const FilterChips = memo(function FilterChips({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [boxes, setBoxes] = useState<(ChipBox | null)[]>(() => FILTERS.map(() => null));
   const [viewport, setViewport] = useState(0);
   const index = filterIndex(value);

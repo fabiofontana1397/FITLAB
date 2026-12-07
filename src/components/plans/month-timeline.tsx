@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -264,7 +264,7 @@ export type MonthPathProps = {
 export function MonthPath({ months, current, selected, onSelect, labels, fractionOf }: MonthPathProps) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const scrollX = useRef(0);
   const currentIdx = Math.max(0, months.indexOf(current));
   const weeksLink = Math.max(60, width - 2 * PATH_SLOT - PEEK);

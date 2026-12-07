@@ -115,7 +115,7 @@ export default function ChatScreen() {
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             renderItem={({ item }) => <Bubble message={item} />}
             // Only the AI disclosure stays: the generic wellbeing line is gone from every page.
-            ListHeaderComponent={AI_COACH_ENABLED ? <HealthNotice variant="ai" style={styles.notice} /> : null}
+            ListHeaderComponent={AI_COACH_ENABLED ? <HealthNotice variant="ai" style={styles.notice} /> : undefined}
           />
 
           {messages.length <= 1 ? (

@@ -154,6 +154,7 @@ function TabButton({
   isFocused,
   onPressIn,
   onPressOut,
+  ref,
   ...props
 }: TabTriggerSlotProps & { label: string; icon: IconName }) {
   const theme = useTheme();
@@ -196,6 +197,8 @@ function TabButton({
   return (
     <AnimatedPressable
       {...props}
+      // expo-router types the trigger's ref as a View's; the Pressable is a host view all the same.
+      ref={ref as never}
       onPressIn={(e) => {
         pressed.value = withSpring(1, SpringPressIn);
         if (!isFocused) hapticSelection();
