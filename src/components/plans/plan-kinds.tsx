@@ -14,7 +14,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useUserContext } from '@/hooks/use-user-context';
 import { CountUpText } from '@/components/energy-guide/count-up-text';
 import { bmr } from '@/domain/energy';
-import { dietMonthObjective } from '@/lib/planning/diet-objective';
+import { dietMonthAheadObjective, dietMonthObjective } from '@/lib/planning/diet-objective';
+import { currentMonthIndex } from '@/lib/planning/plan-progress';
 import type { Goal } from '@/lib/mock/types';
 import {
   DIET_GOAL_COPY,
@@ -218,10 +219,14 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
   const trainingPlan = usePlanStore((s) => s.trainingPlan);
   const trainingWeekOf = (monthIndex: number) => (trainingPlan?.months.find((m) => m.monthIndex === monthIndex) ?? trainingPlan?.months[0])?.weeklySplit ?? null;
   /** The month's objective from its own numbers (balance, protein g/kg, carbs on/off), so it never disagrees with them. */
-  const objectiveOf = (monthIndex: number) => dietMonthObjective(monthOf(monthIndex), ctx, trainingWeekOf(monthIndex));
+  // A month still to come shows no numbers: its calories and macros are only set by the check-in before it.
+  const isAhead = (monthIndex: number) => plan.source !== 'custom' && monthIndex > currentMonthIndex(plan);
+  const objectiveOf = (monthIndex: number) =>
+    isAhead(monthIndex) ? dietMonthAheadObjective(goal) : dietMonthObjective(monthOf(monthIndex), ctx, trainingWeekOf(monthIndex));
 
   /** The month at a glance: basal metabolism, then the daily calories — split into training and rest days when they differ. */
   const monthSummary = (monthIndex: number): MonthSummaryItem[] => {
+    if (isAhead(monthIndex)) return [];
     const m = monthOf(monthIndex);
     const avg = (days: typeof m.weeklySplit) => Math.round(days.reduce((sum, d) => sum + (d.calorieTarget ?? m.calorieTarget), 0) / days.length);
     const on = m.weeklySplit.filter((d) => d.isTrainingDay);
