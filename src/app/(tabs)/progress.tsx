@@ -174,22 +174,17 @@ export default function ProgressScreen() {
     <ScreenScroll
       reveal
       contentContainerStyle={styles.page}
-      header={
-        <>
-          <TabHeader title="Progressi" />
-          {/* Fixed under the title, as in Allenamento and Nutrizione. */}
-          <View style={styles.tabs}>
-            <SegmentedControl
-              options={[
-                { value: 'peso', label: 'Peso' },
-                { value: 'misure', label: 'Misure' },
-                { value: 'foto', label: 'Foto' },
-              ]}
-              value={tab}
-              onChange={(v) => setTab(v as 'peso' | 'misure' | 'foto')}
-            />
-          </View>
-        </>
+      header={<TabHeader title="Progressi" />}
+      headerAccessory={
+        <SegmentedControl
+          options={[
+            { value: 'peso', label: 'Peso' },
+            { value: 'misure', label: 'Misure' },
+            { value: 'foto', label: 'Foto' },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v as 'peso' | 'misure' | 'foto')}
+        />
       }>
 
       {tab === 'peso' ? (
@@ -588,10 +583,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
     fontWeight: '700',
-  },
-  tabs: {
-    marginTop: -4,
-    marginBottom: 10,
   },
   chartBlock: {
     marginHorizontal: -4,

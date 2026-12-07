@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, interpolate, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, interpolate, runOnJS, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { LiquidGlassButton } from '@/components/glass/liquid-glass';
+import { GlassLens, LiquidGlass, LiquidGlassButton, NATIVE_GLASS } from '@/components/glass/liquid-glass';
+import { FadeLayer } from '@/components/motion/fade-chain';
 import { GlassSurface } from '@/components/glass/glass-surface';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -126,9 +127,11 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
   const originX = PANEL_WIDTH - (anchor?.buttonWidth ?? 40) / 2;
   const panelStyle = useAnimatedStyle(() => {
     const p = progress.value;
-    if (reduceMotion) return { opacity: p, transform: [{ scale: 1 }] };
+    // Over native glass the panel is never faded (iOS draws no glass under an opacity below 1): the glass comes in
+    // with its own transition while the panel grows.
+    if (reduceMotion) return { opacity: NATIVE_GLASS ? 1 : p, transform: [{ scale: NATIVE_GLASS ? interpolate(p, [0, 1], [0.92, 1]) : 1 }] };
     return {
-      opacity: interpolate(p, [0, 0.12], [0, 1], 'clamp'),
+      opacity: NATIVE_GLASS ? 1 : interpolate(p, [0, 0.12], [0, 1], 'clamp'),
       transform: [
         { scaleY: interpolate(p, [0, 0.55, 1], [0.04, 1, 1], 'clamp') },
         { scaleX: interpolate(p, [0, 0.4, 1], [0.12, 0.26, 1], 'clamp') },
@@ -136,7 +139,8 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
     };
   });
   // The rows only show once the panel is nearly full size, so the text is never seen squeezed.
-  const contentStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0.6, 1], [0, 1], 'clamp') }));
+  const contentOpacity = useDerivedValue(() => interpolate(progress.value, [0.6, 1], [0, 1], 'clamp'));
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   if (!anchor) return null;
@@ -152,16 +156,12 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
           { top: anchor.top, right: anchor.right, transformOrigin: `${originX}px 0px` },
           panelStyle,
         ]}>
-        <GlassSurface
-          level="overlay"
-          radius={Radius.large}
-          style={[styles.panel, !isDark && styles.panelFillLight, isDark && { backgroundColor: theme.surfacePopup }]}>
+        {NATIVE_GLASS ? (
+          // The OS's own Liquid Glass, like the button the panel comes out of.
+          <LiquidGlass radius={Radius.large} style={styles.panel}>
           <Animated.View style={contentStyle}>
-            <Pressable
-              onPress={() => go('/profile')}
-              accessibilityRole="button"
-              accessibilityLabel="Profilo"
-              style={({ pressed }) => [styles.profileRow, pressed && { backgroundColor: theme.backgroundSelected }]}>
+            <FadeLayer opacity={contentOpacity}>
+            <MenuRow onPress={() => go('/profile')} accessibilityLabel="Profilo" style={styles.profileRow}>
               <View style={[styles.avatar, { backgroundColor: theme.accentSoft }]}>
                 {avatarUri ? (
                   <Image source={{ uri: avatarUri }} style={styles.avatarImage} contentFit="cover" />
@@ -180,27 +180,95 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
                 </ThemedText>
               </View>
               <Icon name="chevronRight" size={15} color={theme.textTertiary} />
-            </Pressable>
+            </MenuRow>
 
             <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
             {ITEMS.map((item) => (
-              <Pressable
-                key={item.label}
-                onPress={() => go(item.href)}
-                accessibilityRole="button"
-                accessibilityLabel={item.label}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundSelected }]}>
+              <MenuRow key={item.label} onPress={() => go(item.href)} accessibilityLabel={item.label} style={styles.row}>
                 <Icon name={item.icon} size={20} color={theme.text} />
                 <ThemedText type="default" style={styles.rowLabel}>
                   {item.label}
                 </ThemedText>
-              </Pressable>
+              </MenuRow>
             ))}
+            </FadeLayer>
           </Animated.View>
-        </GlassSurface>
+          </LiquidGlass>
+        ) : (
+          <GlassSurface
+            level="overlay"
+            radius={Radius.large}
+            style={[styles.panel, !isDark && styles.panelFillLight, isDark && { backgroundColor: theme.surfacePopup }]}>
+          <Animated.View style={contentStyle}>
+            <FadeLayer opacity={contentOpacity}>
+            <MenuRow onPress={() => go('/profile')} accessibilityLabel="Profilo" style={styles.profileRow}>
+              <View style={[styles.avatar, { backgroundColor: theme.accentSoft }]}>
+                {avatarUri ? (
+                  <Image source={{ uri: avatarUri }} style={styles.avatarImage} contentFit="cover" />
+                ) : (
+                  <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                    {name.charAt(0).toUpperCase() || '?'}
+                  </ThemedText>
+                )}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {name || 'Profilo'}
+                </ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                  Profilo e questionario
+                </ThemedText>
+              </View>
+              <Icon name="chevronRight" size={15} color={theme.textTertiary} />
+            </MenuRow>
+
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+            {ITEMS.map((item) => (
+              <MenuRow key={item.label} onPress={() => go(item.href)} accessibilityLabel={item.label} style={styles.row}>
+                <Icon name={item.icon} size={20} color={theme.text} />
+                <ThemedText type="default" style={styles.rowLabel}>
+                  {item.label}
+                </ThemedText>
+              </MenuRow>
+            ))}
+            </FadeLayer>
+          </Animated.View>
+          </GlassSurface>
+        )}
       </Animated.View>
     </Modal>
+  );
+}
+
+/** A row of the menu. Pressed, it lights up with a lens of the system glass where iOS 26 provides it (as the rows of
+ * the system's own menus do), with the plain selected fill elsewhere. */
+function MenuRow({
+  onPress,
+  accessibilityLabel,
+  style,
+  children,
+}: {
+  onPress: () => void;
+  accessibilityLabel: string;
+  style: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [style, !NATIVE_GLASS && pressed && { backgroundColor: theme.backgroundSelected }]}>
+      {({ pressed }) => (
+        <>
+          {NATIVE_GLASS ? <GlassLens active={pressed} radius={Radius.small} /> : null}
+          {children}
+        </>
+      )}
+    </Pressable>
   );
 }
 

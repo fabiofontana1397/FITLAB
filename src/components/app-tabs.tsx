@@ -16,7 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
+import { GlassLens, LiquidGlass, NATIVE_GLASS, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringIconPop, SpringPressIn, SpringPressOut, TimingTap } from '@/constants/motion';
@@ -181,6 +181,11 @@ function TabButton({
     opacity: focus.value,
     transform: [{ scaleX: 0.7 + focus.value * 0.3 }, { scaleY: 0.85 + focus.value * 0.15 }],
   }));
+  // The native glass lens only grows into place: its appearing is the glass's own animated transition, since iOS
+  // draws no glass under an opacity below 1.
+  const lensStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: 0.85 + focus.value * 0.15 }, { scaleY: 0.92 + focus.value * 0.08 }],
+  }));
 
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.08 }],
@@ -204,7 +209,13 @@ function TabButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
       style={[styles.tabButton, buttonStyle]}>
-      <Animated.View style={[styles.focusPill, liquidLensStyle(isDark), pillStyle]} />
+      {NATIVE_GLASS ? (
+        <Animated.View style={[styles.focusPill, lensStyle]}>
+          <GlassLens active={!!isFocused} radius={TAB_HEIGHT / 2} />
+        </Animated.View>
+      ) : (
+        <Animated.View style={[styles.focusPill, liquidLensStyle(isDark), pillStyle]} />
+      )}
       <Animated.View style={[styles.tabContent, contentStyle]}>
         <Animated.View style={iconStyle}>
           <Icon name={icon} size={22} color={color} />

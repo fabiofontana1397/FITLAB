@@ -35,6 +35,9 @@ export type LiquidGlassProps = {
   interactive?: boolean;
   /** The soft drop shadow that lifts the glass off the page. */
   floating?: boolean;
+  /** False hides the glass (natively by switching its style to 'none', animated, never through opacity — iOS stops
+   * drawing glass under an opacity below 1). Used by lenses that come and go: the selected tab, a pressed row. */
+  active?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -66,6 +69,7 @@ export function LiquidGlass({
   tintColor,
   interactive = false,
   floating = true,
+  active = true,
   style,
   children,
   onLayout,
@@ -91,6 +95,7 @@ export function LiquidGlass({
         radius={radius}
         tintColor={tintColor}
         interactive={interactive}
+        active={active}
         scheme={scheme}
         outerStyle={outerStyle}
         contentStyle={contentStyle}
@@ -103,10 +108,10 @@ export function LiquidGlass({
   return (
     <View
       onLayout={onLayout}
-      style={[{ borderRadius: radius }, floating ? { boxShadow: DROP_SHADOW[scheme] } : null, outerStyle]}>
+      style={[{ borderRadius: radius }, floating && active ? { boxShadow: DROP_SHADOW[scheme] } : null, outerStyle]}>
       {/* The shadow lives on the outer node and the clipping on this layer,
           so the rounded clip can't cut the shadow off on native. */}
-      <View style={[StyleSheet.absoluteFill, styles.layer, { borderRadius: radius, overflow: 'hidden' }]}>
+      <View style={[StyleSheet.absoluteFill, styles.layer, { borderRadius: radius, overflow: 'hidden', opacity: active ? 1 : 0 }]}>
         <BlurView
           intensity={BLUR_INTENSITY[variant]}
           tint={scheme}
@@ -131,7 +136,7 @@ export function LiquidGlass({
 
 /** The OS's own Liquid Glass (iOS 26+): checked once, at load. Both checks, as expo-glass-effect asks — some iOS 26
  * builds report the design as available without the API behind it. */
-const NATIVE_GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+export const NATIVE_GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Native glass always uses the system's regular style (the tab bar's too, as before): 'clear' over this app's
  * near-black pages reads as no glass at all. Faded in natively rather than through opacity. */
@@ -148,6 +153,7 @@ function NativeGlass({
   radius,
   tintColor,
   interactive,
+  active,
   scheme,
   outerStyle,
   contentStyle,
@@ -157,6 +163,7 @@ function NativeGlass({
   radius: number;
   tintColor?: string;
   interactive: boolean;
+  active: boolean;
   scheme: 'light' | 'dark';
   outerStyle: Record<string, unknown>;
   contentStyle: Record<string, unknown>;
@@ -180,7 +187,7 @@ function NativeGlass({
       setArmed(false);
     };
   }, [ready]);
-  const on = ready && armed;
+  const on = ready && armed && active;
 
   return (
     <GlassView
@@ -196,6 +203,16 @@ function NativeGlass({
       <View style={[styles.content, contentStyle]}>{children}</View>
     </GlassView>
   );
+}
+
+/**
+ * The lens that marks a choice on a glass control — the selected tab, the segmented control's thumb, a pressed menu
+ * row — drawn the way iOS 26 draws it: a second, interactive piece of the system's Liquid Glass set into the bar,
+ * which appears and disappears with the system's own animated transition. Only where native glass exists; callers
+ * keep `liquidLensStyle` for the simulated material elsewhere. Its parent may move and scale it, never fade it.
+ */
+export function GlassLens({ active, radius, style }: { active: boolean; radius: number; style?: StyleProp<ViewStyle> }) {
+  return <LiquidGlass active={active} radius={radius} interactive floating={false} style={[StyleSheet.absoluteFill, style]} />;
 }
 
 /** A brighter glass lens set into a LiquidGlass surface: the selected tab's
