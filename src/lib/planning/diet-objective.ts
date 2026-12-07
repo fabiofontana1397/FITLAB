@@ -57,3 +57,17 @@ export function dietMonthObjective(
 
   return `${energy} ${proteinText}; ${fatsText}; ${carbsText}.`;
 }
+
+/** What a month still to come says instead of numbers: its calories and macros are set by the check-in before it. */
+const AHEAD: Record<UserContext['goal'], string> = {
+  loseFat: 'Il deficit si adatta ai tuoi progressi',
+  gainMuscle: 'Le calorie salgono man mano che il corpo si abitua al surplus',
+  gainStrength: 'Le calorie seguono i carichi e i tuoi progressi',
+  maintainImprove: 'Le calorie seguono i tuoi progressi',
+  improveEndurance: 'Le calorie seguono il volume di allenamento e i tuoi progressi',
+  generalHealth: 'Le calorie seguono i tuoi progressi',
+};
+
+export function dietMonthAheadObjective(goal: UserContext['goal']): string {
+  return `${AHEAD[goal] ?? AHEAD.generalHealth}: calorie e macro di questo mese si definiscono con il check-in di fine mese precedente.`;
+}
