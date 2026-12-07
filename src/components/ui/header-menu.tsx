@@ -12,7 +12,8 @@ import { Radius, Spacing } from '@/constants/theme';
 import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import { hapticSoft, hapticTap } from '@/lib/haptics';
+import { hapticSoft, hapticTap, hapticWarning } from '@/lib/haptics';
+import { useAuthStore } from '@/store/auth-store';
 import { useUserStore } from '@/store/user-store';
 
 const PANEL_WIDTH = 252;
@@ -24,6 +25,9 @@ type Anchor = { top: number; right: number; buttonWidth: number };
 
 type Item = { icon: IconName; label: string; href: Href };
 
+/** The menu's last row signs out rather than opening a page. */
+const LOGOUT = 'logout' as const;
+
 const MENU_PATHS: string[] = ['/profile', '/notification-settings', '/settings'];
 
 const ITEMS: Item[] = [
@@ -33,7 +37,7 @@ const ITEMS: Item[] = [
 
 /**
  * The top-right menu of every main page: a round glass button with three thin
- * bars that opens a small panel under it — Profilo, Notifiche, Impostazioni.
+ * bars that opens a small panel under it — Profilo, Notifiche, Impostazioni and, last, Esci.
  *
  * The panel comes out of the button with a genie motion: it first pours down as
  * a narrow stream from the button, then widens to full size, and is drawn back
@@ -89,13 +93,17 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
   const progress = useSharedValue(0);
-  const pending = useRef<Href | null>(null);
+  const pending = useRef<Href | typeof LOGOUT | null>(null);
   const pathname = usePathname();
 
   const finishClose = useCallback(() => {
     setMounted(false);
     const next = pending.current;
     pending.current = null;
+    if (next === LOGOUT) {
+      void useAuthStore.getState().logout().then(() => router.replace('/welcome'));
+      return;
+    }
     if (!next || next === pathname) return;
     // From one menu page to another the new one takes its place, so Indietro always goes back to the tab.
     if (MENU_PATHS.includes(pathname)) router.replace(next);
@@ -114,8 +122,9 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
     });
   }, [visible, mounted, reduceMotion, progress, finishClose]);
 
-  const go = (href: Href) => {
-    hapticTap();
+  const go = (href: Href | typeof LOGOUT) => {
+    if (href === LOGOUT) hapticWarning();
+    else hapticTap();
     // The panel goes back into the button first, then the page opens.
     pending.current = href;
     onClose();
@@ -197,6 +206,19 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
                 </ThemedText>
               </Pressable>
             ))}
+
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+            <Pressable
+              onPress={() => go(LOGOUT)}
+              accessibilityRole="button"
+              accessibilityLabel="Esci"
+              style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundSelected }]}>
+              <Icon name="logout" size={20} color={theme.danger} />
+              <ThemedText type="default" style={[styles.rowLabel, { color: theme.danger }]}>
+                Esci
+              </ThemedText>
+            </Pressable>
           </Animated.View>
         </GlassSurface>
       </Animated.View>

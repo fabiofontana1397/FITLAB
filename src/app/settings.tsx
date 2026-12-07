@@ -44,12 +44,6 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const handleLogout = async () => {
-    hapticWarning();
-    await logout();
-    router.replace('/welcome');
-  };
-
   const openDoc = (doc: LegalDocId) => router.push({ pathname: '/legal', params: { doc } });
 
   const handleDelete = async () => {
@@ -94,7 +88,6 @@ export default function SettingsScreen() {
       </ListGroup>
 
       <ListGroup footer="FITLAB · v0.1.0 prototype" insetSeparators>
-        <ListRow icon="logout" title="Esci" destructive iconTint={theme.backgroundElement} onPress={handleLogout} />
         <ListRow
           icon="trash"
           title="Elimina account"
