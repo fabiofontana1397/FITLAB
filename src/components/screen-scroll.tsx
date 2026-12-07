@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, forwardRef, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps, type ScrollViewInstance } from 'react-native';
 import Animated, {
   interpolate,
   runOnJS,
@@ -30,6 +30,14 @@ const TOP_FADE_SCROLL = 24;
 export const HEADER_FADE_HEIGHT = 18;
 /** …and the list's own top padding in that mode (the header already ends with its margin). */
 export const HEADER_LIST_TOP = 4;
+/** With a `headerAccessory`: how much higher the scroll region starts, so the fade sits right under the logo row
+ * (the header ends with a 14 pt margin; the region then starts 4 pt under the row). */
+const ACCESSORY_LIFT = 10;
+/** …where the accessory floats in the region, and the space it keeps under it before the list starts. */
+const ACCESSORY_TOP = 6;
+const ACCESSORY_BELOW = 10;
+/** The accessory's height until it has measured itself (a segmented control). */
+const ACCESSORY_ESTIMATE = 44;
 
 function hexRgb(hex: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -54,8 +62,8 @@ export function washColorAt(top: string, middle: string, bottom: string, t: numb
   return bottom;
 }
 
-export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function ScreenScroll(
-  { children, contentContainerStyle, reveal = false, header, topSurface, topSurfaceGradient, heroHeight, pinned, pinnedProgress, scrollOffset, onLayout, enterOnMount: enterOnMountProp, active: activeProp, ...rest },
+export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(function ScreenScroll(
+  { children, contentContainerStyle, reveal = false, header, headerAccessory, topSurface, topSurfaceGradient, heroHeight, pinned, pinnedProgress, scrollOffset, onLayout, enterOnMount: enterOnMountProp, active: activeProp, ...rest },
   ref
 ) {
   // Behind a switch (ModePages) the page's state comes from there, so the page itself is never redrawn by a switch.
@@ -197,6 +205,8 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
   // With a fixed header the list scrolls in the region below it and dissolves
   // under it: the fade sits at the region's top, in the wash's colour at that height.
   const [rootHeight, setRootHeight] = useState(0);
+  const [accessoryHeight, setAccessoryHeight] = useState(ACCESSORY_ESTIMATE);
+  const floating = Boolean(header && headerAccessory);
   const [regionTop, setRegionTop] = useState(0);
   const headerFadeColor = isLight && rootHeight > 0 ? washColorAt(theme.washTop, theme.background, theme.washBottom, regionTop / rootHeight) : theme.background;
 
@@ -211,7 +221,7 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
         />
       ) : null}
       {header ? (
-        <View style={[styles.fixedHeader, topSurface ? { backgroundColor: topSurface, zIndex: 2 } : null, { paddingTop: insets.top + Platform.select({ web: Spacing.five, default: Spacing.two }) }]}>
+        <View style={[styles.fixedHeader, topSurface ? { backgroundColor: topSurface, zIndex: 2 } : null, floating ? { marginBottom: -ACCESSORY_LIFT } : null, { paddingTop: insets.top + Platform.select({ web: Spacing.five, default: Spacing.two }) }]}>
           <View style={styles.headerInner}>{header}</View>
         </View>
       ) : null}
@@ -238,7 +248,11 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
             style={[
               styles.inner,
               {
-                paddingTop: header ? HEADER_LIST_TOP : insets.top + Platform.select({ web: Spacing.five, default: Spacing.two }),
+                paddingTop: floating
+                  ? ACCESSORY_TOP + accessoryHeight + ACCESSORY_BELOW + HEADER_LIST_TOP
+                  : header
+                    ? HEADER_LIST_TOP
+                    : insets.top + Platform.select({ web: Spacing.five, default: Spacing.two }),
                 paddingBottom: BottomTabInset + Spacing.six,
               },
               contentContainerStyle,
@@ -255,6 +269,20 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
         <Animated.View testID="screen-top-fade" style={[styles.topFade, { height: HEADER_FADE_HEIGHT, pointerEvents: 'none' }, topFadeStyle]}>
           <LinearGradient colors={[headerFadeColor, `${headerFadeColor}00`]} style={StyleSheet.absoluteFill} />
         </Animated.View>
+      ) : null}
+      {/* Selectors floating over the list (Piani, Progressi): the page scrolls on under their glass, which is the
+          point of glass, and only dissolves at the fade above them, right under the logo row. */}
+      {floating ? (
+        <View testID="screen-header-accessory" style={[styles.accessory, { pointerEvents: 'box-none' }]}>
+          <View
+            style={styles.headerInner}
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              if (h > 0) setAccessoryHeight(h);
+            }}>
+            {headerAccessory}
+          </View>
+        </View>
       ) : null}
       {shrink && topSurfaceGradient ? (
         <>
@@ -307,6 +335,9 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
 type ScreenScrollProps = ScrollViewProps & {
   /** Pinned above the list, which scrolls (and fades out) under it: the page's top bar. */
   header?: ReactNode;
+  /** With a `header`: controls that float over the top of the list (the page's selectors) instead of sitting in
+   * the fixed header, so the content scrolls on under their glass; the fade moves up, right under the header. */
+  headerAccessory?: ReactNode;
   /** Stagger the top-level sections in on first paint and reveal the ones
    * below the fold as they scroll into view (see the note on `content`). */
   reveal?: boolean;
@@ -391,6 +422,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: Layout.screenGutter,
     paddingTop: HEADER_LIST_TOP,
+  },
+  accessory: {
+    position: 'absolute',
+    top: ACCESSORY_TOP,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 3,
   },
   topFade: {
     position: 'absolute',

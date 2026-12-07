@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { SheetGrabber } from '@/components/ui/sheet-grabber';
@@ -22,6 +22,9 @@ type ScrollRegistry = {
   /** A control that scrolls on its own (a time wheel, the weight ruler): a drag that starts on it is never a dismiss. */
   block: (id: string, gesture: NativeGesture | null) => void;
 };
+/** The builder-API native gesture (`Gesture.Native()`): Gesture Handler 3 gave the plain `NativeGesture` name to its
+ * new hook API, which this file does not use. */
+type NativeGesture = ReturnType<typeof Gesture.Native>;
 const ScrollRegistryContext = createContext<ScrollRegistry | null>(null);
 
 /**

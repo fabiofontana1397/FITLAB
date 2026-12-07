@@ -1,5 +1,5 @@
 import { Children, forwardRef, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, type StyleProp, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text, TextInput, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type TextInputInstance, type TextInstance } from 'react-native';
 
 import { SYSTEM_FONT_FAMILY, systemFontWeight } from '@/constants/fonts';
 import { toEnglish } from '@/lib/i18n/auto';
@@ -31,7 +31,7 @@ export function withAppFont(style: StyleProp<TextStyle>, defaultWeight?: TextSty
 
 /** RN Text that renders in the system font. ThemedText builds on it; use it directly
  * where there is no theme styling to apply (chart labels, etc.). */
-export const AppText = forwardRef<Text, TextProps>(function AppText({ style, children, ...rest }, ref) {
+export const AppText = forwardRef<TextInstance, TextProps>(function AppText({ style, children, ...rest }, ref) {
   const english = useAppStore((s) => s.language) === 'en';
   return (
     <Text ref={ref} style={withAppFont(style)} {...rest}>
@@ -41,7 +41,7 @@ export const AppText = forwardRef<Text, TextProps>(function AppText({ style, chi
 });
 
 /** RN TextInput that renders in the system font. */
-export const AppTextInput = forwardRef<TextInput, TextInputProps>(function AppTextInput({ style, placeholder, ...rest }, ref) {
+export const AppTextInput = forwardRef<TextInputInstance, TextInputProps>(function AppTextInput({ style, placeholder, ...rest }, ref) {
   const english = useAppStore((s) => s.language) === 'en';
   return <TextInput ref={ref} style={withAppFont(style, '500')} placeholder={english && placeholder ? toEnglish(placeholder) : placeholder} {...rest} />;
 });

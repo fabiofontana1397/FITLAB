@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { TimingQuick } from '@/constants/motion';
 import { HorizontalScrollDefaults } from '@/constants/scroll';
-import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
+import { GlassLens, LiquidGlass, NATIVE_GLASS, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -67,7 +67,14 @@ export function SegmentedControl<T extends string>({
   const content = (
     <LiquidGlass radius={Radius.pill} style={styles.track}>
       {activeWidth != null && (
-        <Animated.View style={[styles.indicator, liquidLensStyle(isDark), indicatorStyle]} />
+        NATIVE_GLASS ? (
+          // The thumb is a piece of the system glass sliding along the track, as in iOS 26's own segmented control.
+          <Animated.View style={[styles.indicator, indicatorStyle]}>
+            <GlassLens active radius={Radius.pill} />
+          </Animated.View>
+        ) : (
+          <Animated.View style={[styles.indicator, liquidLensStyle(isDark), indicatorStyle]} />
+        )
       )}
       {options.map((option) => {
         const active = option.value === value;

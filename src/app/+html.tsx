@@ -1,4 +1,4 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
 import { PageBackground } from '@/constants/page-background';
@@ -34,8 +34,11 @@ html,body{background-color:${PageBackground.light}}
 `;
 
 export default function Root({ children }: PropsWithChildren) {
+  // Since SDK 58 the root renders the nodes Expo Router hands it — the app's script and style tags among them:
+  // without them the exported page is the launch logo and nothing else.
+  const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
-    <html lang="it">
+    <html {...htmlAttributes} lang="it">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
@@ -59,8 +62,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content={PageBackground.dark} media="(prefers-color-scheme: dark)" />
         <ScrollViewStyleReset />
         <style id="page-background" dangerouslySetInnerHTML={{ __html: PAGE_BACKGROUND_CSS }} />
+        {headNodes}
       </head>
-      <body>
+      <body {...bodyAttributes}>
         {/* The logo from the very first frame, before any JS has loaded: the Home Screen web app has no native
             splash. The whole opening is the CSS above (compositor-only, so it stays smooth while the app boots);
             LaunchOverlay (components/motion/launch-overlay.tsx) adds `out` when the app is ready and then removes
@@ -72,6 +76,7 @@ export default function Root({ children }: PropsWithChildren) {
           </picture>
         </div>
         {children}
+        {bodyNodes}
       </body>
     </html>
   );

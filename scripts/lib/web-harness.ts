@@ -12,6 +12,8 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
+import { CONSENT_ITEMS, LEGAL_VERSION } from '../../src/lib/legal/content';
+
 // Playwright is resolved at runtime (it is not a dependency), so its types are not available here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Browser = any;
@@ -76,6 +78,10 @@ export async function openApp(browser: Browser, base: string, { reducedMotion = 
     const url = route.request().url();
     if (url.includes('/auth/v1/user')) return route.fulfill({ json: USER });
     if (url.includes('/auth/v1/')) return route.fulfill({ json: SESSION });
+    // The consent gate (app/_layout.tsx): the test account has accepted the current legal texts.
+    if (url.includes('/rest/v1/user_consents')) {
+      return route.fulfill({ json: CONSENT_ITEMS.map((c) => ({ kind: c.id, version: LEGAL_VERSION, granted: true, created_at: '2026-01-01T00:00:00Z' })) });
+    }
     const single = (route.request().headers()['accept'] ?? '').includes('vnd.pgrst.object');
     return route.fulfill({ json: single ? null : [], status: single ? 406 : 200 });
   });
