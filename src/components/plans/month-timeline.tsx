@@ -226,7 +226,7 @@ function WeekSegment({ index, fill, running, bare, delay = 0 }: { index: number;
         </Animated.View>
       </View>
       {bare ? null : (
-        <ThemedText style={[styles.weekLabel, { color: running ? theme.text : theme.textTertiary, fontWeight: running ? '600' : '500' }]} numberOfLines={1}>
+        <ThemedText style={[styles.weekLabel, { color: running ? theme.text : fill >= 1 ? theme.textSecondary : theme.textTertiary, fontWeight: running ? '700' : '500' }]} numberOfLines={1}>
           {`Sett. ${index + 1}`}
         </ThemedText>
       )}
@@ -401,11 +401,11 @@ const styles = StyleSheet.create({
   markRipple: { position: 'absolute', borderWidth: 1.25 },
   markNumber: { fontSize: 13, lineHeight: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   weeks: { flexDirection: 'row', gap: 5 },
-  week: { flex: 1, minWidth: 0, gap: 6 },
+  week: { flex: 1, minWidth: 0, gap: 7 },
   weekTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   weekFill: { height: '100%', borderRadius: 3, overflow: 'hidden' },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: SHIMMER },
-  weekLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.1 },
+  weekLabel: { fontSize: 12, lineHeight: 15, letterSpacing: 0.1, textAlign: 'center' },
   weekTrackBare: { height: 6, borderRadius: 3 },
   pathFrame: {},
   pathItem: { flexDirection: 'row', alignItems: 'flex-start' },
