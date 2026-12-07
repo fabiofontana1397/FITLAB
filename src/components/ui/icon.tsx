@@ -197,6 +197,8 @@ const ICONS = {
 
 /** Glyphs no icon set draws well, drawn here as filled silhouettes in a 24-pt box like the MCI ones. */
 const CUSTOM_ICONS = {
+  // A filled horizontal dumbbell like iOS's dumbbell.fill: tall inner plates, short outer plates, thin bar.
+  dumbbellFill: 'M2.8 8.5h0a1.3 1.3 0 0 1 1.3 1.3v4.4a1.3 1.3 0 0 1 -1.3 1.3h-0a1.3 1.3 0 0 1 -1.3 -1.3v-4.4a1.3 1.3 0 0 1 1.3 -1.3zM6.2 6h0a1.4 1.4 0 0 1 1.4 1.4v9.2a1.4 1.4 0 0 1 -1.4 1.4h-0a1.4 1.4 0 0 1 -1.4 -1.4v-9.2a1.4 1.4 0 0 1 1.4 -1.4zM7.8 10.9h8.4a0.6 0.6 0 0 1 0.6 0.6v1a0.6 0.6 0 0 1 -0.6 0.6h-8.4a0.6 0.6 0 0 1 -0.6 -0.6v-1a0.6 0.6 0 0 1 0.6 -0.6zM17.8 6h0a1.4 1.4 0 0 1 1.4 1.4v9.2a1.4 1.4 0 0 1 -1.4 1.4h-0a1.4 1.4 0 0 1 -1.4 -1.4v-9.2a1.4 1.4 0 0 1 1.4 -1.4zM21.2 8.5h0a1.3 1.3 0 0 1 1.3 1.3v4.4a1.3 1.3 0 0 1 -1.3 1.3h-0a1.3 1.3 0 0 1 -1.3 -1.3v-4.4a1.3 1.3 0 0 1 1.3 -1.3z',
   // A stylized leg seen from the side, knee slightly bent, foot forward (the "Gambe" workout).
   leg: 'M6 1h7.5c.9 3.2 1.6 6.3 1.5 9.5-.1 2.8-1.6 5.4-2.3 8.4 2 .5 4.4.9 6.1 1.5 1.2.5 1.1 2.2-.3 2.2H10.6c-.9 0-1.3-.7-1.1-1.6.3-1.1.5-2.1.3-3.1-.3-1.6-1.3-3-.9-4.8.2-1 .9-1.9 1.6-2.6C9.4 7.6 7.4 4.4 6 1z',
   // A filled folder like iOS's folder.fill: the back with its tab, then the front panel slightly flared, split by a gap.
