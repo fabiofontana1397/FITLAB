@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { GlassPopup } from '@/components/glass/glass-popup';
@@ -108,7 +108,7 @@ const CLOSE_MS = 160;
  * Choosing FitLab from another source brings the app's plan back; the others open their screen. Editing the plan in use
  * stays in its own box below ("Modifica programma", the pencil of the targets).
  */
-export function PlanSourceBanner({ kind }: { kind: Kind }) {
+export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens already unfolded (from Home's "Crea il tuo piano"). */ initialOpen?: boolean }) {
   const theme = useTheme();
   const copy = COPY[kind];
   const answers = useOnboardingStore((s) => s.answers);
@@ -119,6 +119,12 @@ export function PlanSourceBanner({ kind }: { kind: Kind }) {
   const restoreDiet = usePlanStore((s) => s.restoreGeneratedDiet);
   const neverRequested = usePlanNeverRequested(kind);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Unfold a beat after the page has come in, so the opening reads as an invitation.
+  useEffect(() => {
+    if (!initialOpen) return;
+    const t = setTimeout(() => setMenuOpen(true), 450);
+    return () => clearTimeout(t);
+  }, [initialOpen]);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 

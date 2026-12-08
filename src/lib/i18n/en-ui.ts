@@ -4,6 +4,10 @@
  * Content (food, exercise and recipe names, texts the plan engine writes) stays in Italian for now.
  */
 export const EN_EXACT: Record<string, string> = {
+  "Il tuo piano ti aspetta": "Your plan is waiting",
+  "Calorie e pasti su misura per il tuo obiettivo": "Calories and meals tailored to your goal",
+  "Una scheda costruita su di te, che evolve ogni mese": "A programme built around you that evolves every month",
+  "In pausa: serve il parere di un professionista": "Paused: a professional's advice is needed",
   "gennaio": "January",
   "Gennaio": "January",
   "febbraio": "February",
@@ -1307,6 +1311,11 @@ export const EN_EXACT: Record<string, string> = {
 };
 
 export const EN_PATTERNS: Record<string, string> = {
+  "Mese {0} di {1}": "Month {0} of {1}",
+  "Piano di {0}": "{0} plan",
+  "Settimana {0} di {1}": "Week {0} of {1}",
+  "Settimana {0}": "Week {0}",
+  "Iniziata il {0}": "Started {0}",
   "Ciao {0}": "Hi {0}",
   "{0} sezioni": "{0} sections",
   "Mese {0} · {1}": "Month {0} · {1}",

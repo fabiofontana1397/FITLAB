@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -36,6 +36,23 @@ export default function PlansScreen() {
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
   const [kind, setKind] = useState<PlanKind>('diet');
+  // From Home's plan tiles: open on that plan and, for "Crea il tuo piano", with the ways to have one unfolded.
+  const params = useLocalSearchParams<{ kind?: string; choose?: string }>();
+  const [choose, setChoose] = useState<{ kind: PlanKind; n: number } | null>(null);
+  const incoming = params.kind === 'diet' || params.kind === 'training' ? `${params.kind}|${params.choose ?? ''}` : undefined;
+  const [seenParams, setSeenParams] = useState<string | undefined>(undefined);
+  if (incoming !== seenParams) {
+    setSeenParams(incoming);
+    if (incoming) {
+      const k = params.kind as PlanKind;
+      setKind(k);
+      setChoose(params.choose === '1' ? (c) => ({ kind: k, n: (c?.n ?? 0) + 1 }) : null);
+    }
+  }
+  // Read once: cleared so the same tap from Home works again next time.
+  useEffect(() => {
+    if (params.kind) router.setParams({ kind: undefined, choose: undefined });
+  }, [params.kind, params.choose]);
 
   useEnsurePlan('training');
   useEnsurePlan('diet');
@@ -76,14 +93,17 @@ export default function PlansScreen() {
                 { value: 'training', label: 'Allenamento' },
               ]}
               value={kind}
-              onChange={(v) => setKind(v as PlanKind)}
+              onChange={(v) => {
+                setChoose(null);
+                setKind(v as PlanKind);
+              }}
             />
           </View>
         </>
       }>
       {/* The three ways to have the plan (FitLab, loaded, built by the person), the one in use highlighted. */}
       <View style={styles.banner}>
-        <PlanSourceBanner kind={kind} />
+        <PlanSourceBanner key={`${kind}-${choose?.n ?? 0}`} kind={kind} initialOpen={choose?.kind === kind} />
       </View>
 
       {kind === 'training' && trainingPlan ? (
