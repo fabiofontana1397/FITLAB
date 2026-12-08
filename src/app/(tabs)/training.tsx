@@ -1,6 +1,6 @@
 import { dayForWeek, weekOfMonth } from '@/lib/planning/training/week';
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { openPopup } from '@/lib/open-popup';
@@ -73,6 +73,16 @@ function PlanTraining() {
   const viewedWeekDates = useMemo(() => currentWeekDates(new Date(addDaysISO(today, weekOffset * 7))), [today, weekOffset]);
 
   useEnsurePlan('training');
+
+  // "Avvia" on the iPhone widget opens /training?start=<date>: today's session starts at once. The link is
+  // consumed (params cleared), so a reload doesn't start it again.
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  useEffect(() => {
+    if (!start) return;
+    router.setParams({ start: undefined });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off command from the URL, not derived state
+    if (start === today || start === 'today') setSessionDate(today);
+  }, [start, today]);
 
   const monthIndex = trainingPlan ? currentMonthIndex(trainingPlan) : 1;
   const currentMonth = trainingPlan?.months.find((m) => m.monthIndex === monthIndex);

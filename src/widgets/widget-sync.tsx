@@ -8,6 +8,7 @@ import { useUserContext } from '@/hooks/use-user-context';
 import { sumActivityKcalForDate, useWeeklyEnergy } from '@/hooks/use-weekly-energy';
 import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { weekOfMonth } from '@/lib/planning/training/week';
 import { useActivityLogStore } from '@/store/activity-log-store';
 import { useAppStore } from '@/store/app-store';
 import { useAuthStore } from '@/store/auth-store';
@@ -18,6 +19,7 @@ import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store'
 import { useUserStore } from '@/store/user-store';
 import CalorieWidget from '@/widgets/calorie-widget';
 import { buildCalorieWidgetProps } from '@/widgets/calorie-widget-snapshot';
+import { dayWorkout, nextMeal } from '@/widgets/widget-extras';
 import { isWidgetOnForAccount, publishWidgetTimeline, type WidgetEntry } from '@/widgets/widget-publish';
 import { CALORIE_WIDGET_OFF } from '@/widgets/calorie-widget-types';
 
@@ -105,20 +107,47 @@ export function WidgetSync() {
       const loggedKcal = sumActivityKcalForDate(activityEntries, today);
       const totals = sumMacros(nutritionEntries.filter((e) => e.date === today));
 
-      const propsAt = (hours: number) =>
-        buildCalorieWidgetProps({
-          eatenKcal: totals.kcal,
-          burnedKcal: dayEnergy(ctx, planDay, completion, loggedKcal, {
-            calibration: health.calibration,
-            measured: health.measuredFor(today),
-            elapsedHours: hours,
-          }).total,
-          dailyGoalKcal: weeklyGoalKcal / 7,
-          plannedEatenKcal: calorieTargetFor(today),
-          dayComplete: false,
-          eaten: totals,
-          targets: macroTargetsFor(today),
+      // The other widget styles (Scriptable's Parameter): the day's session and the diet's next meal.
+      const trainingDayFor = (date: string) => trainingMonth?.weeklySplit[planIndexFor(date, swaps)] ?? null;
+      const workoutFor = (date: string, doneCount: number) => {
+        let nextTitle: string | null = null;
+        for (let i = 1; i <= 7 && !nextTitle; i++) {
+          const d = trainingDayFor(addDaysISO(date, i));
+          if (d && d.type !== 'rest') nextTitle = i === 1 ? `domani, ${d.title}` : d.title;
+        }
+        return dayWorkout({
+          date,
+          planDay: trainingDayFor(date),
+          week: trainingPlan && trainingMonth ? weekOfMonth(trainingPlan, trainingMonth.monthIndex, date) : 1,
+          doneCount,
+          nextTitle,
+          hasPlan: trainingMonth != null,
         });
+      };
+      const todayWorkout = workoutFor(today, done);
+      const trackedSlots = [...new Set(nutritionEntries.filter((e) => e.date === today).map((e) => e.slot as string))];
+
+      const propsAt = (hours: number) => {
+        const burnedKcal = dayEnergy(ctx, planDay, completion, loggedKcal, {
+          calibration: health.calibration,
+          measured: health.measuredFor(today),
+          elapsedHours: hours,
+        }).total;
+        return {
+          ...buildCalorieWidgetProps({
+            eatenKcal: totals.kcal,
+            burnedKcal,
+            dailyGoalKcal: weeklyGoalKcal / 7,
+            plannedEatenKcal: calorieTargetFor(today),
+            dayComplete: false,
+            eaten: totals,
+            targets: macroTargetsFor(today),
+          }),
+          kcal: { eaten: Math.round(totals.kcal), burned: Math.round(burnedKcal), target: Math.round(calorieTargetFor(today)) },
+          workout: todayWorkout,
+          meal: nextMeal({ today: dayDiet(today), tomorrow: dayDiet(tomorrow), hours, trackedSlots }),
+        };
+      };
 
       // Now, then every quarter of an hour until midnight.
       const now = new Date();
@@ -133,15 +162,20 @@ export function WidgetSync() {
       // The new day: nothing logged yet, tomorrow's goal and targets.
       entries.push({
         date: midnight,
-        props: buildCalorieWidgetProps({
-          eatenKcal: 0,
-          burnedKcal: 0,
-          dailyGoalKcal: tomorrowWeeklyGoalKcal / 7,
-          plannedEatenKcal: calorieTargetFor(tomorrow),
-          dayComplete: false,
-          eaten: { protein: 0, carbs: 0, fats: 0 },
-          targets: macroTargetsFor(tomorrow),
-        }),
+        props: {
+          ...buildCalorieWidgetProps({
+            eatenKcal: 0,
+            burnedKcal: 0,
+            dailyGoalKcal: tomorrowWeeklyGoalKcal / 7,
+            plannedEatenKcal: calorieTargetFor(tomorrow),
+            dayComplete: false,
+            eaten: { protein: 0, carbs: 0, fats: 0 },
+            targets: macroTargetsFor(tomorrow),
+          }),
+          kcal: { eaten: 0, burned: 0, target: Math.round(calorieTargetFor(tomorrow)) },
+          workout: workoutFor(tomorrow, 0),
+          meal: nextMeal({ today: dayDiet(tomorrow), tomorrow: dayDiet(addDaysISO(tomorrow, 1)), hours: 0, trackedSlots: [] }),
+        },
       });
     }
 

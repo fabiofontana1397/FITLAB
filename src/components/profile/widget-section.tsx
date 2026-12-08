@@ -98,13 +98,13 @@ export function WidgetSection() {
       insetSeparators
       footer={
         web
-          ? 'Sull’iPhone il widget passa dall’app gratuita Scriptable: copia lo script, incollalo in un nuovo script di Scriptable e scegli quello script nel widget. Lo script contiene il tuo link personale: chi lo ha vede le tue calorie, quindi non condividerlo (se succede, rigenera il link).'
+          ? 'Sull’iPhone il widget passa dall’app gratuita Scriptable: copia lo script, incollalo in un nuovo script di Scriptable e scegli quello script nel widget. Per scegliere cosa mostra, tieni premuto il widget › Modifica widget e in Parameter scrivi bilancio, calorie, macro, allenamento o pasto. Lo script contiene il tuo link personale: chi lo ha vede le tue calorie, quindi non condividerlo (se succede, rigenera il link).'
           : 'Tieni premuto sulla schermata Home o sulla schermata di blocco, tocca Modifica › Aggiungi widget e scegli FITLAB. Si aggiorna appena registri un pasto o un allenamento.'
       }>
       <ListRow
         icon="flame"
         title="Calorie di oggi"
-        subtitle="Bilancio deficit/surplus e macro sull’iPhone."
+        subtitle="Bilancio, calorie, macro, allenamento o prossimo pasto sull’iPhone."
         trailing={<IosSwitch value={widgetEnabled} onValueChange={setWidgetEnabled} />}
       />
       {web && widgetEnabled ? (

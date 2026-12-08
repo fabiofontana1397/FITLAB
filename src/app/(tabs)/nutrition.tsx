@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +8,7 @@ import { openPopup } from '@/lib/open-popup';
 import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
 import { MealCard } from '@/components/nutrition/meal-card';
+import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
 import { HEADER_LIST_TOP, ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
@@ -23,6 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { inMealOrder } from '@/lib/planning/meal-slots';
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import type { PlanMeal } from '@/lib/planning/types';
 import {
   entriesForSlot,
   MEAL_SLOTS,
@@ -33,7 +36,7 @@ import {
 } from '@/store/nutrition-store';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
-import { hapticSelection } from '@/lib/haptics';
+import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
@@ -69,6 +72,7 @@ function CalorieTracking() {
   const currentUser = useUserStore();
   const entries = useNutritionStore((s) => s.entries);
   const removeEntry = useNutritionStore((s) => s.removeEntry);
+  const addEntry = useNutritionStore((s) => s.addEntry);
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const [activeSlot, setActiveSlot] = useState<MealSlot | null>(null);
   const [editingEntry, setEditingEntry] = useState<MealFoodEntry | null>(null);
@@ -76,6 +80,7 @@ function CalorieTracking() {
   const [selectedDate, setSelectedDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [recipeMeal, setRecipeMeal] = useState<PlanMeal | null>(null);
   const theme = useTheme();
   // Every meal opens showing its foods; tapping a meal's header folds it.
   const [foldedSlots, setFoldedSlots] = useState<MealSlot[]>([]);
@@ -119,6 +124,34 @@ function CalorieTracking() {
   // The calorie goal of any day, for the exported PDF: that weekday's plan target, else the profile's.
   const targetFor = (date: string) =>
     currentMonthData?.weeklySplit[isoMondayIndex(date)]?.calorieTarget ?? currentMonthData?.calorieTarget ?? (currentUser.dailyCalorieTarget || null);
+
+  // The iPhone widget's buttons: /nutrition?log=<slot> logs that meal of today's diet as planned (or, for a free
+  // meal or one already started, opens its food search); /nutrition?recipe=<slot> opens its recipe. Each link is
+  // consumed once the plan is loaded (params cleared), so a reload never logs the meal twice.
+  const { log: logParam, recipe: recipeParam } = useLocalSearchParams<{ log?: string; recipe?: string }>();
+  const todayPlanDay = currentMonthData?.weeklySplit[isoMondayIndex(today)];
+  useEffect(() => {
+    if (!logParam && !recipeParam) return;
+    if (!todayPlanDay) return; // the plan is still loading
+    router.setParams({ log: undefined, recipe: undefined });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off command from the URL, not derived state
+    setSelectedDate(today);
+    if (recipeParam) {
+      const meal = todayPlanDay.meals.find((m) => m.slotId === recipeParam);
+      if (meal?.recipe) setRecipeMeal(meal);
+      return;
+    }
+    const slot = logParam as MealSlot;
+    const meal = todayPlanDay.meals.find((m) => m.slotId === slot);
+    const started = entriesForSlot(useNutritionStore.getState().entries, slot, today).length > 0;
+    if (meal && !meal.isFreeMeal && !meal.eatOut && meal.items.length > 0 && !started) {
+      meal.items.forEach((item) => addEntry(slot, item.foodId, item.grams, today));
+      hapticSuccess();
+    } else {
+      setEditingEntry(null);
+      setActiveSlot(slot);
+    }
+  }, [logParam, recipeParam, todayPlanDay, today, addEntry]);
 
   const mealsHeading =
     selectedDate === today
@@ -231,6 +264,8 @@ function CalorieTracking() {
       />
 
       <FoodLogExportPopup visible={exportOpen} onClose={() => setExportOpen(false)} selectedDate={selectedDate} targetFor={targetFor} />
+
+      <MealRecipeSheet meal={recipeMeal} onClose={() => setRecipeMeal(null)} />
 
       <FoodSearchModal
         visible={activeSlot != null}

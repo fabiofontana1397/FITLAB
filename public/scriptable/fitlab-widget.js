@@ -19,19 +19,31 @@ const T = {
   secondary: dyn('#89898A', '#A6A7AD'),
   good: dyn('#14904F', '#5BEA91'),
   warn: dyn('#FF7A00', '#FF7A00'),
+  chip: dyn('#F2F2F5', '#2E2F35'),
+  onGood: dyn('#FFFFFF', '#0B0B0D'),
 };
 // For the drawn images: the same on light and dark.
 const DRAWN = {
   track: new Color('#8E8E93', 0.22),
   goal: new Color('#3DBA72'),
+  burned: new Color('#FF7A00'),
 };
 
 // ─── Link ────────────────────────────────────────────────────────────────────
-// The widget's Parameter: a link (starts with http) or, on the Lock Screen, what the round
-// widget shows: empty = bilancio, P / C / G = that macro's ring.
+// The widget's Parameter (tieni premuto il widget › Modifica widget › Parameter):
+//   bilancio     deficit/surplus e macro (predefinito)
+//   calorie      kcal assunte e bruciate
+//   macro        kcal assunte e macro
+//   allenamento  l'allenamento di oggi, con Avvia
+//   pasto        il prossimo pasto della dieta, con Traccia e Vedi ricetta
+// On the Lock Screen's round widget P / C / G show that macro's ring. A link (starts with
+// http) is also accepted, for a script without the link inside.
 const param = (args.widgetParameter || '').trim();
 const paramLink = /^https?:/i.test(param) ? param : '';
-const mode = paramLink ? '' : param.toUpperCase();
+const words = paramLink ? [] : param.toLowerCase().split(/[\s,;]+/).filter(Boolean);
+const STYLES = ['bilancio', 'calorie', 'macro', 'allenamento', 'pasto'];
+const style = words.find((x) => STYLES.includes(x)) || 'bilancio';
+const mode = (words.find((x) => x === 'p' || x === 'c' || x === 'g') || '').toUpperCase();
 let link = paramLink || LINK || (Keychain.contains(KEY) ? Keychain.get(KEY) : '');
 if (!config.runsInWidget && !link) {
   const a = new Alert();
@@ -70,7 +82,8 @@ const p = data ? data.props : null;
 const family = config.widgetFamily || 'medium';
 const w = new ListWidget();
 w.backgroundColor = T.bg;
-w.url = 'https://fitlab-training.vercel.app/';
+const APP = 'https://fitlab-training.vercel.app';
+w.url = APP + '/';
 w.refreshAfterDate = data && data.refreshAfter ? new Date(data.refreshAfter) : new Date(Date.now() + 15 * 60 * 1000);
 
 const fmt = (n) => Math.round(Math.max(0, n)).toLocaleString('it-IT');
@@ -416,6 +429,379 @@ function lockRectangular(w, p) {
   });
 }
 
+// ─── Other styles ───────────────────────────────────────────────────────────
+// The four proposals besides "bilancio", chosen with the widget's Parameter.
+
+const fmtSigned = (n) => (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('it-IT');
+const clamp01 = (x) => Math.min(1, Math.max(0, x || 0));
+
+/** A full ring (Activity style): track, then progress from the top. */
+function ringImg(f, color, size, thickness) {
+  const W = size * PX;
+  const ctx = canvas(W, W);
+  const w = W * thickness;
+  const r = W / 2 - w / 2 - PX;
+  fill(ctx, arcBand(W / 2, W / 2, r, 0, 360, w), DRAWN.track);
+  const v = clamp01(f);
+  if (v > 0) fill(ctx, arcBand(W / 2, W / 2, r, 0, Math.min(359.5, 360 * v), w), color);
+  return ctx.getImage();
+}
+
+/** A ring with a number and a unit in the middle. */
+function addRingWithValue(parent, f, color, size, value, unit, valueSize) {
+  const box = parent.addStack();
+  box.size = new Size(size, size);
+  box.backgroundImage = ringImg(f, color, size, 0.085);
+  box.layoutVertically();
+  box.addSpacer();
+  centred(box, (r) => addText(r, value, valueSize, T.text, 'bold'));
+  centred(box, (r) => addText(r, unit, Math.max(8, valueSize * 0.45), T.secondary));
+  box.addSpacer();
+  return box;
+}
+
+/** A thin progress bar in a drawn colour. */
+function addProgress(stack, f, color, width, height) {
+  const k = 3;
+  const ctx = canvas(width * k, height * k);
+  const h = height * k;
+  const track = new Path();
+  track.addRoundedRect(new Rect(0, 0, width * k, h), h / 2, h / 2);
+  fill(ctx, track, DRAWN.track);
+  const v = clamp01(f);
+  if (v > 0) {
+    const bar = new Path();
+    bar.addRoundedRect(new Rect(0, 0, Math.max(h, width * k * v), h), h / 2, h / 2);
+    fill(ctx, bar, color);
+  }
+  const img = stack.addImage(ctx.getImage());
+  img.imageSize = new Size(width, height);
+}
+
+/** A pill button that opens `url` (in a small widget the whole widget is the button). */
+function addButton(parent, label, { url, bg, fg, symbol, width, height = 32 }) {
+  const b = parent.addStack();
+  b.backgroundColor = bg;
+  b.cornerRadius = height / 2;
+  b.size = new Size(width || 0, height);
+  b.centerAlignContent();
+  if (url) b.url = url;
+  b.addSpacer();
+  if (symbol) {
+    const img = b.addImage(SFSymbol.named(symbol).image);
+    img.imageSize = new Size(11, 11);
+    img.tintColor = fg;
+    b.addSpacer(5);
+  }
+  addText(b, label, 13, fg, 'bold');
+  b.addSpacer();
+  return b;
+}
+
+/** The logo on the left, a short label on the right. */
+function addHeader(parent, label) {
+  const row = parent.addStack();
+  row.centerAlignContent();
+  addMark(row, 11);
+  row.addSpacer();
+  if (label) addText(row, label, 11, T.secondary, 'medium');
+  return row;
+}
+
+function macroDots(parent, items, size = 11) {
+  const row = parent.addStack();
+  row.centerAlignContent();
+  items.forEach((m, i) => {
+    if (i > 0) row.addSpacer();
+    const dot = row.addText('●');
+    dot.font = Font.systemFont(size * 0.6);
+    dot.textColor = new Color(MACRO_COLORS[m.short]);
+    row.addSpacer(3);
+    addText(row, `${m.short} ${fmt(m.value)}`, size, T.text, 'medium');
+  });
+  return row;
+}
+
+// — 2 · Kcal assunte e bruciate —
+function calorieWidget(k) {
+  const scale = Math.max(k.eaten, k.burned, k.target, 1);
+  const balance = fmtSigned(k.eaten - k.burned);
+  if (family === 'small') {
+    w.setPadding(14, 14, 14, 14);
+    addHeader(w, 'Oggi');
+    w.addSpacer();
+    [
+      ['Assunte', k.eaten, DRAWN.goal],
+      ['Bruciate', k.burned, DRAWN.burned],
+    ].forEach(([label, value, color], i) => {
+      if (i > 0) w.addSpacer(10);
+      addText(w, label, 11, T.secondary);
+      w.addSpacer(2);
+      const v = w.addStack();
+      v.bottomAlignContent();
+      addText(v, fmt(value), 22, T.text, 'bold');
+      v.addSpacer(3);
+      addText(v, 'kcal', 11, T.secondary);
+      w.addSpacer(4);
+      addProgress(w, value / scale, color, 140, 5);
+    });
+    return;
+  }
+  w.setPadding(14, 16, 14, 16);
+  addHeader(w, 'Oggi');
+  w.addSpacer();
+  const row = w.addStack();
+  row.centerAlignContent();
+  const col = (label, value, color) => {
+    const c = row.addStack();
+    c.layoutVertically();
+    addRingWithValue(c, value / scale, color, 92, fmt(value), 'kcal', 18);
+    c.addSpacer(4);
+    centred(c, (r) => addText(r, label, 12, T.text, 'medium'));
+  };
+  row.addSpacer();
+  col('Assunte', k.eaten, DRAWN.goal);
+  row.addSpacer();
+  const mid = row.addStack();
+  mid.layoutVertically();
+  centred(mid, (r) => addText(r, 'Bilancio', 10, T.secondary));
+  centred(mid, (r) => addText(r, balance, 16, T.text, 'bold'));
+  row.addSpacer();
+  col('Bruciate', k.burned, DRAWN.burned);
+  row.addSpacer();
+  w.addSpacer();
+}
+
+// — 3 · Kcal assunte e macro —
+function macroWidget(k) {
+  const f = k.target > 0 ? k.eaten / k.target : 0;
+  if (family === 'small') {
+    w.setPadding(14, 14, 14, 14);
+    addHeader(w, 'Oggi');
+    w.addSpacer();
+    centred(w, (r) => addRingWithValue(r, f, DRAWN.goal, 92, fmt(k.eaten), `/ ${fmt(k.target)} kcal`, 20));
+    w.addSpacer();
+    macroDots(w, p.macros.map((m) => ({ short: m.short, value: m.eaten })), 10);
+    return;
+  }
+  w.setPadding(14, 16, 14, 16);
+  addHeader(w, '');
+  w.addSpacer();
+  const row = w.addStack();
+  row.centerAlignContent();
+  addRingWithValue(row, f, DRAWN.goal, 108, fmt(k.eaten), `/ ${fmt(k.target)} kcal`, 22);
+  row.addSpacer(18);
+  const right = row.addStack();
+  right.layoutVertically();
+  p.macros.forEach((m, i) => {
+    if (i > 0) right.addSpacer(9);
+    const line = right.addStack();
+    addText(line, m.label, 12, T.text, 'medium');
+    line.addSpacer();
+    addText(line, `${fmt(m.eaten)}/${fmt(m.target)} g`, 11, T.secondary);
+    right.addSpacer(4);
+    addBar(right, m, 150, 5);
+  });
+  w.addSpacer();
+}
+
+// — 4 · Allenamento di oggi —
+function workoutWidget(x) {
+  const startUrl = `${APP}/training?start=${x.date}`;
+  const canStart = x.kind === 'workout' && !x.done;
+  const kicker = x.kind === 'rest' || x.kind === 'none' ? 'Oggi' : `Oggi · ${x.detail}`;
+  const action = () => {
+    if (x.kind === 'none') return { label: 'Crea il piano', url: `${APP}/plans`, bg: T.chip, fg: T.text, symbol: 'plus' };
+    if (x.done) return null;
+    if (canStart) return { label: 'Avvia', url: startUrl, bg: new Color('#FF7A00'), fg: Color.white(), symbol: 'play.fill' };
+    return null;
+  };
+  const a = action();
+  w.url = canStart ? startUrl : x.kind === 'none' ? `${APP}/plans` : `${APP}/training`;
+
+  if (family === 'small') {
+    w.setPadding(14, 14, 14, 14);
+    addHeader(w, 'Allenamento');
+    w.addSpacer();
+    addText(w, 'Oggi', 11, T.secondary);
+    const t = addText(w, x.title, 17, T.text, 'bold');
+    t.lineLimit = 2;
+    addText(w, x.detail, 11, T.secondary);
+    w.addSpacer(10);
+    if (a) addButton(w, a.label, { ...a, url: null, width: 142 });
+    else if (x.done) addText(w, '✓ Completato', 13, T.good, 'bold');
+    return;
+  }
+  w.setPadding(14, 16, 14, 16);
+  const row = w.addStack();
+  const left = row.addStack();
+  left.layoutVertically();
+  addHeader(left, '');
+  left.addSpacer(8);
+  addText(left, kicker, 11, T.secondary);
+  addText(left, x.title, 17, T.text, 'bold');
+  if (x.exercises.length > 0) {
+    left.addSpacer(6);
+    x.exercises.forEach((e, i) => {
+      if (i > 0) left.addSpacer(3);
+      const line = left.addStack();
+      line.size = new Size(196, 0);
+      addText(line, e.name, 12, T.text);
+      line.addSpacer(6);
+      addText(line, e.sets, 11, T.secondary);
+    });
+    if (x.more > 0) {
+      left.addSpacer(3);
+      addText(left, `+ altri ${x.more} esercizi`, 11, T.secondary);
+    }
+  } else if (x.kind === 'rest' || x.kind === 'none') {
+    left.addSpacer(2);
+    addText(left, x.detail, 12, T.secondary);
+  }
+  left.addSpacer();
+  row.addSpacer();
+  if (canStart) {
+    const right = row.addStack();
+    right.layoutVertically();
+    right.addSpacer();
+    const b = right.addStack();
+    b.size = new Size(100, 100);
+    b.cornerRadius = 22;
+    b.backgroundColor = new Color('#FF7A00');
+    b.url = startUrl;
+    b.layoutVertically();
+    b.addSpacer();
+    centred(b, (r) => {
+      const img = r.addImage(SFSymbol.named('play.fill').image);
+      img.imageSize = new Size(20, 20);
+      img.tintColor = Color.white();
+    });
+    b.addSpacer(6);
+    centred(b, (r) => addText(r, 'Avvia', 13, Color.white(), 'bold'));
+    centred(b, (r) => addText(r, 'allenamento', 13, Color.white(), 'bold'));
+    b.addSpacer();
+  } else if (a) {
+    const right = row.addStack();
+    right.layoutVertically();
+    right.addSpacer();
+    addButton(right, a.label, { ...a, width: 120 });
+  } else if (x.done) {
+    const right = row.addStack();
+    right.layoutVertically();
+    right.addSpacer();
+    addText(right, '✓ Completato', 13, T.good, 'bold');
+  }
+}
+
+// — 5 · Prossimo pasto della dieta —
+async function mealPhoto(path) {
+  if (!path) return null;
+  try {
+    const req = new Request(APP + path);
+    req.timeoutInterval = 8;
+    return await req.loadImage();
+  } catch (e) {
+    return null;
+  }
+}
+
+function addPhoto(parent, image, size) {
+  if (image) {
+    const img = parent.addImage(image);
+    img.imageSize = new Size(size, size);
+    img.cornerRadius = size / 2;
+    img.applyFillingContentMode();
+    return;
+  }
+  const ph = parent.addStack();
+  ph.size = new Size(size, size);
+  ph.cornerRadius = size / 2;
+  ph.backgroundColor = T.chip;
+  ph.centerAlignContent();
+  const img = ph.addImage(SFSymbol.named('fork.knife').image);
+  img.imageSize = new Size(size * 0.36, size * 0.36);
+  img.tintColor = T.secondary;
+}
+
+async function mealWidget(m) {
+  if (!m) {
+    w.url = `${APP}/plans`;
+    w.setPadding(14, 14, 14, 14);
+    addHeader(w, 'Dieta');
+    w.addSpacer();
+    addText(w, 'Nessuna dieta', 17, T.text, 'bold');
+    addText(w, 'Crea il tuo piano in FITLAB', 11, T.secondary);
+    w.addSpacer(10);
+    addButton(w, 'Crea il piano', { bg: T.chip, fg: T.text, symbol: 'plus', width: family === 'small' ? 142 : 150, url: `${APP}/plans` });
+    return;
+  }
+  const logUrl = `${APP}/nutrition?log=${m.slot}`;
+  const recipeUrl = `${APP}/nutrition?recipe=${m.slot}`;
+  const today = m.when === 'oggi';
+  const when = today ? `${m.label} · ${m.time}` : `Domani · ${m.label}`;
+  const photo = await mealPhoto(m.image);
+  const track = { bg: T.good, fg: T.onGood, symbol: 'plus' };
+  w.url = today ? logUrl : m.hasRecipe ? recipeUrl : `${APP}/nutrition`;
+
+  if (family === 'small') {
+    w.setPadding(14, 14, 14, 14);
+    const top = w.addStack();
+    top.centerAlignContent();
+    addPhoto(top, photo, 40);
+    top.addSpacer();
+    addText(top, when, 11, T.secondary, 'medium');
+    w.addSpacer();
+    const t = addText(w, m.name, 14, T.text, 'bold');
+    t.lineLimit = 2;
+    w.addSpacer(2);
+    addText(w, `${fmt(m.kcal)} kcal`, 11, T.secondary);
+    w.addSpacer(8);
+    if (today) addButton(w, 'Traccia', { ...track, width: 142 });
+    else if (m.hasRecipe) addButton(w, 'Vedi ricetta', { bg: T.chip, fg: T.text, width: 142 });
+    return;
+  }
+  w.setPadding(14, 16, 14, 16);
+  const row = w.addStack();
+  row.centerAlignContent();
+  addPhoto(row, photo, 104);
+  row.addSpacer(16);
+  const right = row.addStack();
+  right.layoutVertically();
+  addText(right, today ? `Prossimo pasto · ${m.label} ${m.time}` : when, 11, T.secondary, 'medium');
+  right.addSpacer(4);
+  const t = addText(right, m.name, 15, T.text, 'bold');
+  t.lineLimit = 2;
+  right.addSpacer(5);
+  const info = right.addStack();
+  info.centerAlignContent();
+  addText(info, `${fmt(m.kcal)} kcal`, 11, T.text, 'bold');
+  info.addSpacer(10);
+  if (m.protein + m.carbs + m.fats > 0) {
+    const d = info.addStack();
+    d.size = new Size(110, 0);
+    macroDots(d, [
+      { short: 'P', value: m.protein },
+      { short: 'C', value: m.carbs },
+      { short: 'G', value: m.fats },
+    ], 10);
+  }
+  right.addSpacer();
+  const buttons = right.addStack();
+  if (today) {
+    addButton(buttons, 'Traccia', { ...track, url: logUrl, width: 96 });
+    buttons.addSpacer(8);
+  }
+  if (m.hasRecipe) addButton(buttons, 'Vedi ricetta', { bg: T.chip, fg: T.text, url: recipeUrl, width: 112 });
+}
+
+/** Lock Screen, wide: the style's content as text, in the Lock Screen's tint. */
+function lockText(lines) {
+  lines.forEach(([str, size, color, weight], i) => {
+    if (i > 0) w.addSpacer(1);
+    addText(w, str, size, color, weight);
+  });
+}
+
 if (problem || !p || p.state === 'off') {
   const msg = problem || 'Widget disattivato: attivalo in FITLAB › Impostazioni › Widget.';
   if (family === 'accessoryInline') {
@@ -437,12 +823,42 @@ if (problem || !p || p.state === 'off') {
   w.backgroundColor = Color.clear();
   const macros = p.macros.map((m) => `${m.short}${fmt(m.eaten)}`).join(' ');
   w.addText(p.state === 'ok' ? `🔥 ${p.value} kcal · ${macros}` : `🔥 Obiettivo ${p.goal}`);
+} else if (family === 'accessoryRectangular' && style === 'allenamento' && p.workout) {
+  w.backgroundColor = Color.clear();
+  const x = p.workout;
+  w.url = x.kind === 'workout' && !x.done ? `${APP}/training?start=${x.date}` : `${APP}/training`;
+  lockText([
+    [x.done ? 'Allenamento · fatto' : 'Allenamento di oggi', 11, L.mid, 'medium'],
+    [x.title, 15, L.on, 'bold'],
+    [x.detail, 12, L.mid],
+  ]);
+} else if (family === 'accessoryRectangular' && style === 'pasto' && p.meal !== undefined) {
+  w.backgroundColor = Color.clear();
+  const m = p.meal;
+  w.url = m && m.when === 'oggi' ? `${APP}/nutrition?log=${m.slot}` : `${APP}/nutrition`;
+  lockText(
+    m
+      ? [
+          [m.when === 'oggi' ? `${m.label} · ${m.time}` : `Domani · ${m.label}`, 11, L.mid, 'medium'],
+          [m.name, 14, L.on, 'bold'],
+          [`${fmt(m.kcal)} kcal · P${fmt(m.protein)} C${fmt(m.carbs)} G${fmt(m.fats)}`, 11, L.mid],
+        ]
+      : [['Dieta', 11, L.mid, 'medium'], ['Nessuna dieta', 14, L.on, 'bold']]
+  );
 } else if (family === 'accessoryCircular') {
   w.backgroundColor = Color.clear();
   lockCircular(w, p);
 } else if (family === 'accessoryRectangular') {
   w.backgroundColor = Color.clear();
   lockRectangular(w, p);
+} else if (style === 'calorie' && p.kcal) {
+  calorieWidget(p.kcal);
+} else if (style === 'macro' && p.kcal) {
+  macroWidget(p.kcal);
+} else if (style === 'allenamento' && p.workout) {
+  workoutWidget(p.workout);
+} else if (style === 'pasto' && p.meal !== undefined) {
+  await mealWidget(p.meal);
 } else if (family === 'small') {
   // The logo sits on its own line at the top; the same room is left free at the bottom, so
   // ring and macros stay in the middle of the widget.
