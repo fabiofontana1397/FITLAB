@@ -1,9 +1,10 @@
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { openPopup } from '@/lib/open-popup';
+import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
 import { MealCard } from '@/components/nutrition/meal-card';
 import { HEADER_LIST_TOP, ScreenScroll } from '@/components/screen-scroll';
@@ -33,15 +34,16 @@ import {
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
 import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
-/** The hero's black: deep black on the light page, a lifted near-black on the black page so it still reads as a box. */
-const HERO_LIGHT = '#111214';
-const HERO_DARK = '#1A1B1F';
-/** "Brace": the hero starts in the black above and glows into FitLab orange at its bottom edge. */
-// Many close stops along an eased curve (dark held at the top, orange building toward the bottom), so the ramp
+/** The hero's top: pure black in both schemes, so the box starts black at the top edge of the screen. */
+const HERO_LIGHT = '#000000';
+const HERO_DARK = '#000000';
+/** "Brace": the hero starts in pure black at the top and glows into FitLab orange at its bottom edge. */
+// Many close stops along an eased curve (black held at the top, orange building toward the bottom), so the ramp
 // has no visible kinks or bands; it runs straight down so the top edge meets the header's black with no seam.
-const HERO_EMBER = ['#141210', '#1C140D', '#28160B', '#36190B', '#4D220D', '#6B2E0F', '#8B3B11', '#B24C15', '#DA6018', '#FF7A1A'] as const;
+const HERO_EMBER = ['#050403', '#0E0A07', '#1C1008', '#2E1609', '#46200C', '#662C0F', '#8A3A11', '#B24C15', '#DA6018', '#FF7A1A'] as const;
 const HERO_EMBER_LOCATIONS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] as const;
 /** Brighter macro colours and a light track, so the rings still read where the hero turns orange. */
 const HERO_RING_TRACK = 'rgba(255,255,255,0.16)';
@@ -49,7 +51,7 @@ const HERO_CALORIE_BAR = '#FF8F2A';
 const HERO_PADDING_TOP = 6;
 
 /** Italian thousands-separated magnitude ("2.254"), hand-rolled for the
- * same reason as Home's: toLocaleString('it-IT') doesn't reliably group on
+ * same reason as Home's: toLocaleString(appLocale()) doesn't reliably group on
  * Hermes / minimal-ICU web builds. */
 function formatKcal(n: number): string {
   return Math.round(Math.abs(n))
@@ -73,6 +75,8 @@ function CalorieTracking() {
   const today = daysAgoISO(0);
   const [selectedDate, setSelectedDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const theme = useTheme();
   // Every meal opens showing its foods; tapping a meal's header folds it.
   const [foldedSlots, setFoldedSlots] = useState<MealSlot[]>([]);
 
@@ -112,10 +116,14 @@ function CalorieTracking() {
       })
     : MEAL_SLOTS;
 
+  // The calorie goal of any day, for the exported PDF: that weekday's plan target, else the profile's.
+  const targetFor = (date: string) =>
+    currentMonthData?.weeklySplit[isoMondayIndex(date)]?.calorieTarget ?? currentMonthData?.calorieTarget ?? (currentUser.dailyCalorieTarget || null);
+
   const mealsHeading =
     selectedDate === today
       ? 'Pasti di oggi'
-      : `Pasti del ${new Date(selectedDate).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
+      : `Pasti del ${new Date(selectedDate).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' })}`;
 
 
   const dayEntries = entries.filter((e) => e.date === selectedDate);
@@ -169,6 +177,17 @@ function CalorieTracking() {
 
       <View style={styles.mealsHeader}>
         <ThemedText style={styles.sectionTitle}>{mealsHeading}</ThemedText>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            openPopup(() => setExportOpen(true));
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Scarica i pasti in PDF"
+          style={({ pressed }) => [styles.downloadButton, { opacity: pressed ? 0.5 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+          <Icon name="download" size={21} color={theme.text} />
+        </Pressable>
       </View>
 
       <View style={styles.mealsList}>
@@ -210,6 +229,8 @@ function CalorieTracking() {
         onSelectDate={setSelectedDate}
         onClose={() => setCalendarOpen(false)}
       />
+
+      <FoodLogExportPopup visible={exportOpen} onClose={() => setExportOpen(false)} selectedDate={selectedDate} targetFor={targetFor} />
 
       <FoodSearchModal
         visible={activeSlot != null}
@@ -504,6 +525,12 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     fontWeight: '700',
     letterSpacing: -0.2,
+  },
+  downloadButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mealsList: {
     gap: 10,

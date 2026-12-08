@@ -35,6 +35,17 @@ export function resolveSchedule(ctx: Pick<UserContext, 'training'>, override?: {
   const t = ctx.training;
   if (!t || (!t.gym && !t.running)) return { gymSlots: [], runSlots: [], isTrainingDay, conflict: null, doubles: 0, conflicts: [] };
 
+  // The person's own week (questionnaire week planner): their days, as they are. A run on a weights day is a double.
+  if (t.weekPlan && override?.availableDays == null) {
+    const w = t.weekPlan;
+    const gymSlots = t.gym ? w.gym : [];
+    const runDays = t.running ? w.running : [];
+    const runSlots = runDays.filter((d) => !gymSlots.includes(d));
+    const doubles = runDays.length - runSlots.length;
+    for (const d of [...gymSlots, ...runSlots, ...w.sport]) isTrainingDay[d] = true;
+    return { gymSlots, runSlots, isTrainingDay, conflict: null, doubles, conflicts: [] };
+  }
+
   // A check-in can change the days the person has: with only gym, the sessions follow the new days.
   const wantedGym = t.gym ? Math.max(override?.availableDays != null && !t.running ? override.availableDays : t.gym.daysPerWeek, 1) : 0;
   const wantedRun = t.running ? Math.max(t.running.daysPerWeek, 1) : 0;

@@ -70,7 +70,7 @@ const p = data ? data.props : null;
 const family = config.widgetFamily || 'medium';
 const w = new ListWidget();
 w.backgroundColor = T.bg;
-w.url = 'https://fitbro-kohl.vercel.app/';
+w.url = 'https://fitlab-training.vercel.app/';
 w.refreshAfterDate = data && data.refreshAfter ? new Date(data.refreshAfter) : new Date(Date.now() + 15 * 60 * 1000);
 
 const fmt = (n) => Math.round(Math.max(0, n)).toLocaleString('it-IT');

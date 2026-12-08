@@ -20,6 +20,7 @@ import {
   type ActivityIntensity,
   type ActivityType,
 } from '@/lib/nutrition/activity-log';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** How far the − and + buttons move the duration, the shortest and longest session, and the quick picks. */
 const DURATION_STEP = 5;
@@ -91,7 +92,7 @@ function LogActivityForm({ weightKg, onClose, onSave }: Omit<LogActivityModalPro
           <View style={styles.hero} accessible accessibilityLabel={`${isValid ? estimatedKcal : 0} kcal bruciate`}>
             <View style={styles.heroNumberRow}>
               <ThemedText style={[styles.kcal, compact && styles.kcalCompact]} numberOfLines={1}>
-                {isValid ? estimatedKcal.toLocaleString('it-IT') : '—'}
+                {isValid ? estimatedKcal.toLocaleString(appLocale()) : '—'}
               </ThemedText>
               <ThemedText style={styles.kcalUnit} themeColor="textTertiary">
                 kcal
@@ -208,7 +209,7 @@ function LogActivityForm({ weightKg, onClose, onSave }: Omit<LogActivityModalPro
           </View>
 
           <PrimaryButton
-            label={isValid ? `Salva · ${estimatedKcal.toLocaleString('it-IT')} kcal` : 'Salva allenamento'}
+            label={isValid ? `Salva · ${estimatedKcal.toLocaleString(appLocale())} kcal` : 'Salva allenamento'}
             icon="check"
             disabled={!isValid}
             onPress={() => {

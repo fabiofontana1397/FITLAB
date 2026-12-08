@@ -62,6 +62,11 @@ export const NEUTRAL_CALIBRATION: PlanCalibration = { calorieAdjustment: 0, sets
 export const MAX_TOTAL_ADJUSTMENT = NUTRITION_PARAMS.calories.maxTotalAdjustment;
 export const MAX_MONTHLY_STEP = NUTRITION_PARAMS.calories.maxMonthlyStep;
 
+/** Muscle-gain goals: calories climb further in a long surplus (see params.calories.bulk*). */
+const isBulkGoal = (goal: string) => goal === 'gainMuscle' || goal === 'gainStrength';
+const maxTotalFor = (bulk: boolean) => (bulk ? NUTRITION_PARAMS.calories.bulkMaxTotalAdjustment : MAX_TOTAL_ADJUSTMENT);
+const maxMonthlyFor = (bulk: boolean) => (bulk ? NUTRITION_PARAMS.calories.bulkMaxMonthlyStep : MAX_MONTHLY_STEP);
+
 export type WeightPoint = { date: string; kg: number };
 
 export type Adherence = {
@@ -76,6 +81,8 @@ export type Adherence = {
 
 /** Every check-in answer the engines read: nutrition (see monitoring.ts) and training follow-ups. */
 export type CheckinSignals = CheckinInput & {
+  /** Self-rated adherence to the training plan this month, 1–10 (read by the training adaptation). */
+  trainingAdherence?: number;
   /** Follow-ups of the training questions: new days per week, requested split, painful areas. */
   newDays?: number;
   split?: 'fullBody' | 'upperLower' | 'pushPullLegs';
@@ -183,11 +190,13 @@ export function applyGuardrails(
   proposal: RecalibrationProposal
 ): PlanCalibration {
   let adjustment = proposal.calorieAdjustment ?? previous.calorieAdjustment;
-  // one month never moves calories by more than MAX_MONTHLY_STEP, and the total stays within ±MAX_TOTAL_ADJUSTMENT
-  adjustment = clamp(adjustment, previous.calorieAdjustment - MAX_MONTHLY_STEP, previous.calorieAdjustment + MAX_MONTHLY_STEP);
-  adjustment = clamp(adjustment, -MAX_TOTAL_ADJUSTMENT, MAX_TOTAL_ADJUSTMENT);
-  // never past the individual limits (deficit / surplus on the best expenditure estimate, individual floor)
-  const limits = calorieLimits(ctx, targets.averageExpenditure + (previous.expenditureOffset ?? 0));
+  // one month never moves calories by more than the monthly step, and the total stays within the total adjustment
+  // (both larger in a muscle-gain phase)
+  const bulk = isBulkGoal(ctx.goal);
+  adjustment = clamp(adjustment, previous.calorieAdjustment - maxMonthlyFor(bulk), previous.calorieAdjustment + maxMonthlyFor(bulk));
+  adjustment = clamp(adjustment, -maxTotalFor(bulk), maxTotalFor(bulk));
+  // never past the individual limits (deficit / surplus on the best expenditure estimate, floor, ceiling)
+  const limits = calorieLimits(ctx, targets.averageExpenditure + (previous.expenditureOffset ?? 0), targets.averageExpenditure);
   const withoutOld = targets.calories - previous.calorieAdjustment;
   if (withoutOld + adjustment < Math.max(limits.min, MIN_CALORIES[ctx.sex])) adjustment = Math.max(limits.min, MIN_CALORIES[ctx.sex]) - withoutOld;
   if (withoutOld + adjustment > limits.max) adjustment = limits.max - withoutOld;
@@ -282,14 +291,16 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     adherenceLevel: adh.level,
     activityChanged: m.activityChange === 'more' || m.activityChange === 'less',
     temporaryEvents: m.events.length,
+    bulk: direction > 0,
   });
-  const limits = calorieLimits(ctx, model.expenditure + tdee.offset);
+  const limits = calorieLimits(ctx, model.expenditure + tdee.offset, model.expenditure);
   const enforced = enforceCalorieLimits(targets.calories, decision.calorieStep, limits, limits.expenditure * P.safety.driftToleranceShare);
   const safety: SafetyCheck[] = [...enforced.checks];
   let adjustment = enforced.value - Math.round(model.base);
-  if (Math.abs(adjustment) > MAX_TOTAL_ADJUSTMENT) {
-    safety.push({ id: 'total', ok: false, blocked: true, message: `Correzione totale sul modello limitata a ±${MAX_TOTAL_ADJUSTMENT} kcal.` });
-    adjustment = clamp(adjustment, -MAX_TOTAL_ADJUSTMENT, MAX_TOTAL_ADJUSTMENT);
+  const maxTotal = maxTotalFor(direction > 0);
+  if (Math.abs(adjustment) > maxTotal) {
+    safety.push({ id: 'total', ok: false, blocked: true, message: `Correzione totale sul modello limitata a ±${maxTotal} kcal.` });
+    adjustment = clamp(adjustment, -maxTotal, maxTotal);
   }
   if (supervision.length > 0) safety.push({ id: 'supervision', ok: false, blocked: true, message: `Aggiustamenti automatici sospesi: ${supervision.join(', ')}.` });
 
@@ -302,6 +313,11 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     const text = effectiveStep === 0 ? `Calorie confermate: ${blocked}` : `Calorie ${effectiveStep > 0 ? '+' : ''}${effectiveStep} kcal al giorno. ${blocked}`;
     decision.interventions.unshift({ kind, text, rule: 'R20 limite di sicurezza' });
     decision.rules.push('R20 limite di sicurezza');
+  }
+  // calories can't go lower (already at the safe deficit) but the weight is stuck: the lever left is daily movement
+  if (supervision.length === 0 && decision.calorieStep < 0 && effectiveStep === 0 && enforced.value === targets.calories && ctx.goal === 'loseFat') {
+    decision.interventions.push({ kind: 'increase_activity', text: 'Sei già al deficit massimo sicuro: le calorie non scendono. Per sbloccare il peso aumenta il movimento quotidiano, circa 2.000 passi in più al giorno rispetto a ora.', rule: 'R21 deficit al limite' });
+    decision.rules.push('R21 deficit al limite: movimento al posto del taglio');
   }
   const lowAdherence = adh.level === 'low';
   const verdict: Verdict = supervision.length > 0 ? 'professional_review' : lowAdherence && weight.classification !== 'insufficient_data' ? 'low_adherence' : weight.classification;
@@ -322,6 +338,21 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
     training.calibration = adaptation.calibration;
     training.changes = adaptation.changes.map((text) => ({ area: 'allenamento' as const, text }));
     training.reasons = adaptation.reasons;
+    // Safety engine: the same conditions that freeze the diet stop the training progression too. Protective
+    // changes (pain areas, shorter sessions, fewer days) stay; nothing that adds load or intensity does.
+    if (supervision.length > 0) {
+      const c = { ...adaptation.calibration };
+      c.supervised = true;
+      c.volumeFactor = Math.min(c.volumeFactor ?? 1, 1);
+      c.groupSets = c.groupSets ? Object.fromEntries(Object.entries(c.groupSets).filter(([, v]) => (v ?? 0) < 0)) : undefined;
+      c.rirShift = Math.max(c.rirShift ?? 0, 1);
+      training.calibration = c;
+      training.changes = [
+        { area: 'allenamento', text: `Scheda in pausa di progressione: con ${supervision.join(', ')} non aumentano carichi, serie né intensità finché un professionista non la rivede. Allenati più lontano dal cedimento (almeno una ripetizione in più in riserva).` },
+        ...training.changes.filter((ch) => !/Progressione normale|aumenta|più serie|\+\d+ serie/i.test(ch.text)),
+      ];
+      training.reasons.push('Allenamento: progressione sospesa per supervisione professionale.');
+    }
   }
 
   const next: PlanCalibration = {
@@ -368,6 +399,8 @@ export function recalibrate(input: RecalibrationInput): RecalibrationResult {
   else if (effectiveStep !== 0) changes.push({ area: 'dieta', text: `Calorie ${effectiveStep > 0 ? '+' : ''}${effectiveStep} kcal al giorno (da ${targets.calories} a ${targets.calories + effectiveStep}).` });
   else changes.push({ area: 'dieta', text: `Calorie confermate a ${targets.calories} kcal${Math.abs(stepShown) >= 5 ? ` (${nextTargets.calories} nel mese prossimo per il diverso allenamento)` : ''}.` });
   for (const i of decision.interventions) {
+    // the training engine shows its own change for time and days: the nutrition engine's note would repeat it
+    if (i.rule.startsWith('R16') && i.text.startsWith('Tempo e giorni')) continue;
     if (i.kind === 'confirm_calories' || i.kind === 'increase_calories' || i.kind === 'decrease_calories' || i.kind === 'request_info' || i.kind === 'professional_review') continue;
     changes.push({ area: i.kind === 'training_signal' ? 'allenamento' : 'dieta', text: i.text });
   }

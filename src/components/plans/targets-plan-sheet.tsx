@@ -14,7 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useUserContext } from '@/hooks/use-user-context';
 import { hapticSelection, hapticSuccess, hapticTap } from '@/lib/haptics';
 import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
-import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { currentMonthIndex, planMonthBounds } from '@/lib/planning/plan-progress';
 import {
   DEFAULT_TRAINING_DAYS,
   dayTargets,
@@ -32,6 +32,7 @@ import {
 } from '@/lib/planning/targets-plan';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** Exit durations of the confirmation popup and of the sheet (TimingExit, 240 ms), with a little slack. */
 const POPUP_EXIT_MS = 200;
@@ -83,7 +84,7 @@ function applyField(d: DayDraft, field: Field, raw: string): DayDraft {
   return next;
 }
 
-const shortDate = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const shortDate = (d: Date) => d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
 
 /**
  * "Crea il tuo piano" (nutrition): how many months, which weekdays are training days, and for each month the
@@ -154,8 +155,10 @@ export function TargetsPlanSheet() {
   const locked = sel + 1 < firstEditable;
   const weightKg = ctx.weightKg > 0 ? ctx.weightKg : undefined;
 
-  const monthStart = (i: number) => new Date(startMs + i * 30 * DAY_MS);
-  const monthRange = (i: number) => `${shortDate(monthStart(i))} – ${shortDate(new Date(monthStart(i + 1).getTime() - DAY_MS))}`;
+  const monthRange = (i: number) => {
+    const { start, end } = planMonthBounds(startMs, i + 1);
+    return `${shortDate(start)} – ${shortDate(new Date(end.getTime() - DAY_MS))}`;
+  };
   const monthName = (i: number, style: 'long' | 'short' = 'long') => planMonthName(startMs, i + 1, style);
   const kindLabel = (k: DayKind) => (k === 'training' ? 'allenamento' : 'riposo');
 
@@ -223,7 +226,7 @@ export function TargetsPlanSheet() {
 
   const targets = toDayTargets(draft);
   const carbsPct = pctOf(targets.carbs, KCAL_PER_G.carbs, targets.calories);
-  const end = new Date(startMs + count * 30 * DAY_MS - DAY_MS);
+  const end = new Date(planMonthBounds(startMs, count).end.getTime() - DAY_MS);
   const chipRows: number[][] = [];
   for (let i = 0; i < count; i += 6) chipRows.push(Array.from({ length: Math.min(6, count - i) }, (_, k) => i + k));
 
@@ -233,7 +236,7 @@ export function TargetsPlanSheet() {
         <>
           <ListGroup
             header="Durata"
-            footer={`${editing ? 'Dal' : 'Da oggi,'} ${monthStart(0).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} al ${end.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}.`}
+            footer={`${editing ? 'Dal' : 'Da oggi,'} ${planMonthBounds(startMs, 1).start.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' })} al ${end.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}.`}
           >
             <ListRow
               key="months"
@@ -305,7 +308,7 @@ export function TargetsPlanSheet() {
                           {monthName(i, 'short')}
                         </ThemedText>
                         <ThemedText numberOfLines={1} style={[styles.chipKcal, { color: on ? theme.background : theme.text }]}>
-                          {num(drafts[i][kind].kcal).toLocaleString('it-IT')}
+                          {num(drafts[i][kind].kcal).toLocaleString(appLocale())}
                         </ThemedText>
                       </Pressable>
                     );
@@ -390,7 +393,7 @@ export function TargetsPlanSheet() {
                   <View style={styles.summaryValues}>
                     {usedKinds.map((k) => (
                       <ThemedText key={k} type={k === usedKinds[0] ? 'smallBold' : 'caption'} themeColor={k === usedKinds[0] ? undefined : 'textSecondary'} style={styles.tabular}>
-                        {`${num(m[k].kcal).toLocaleString('it-IT')} kcal${split ? ` · ${kindLabel(k)}` : ''}`}
+                        {`${num(m[k].kcal).toLocaleString(appLocale())} kcal${split ? ` · ${kindLabel(k)}` : ''}`}
                       </ThemedText>
                     ))}
                   </View>

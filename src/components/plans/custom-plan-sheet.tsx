@@ -18,6 +18,7 @@ import { parseCustomDiet } from '@/lib/planning/custom-diet';
 import { parseCustomWorkout } from '@/lib/planning/custom-workout';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 export type CustomPlanKind = 'training' | 'diet';
 
@@ -340,7 +341,7 @@ export function CustomPlanSheet({ kind }: { kind: CustomPlanKind }) {
               ) : null}
               <ListGroup
                 header={sameEveryDay ? 'Ecco cosa ho capito · ogni giorno' : `Ecco cosa ho capito · ${shownDay.weekday}`}
-                footer={[shownDay.calorieTarget ? `Totale ${shownDay.calorieTarget.toLocaleString('it-IT')} kcal.` : 'Totale non calcolabile: alcuni alimenti non hanno calorie.', ...notes].join('\n')}
+                footer={[shownDay.calorieTarget ? `Totale ${shownDay.calorieTarget.toLocaleString(appLocale())} kcal.` : 'Totale non calcolabile: alcuni alimenti non hanno calorie.', ...notes].join('\n')}
               >
                 {shownDay.meals.map((meal) => (
                   <View key={meal.slotId} style={styles.mealRow}>
@@ -348,7 +349,7 @@ export function CustomPlanSheet({ kind }: { kind: CustomPlanKind }) {
                       <ThemedText type="smallBold">{meal.label}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary" style={styles.previewValue}>
                         {meal.time}
-                        {meal.totalKcal > 0 ? ` · ${meal.totalKcal.toLocaleString('it-IT')} kcal` : ''}
+                        {meal.totalKcal > 0 ? ` · ${meal.totalKcal.toLocaleString(appLocale())} kcal` : ''}
                       </ThemedText>
                     </View>
                     <ThemedText type="small" themeColor="textSecondary">

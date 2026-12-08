@@ -104,7 +104,7 @@ export default function MonthlySummaryScreen() {
           {checkin ? (
             <FlatCard style={styles.card}>
               <ThemedText type="subtitle">Come ti sei sentito</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">Aderenza: {String(checkin.answers.checkinAdherence ?? '—')}/5 · Energia: {String(checkin.answers.checkinEnergyLevel ?? 'non indicata')} · Fame: {String(checkin.answers.checkinHungerLevel ?? 'non indicata')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">{adherenceLabel(checkin.answers)} · Energia: {String(checkin.answers.checkinEnergyLevel ?? 'non indicata')} · Fame: {String(checkin.answers.checkinHungerLevel ?? 'non indicata')}</ThemedText>
               {Array.isArray(checkin.answers.checkinDifficulty) && checkin.answers.checkinDifficulty.length > 0 ? (
                 <ThemedText type="small">Difficoltà indicate: {(checkin.answers.checkinDifficulty as string[]).join(', ')}.</ThemedText>
               ) : null}
@@ -142,3 +142,14 @@ const styles = StyleSheet.create({
   miniMetric: { flex: 1, gap: 3 },
   changeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
 });
+
+/** Self-rated adherence as saved by the check-in: diet and training 1–10 (older check-ins: one answer 1–5). */
+function adherenceLabel(a: Record<string, unknown>): string {
+  if (a.checkinDietAdherence != null || a.checkinTrainingAdherence != null) {
+    const parts: string[] = [];
+    if (a.checkinDietAdherence != null) parts.push(`Dieta ${String(a.checkinDietAdherence)}/10`);
+    if (a.checkinTrainingAdherence != null) parts.push(`Allenamenti ${String(a.checkinTrainingAdherence)}/10`);
+    return parts.join(' · ');
+  }
+  return `Aderenza: ${String(a.checkinAdherence ?? '—')}/5`;
+}

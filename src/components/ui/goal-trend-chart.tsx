@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -8,13 +8,15 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { AppText as Text } from '@/components/ui/app-text';
 import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayRange } from '@/lib/mock/dates';
+import { addDaysISO, formatDayRange } from '@/lib/mock/dates';
 import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** One axis slot (a day/week/month depending on the series).
  * `value` is null when nothing was logged for that slot: the line runs straight through it to the nearest real points
@@ -23,14 +25,16 @@ export type WeightPoint = {
   xLabel: string;
   value: number | null;
   date: string;
+  /** When any point sets this, exactly the points with `tick: true` get an x-axis label (otherwise a few evenly spaced). */
+  tick?: boolean;
 };
 
 export type GoalTrendChartProps = {
   points: WeightPoint[];
   /** Goal weight; null/undefined = the person has none: no reference line. */
   target?: number | null;
-  /** Whether each point is a single day or a whole month: changes the period caption's wording. */
-  dateGranularity: 'day' | 'month';
+  /** Whether each point is a single day, a week (its Monday) or a whole month: changes the caption and popup wording. */
+  dateGranularity: 'day' | 'week' | 'month';
   width?: number;
   height?: number;
   /** How many points fit the visible width; older ones are reached by scrolling left. */
@@ -48,8 +52,12 @@ const PADDING_BOTTOM = 24;
 const Y_TICK_COUNT = 3;
 const X_LABEL_COUNT = 5;
 const CAPTION_HEIGHT = 18;
-const TIP_WIDTH = 96;
-const TIP_HEIGHT = 40;
+const TIP_WIDTH = 124;
+const TIP_HEIGHT = 50;
+/** Gap between the popup and the selected dot. */
+const TIP_GAP = 14;
+/** How far the popup may rise above the plot into the card's top padding. */
+const TIP_OVERFLOW_TOP = 10;
 
 type XY = { x: number; y: number; value: number; i: number };
 
@@ -124,10 +132,16 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   const windowCount = Math.min(points.length, visibleCount);
   const step = Math.max(1, Math.ceil((windowCount - 1) / (X_LABEL_COUNT - 1)));
   const xIdx: number[] = [];
-  for (let i = points.length - 1; i >= 0; i -= step) xIdx.push(i);
-  if (!scrolls && xIdx[xIdx.length - 1] !== 0) {
-    if (xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
-    xIdx.push(0);
+  if (points.some((p) => p.tick != null)) {
+    points.forEach((p, i) => {
+      if (p.tick) xIdx.push(i);
+    });
+  } else {
+    for (let i = points.length - 1; i >= 0; i -= step) xIdx.push(i);
+    if (!scrolls && xIdx[xIdx.length - 1] !== 0) {
+      if (xIdx[xIdx.length - 1] < step / 2) xIdx.pop();
+      xIdx.push(0);
+    }
   }
   const xTicks = xIdx.map((i) => ({ x: toX(i), label: points[i].xLabel }));
   const yTicks = Array.from({ length: Y_TICK_COUNT }, (_, i) => {
@@ -138,9 +152,12 @@ function buildChart(points: WeightPoint[], target: number | null | undefined, pl
   return { xy, line, area, baseY, toX, spacing, contentWidth, scrolls, targetY: target != null ? toY(target) : null, xTicks, yTicks };
 }
 
-/** "mar 27 ott" */
-function tipDate(iso: string) {
-  return new Date(iso).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+/** "mar 27 ott" / "sett. 24 nov" / "nov 2026". */
+function tipDate(iso: string, granularity: 'day' | 'week' | 'month') {
+  const d = new Date(iso);
+  if (granularity === 'month') return d.toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' });
+  if (granularity === 'week') return `sett. ${d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}`;
+  return d.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function capitalize(s: string) {
@@ -151,7 +168,7 @@ function capitalize(s: string) {
 function formatMonthRange(startISO: string, endISO: string) {
   const start = new Date(startISO);
   const end = new Date(endISO);
-  const month = (d: Date) => capitalize(d.toLocaleDateString('it-IT', { month: 'long' }));
+  const month = (d: Date) => capitalize(d.toLocaleDateString(appLocale(), { month: 'long' }));
   if (start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()) return `${month(start)} ${start.getFullYear()}`;
   if (start.getFullYear() === end.getFullYear()) return `${month(start)} - ${month(end)} ${start.getFullYear()}`;
   return `${month(start)} ${start.getFullYear()} - ${month(end)} ${end.getFullYear()}`;
@@ -181,20 +198,26 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
     setMeasuredWidth(w);
   };
 
-  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows.
+  // Opens on the latest weigh-ins: scrolled to the far right once, and again whenever the series grows or the zoom
+  // (how many points fit the width) changes.
   const scrollRef = useRef<ScrollView>(null);
-  const shownCount = useRef(0);
+  const shownKey = useRef('');
   const onContentSizeChange = () => {
-    if (shownCount.current === points.length) return;
-    shownCount.current = points.length;
+    const key = `${points.length}:${windowSize}`;
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    setVisibleRange(null);
     scrollRef.current?.scrollToEnd({ animated: false });
   };
 
   // Which points are on screen, for the period caption under the plot.
   const [visibleRange, setVisibleRange] = useState<[number, number] | null>(null);
+  // Horizontal scroll offset: the popup lives outside the ScrollView (so it is never clipped) and follows the plot with it.
+  const [scrollX, setScrollX] = useState(0);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!chart || !chart.scrolls || chart.spacing <= 0) return;
     const offset = e.nativeEvent.contentOffset.x;
+    setScrollX((prev) => (Math.abs(prev - offset) < 0.5 ? prev : offset));
+    if (!chart || !chart.scrolls || chart.spacing <= 0) return;
     const from = Math.max(0, Math.ceil((offset - INSET_X) / chart.spacing - 0.01));
     const to = Math.min(points.length - 1, Math.floor((offset + plotWidth - INSET_X) / chart.spacing + 0.01));
     setVisibleRange((prev) => (prev && prev[0] === from && prev[1] === to ? prev : [from, to]));
@@ -219,11 +242,58 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
   const toIdx = chart?.scrolls ? (visibleRange?.[1] ?? points.length - 1) : points.length - 1;
   const first = points[fromIdx];
   const last = points[toIdx];
-  const periodLabel = first && last ? (dateGranularity === 'day' ? formatDayRange(first.date, last.date) : formatMonthRange(first.date, last.date)) : '';
+  const periodLabel = first && last ? (dateGranularity !== 'month' ? formatDayRange(first.date, dateGranularity === 'week' ? addDaysISO(last.date, 6) : last.date) : formatMonthRange(first.date, last.date)) : '';
 
   const lastPoint = chart?.xy[chart.xy.length - 1];
   const activePoint = active != null ? chart?.xy.find((p) => p.i === active) : undefined;
   const contentWidth = chart?.contentWidth ?? plotWidth;
+
+  // Popup geometry, in the coordinates of the whole chart (gutter included): centred on the dot, clamped to the visible
+  // width so it never gets cut at either edge; above the dot, or below it when there is no room on top.
+  const tip = (() => {
+    if (!chart || !activePoint) return null;
+    const viewX = activePoint.x - (chart.scrolls ? scrollX : 0);
+    if (viewX < -2 || viewX > plotWidth + 2) return null; // its weigh-in has been scrolled out of view
+    const anchorX = GUTTER_WIDTH + viewX;
+    const left = Math.min(Math.max(anchorX - TIP_WIDTH / 2, 0), containerWidth - TIP_WIDTH);
+    const above = activePoint.y - TIP_GAP - TIP_HEIGHT;
+    const top = above >= -TIP_OVERFLOW_TOP ? above : Math.min(activePoint.y + TIP_GAP, chart.baseY - TIP_HEIGHT);
+    const prev = [...chart.xy].reverse().find((p) => p.i < activePoint.i);
+    const delta = prev ? activePoint.value - prev.value : null;
+    return { left, top, delta };
+  })();
+
+  // Glides from one weigh-in to the next, pops in with a soft spring when it first appears, and follows the scroll 1:1.
+  const tipLeft = useSharedValue(0);
+  const tipTop = useSharedValue(0);
+  const tipIn = useSharedValue(0);
+  const shownDate = useRef<string | null>(null);
+  const tipKey = tip ? activeDate : null;
+  useEffect(() => {
+    if (!tip) {
+      shownDate.current = null;
+      tipIn.value = 0;
+      return;
+    }
+    const switching = shownDate.current != null && shownDate.current !== tipKey;
+    if (switching) {
+      const cfg = { duration: 220, easing: Easing.out(Easing.cubic) };
+      tipLeft.value = withTiming(tip.left, cfg);
+      tipTop.value = withTiming(tip.top, cfg);
+    } else {
+      tipLeft.value = tip.left;
+      tipTop.value = tip.top;
+    }
+    if (shownDate.current == null) {
+      tipIn.value = 0;
+      tipIn.value = withSpring(1, { damping: 18, stiffness: 260, mass: 0.7 });
+    }
+    shownDate.current = tipKey;
+  }, [tip?.left, tip?.top, tipKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tipStyle = useAnimatedStyle(() => ({
+    opacity: tipIn.value,
+    transform: [{ translateX: tipLeft.value }, { translateY: tipTop.value + (1 - tipIn.value) * 6 }, { scale: 0.92 + 0.08 * tipIn.value }],
+  }));
   const labelFont = { fontSize: 11, lineHeight: 14, fontWeight: '500' as const, color: axisColor, fontVariant: ['tabular-nums' as const] };
 
   return (
@@ -246,7 +316,7 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                 scrollEnabled={chart.scrolls}
                 onContentSizeChange={onContentSizeChange}
                 onScroll={onScroll}
-                scrollEventThrottle={32}
+                scrollEventThrottle={16}
                 style={{ width: plotWidth, height }}
                 contentContainerStyle={{ width: contentWidth, height }}>
                 <View style={{ width: contentWidth, height }}>
@@ -260,6 +330,10 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                       <LinearGradient id="gtcStroke" x1="0" y1="0" x2="1" y2="0">
                         <Stop offset="0" stopColor={color} stopOpacity={0.45} />
                         <Stop offset="1" stopColor={color} stopOpacity={1} />
+                      </LinearGradient>
+                      <LinearGradient id="gtcGuide" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={color} stopOpacity={0.7} />
+                        <Stop offset="1" stopColor={color} stopOpacity={0} />
                       </LinearGradient>
                     </Defs>
 
@@ -284,9 +358,10 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
 
                     {activePoint ? (
                       <>
-                        <Line x1={activePoint.x} y1={PADDING_TOP - 8} x2={activePoint.x} y2={chart.baseY} stroke={axisColor} strokeOpacity={0.5} strokeWidth={1} />
-                        <Circle cx={activePoint.x} cy={activePoint.y} r={9} fill={color} fillOpacity={0.18} />
-                        <Circle cx={activePoint.x} cy={activePoint.y} r={4.5} fill={theme.backgroundElement} stroke={color} strokeWidth={2.5} />
+                        <Line x1={activePoint.x} y1={activePoint.y} x2={activePoint.x} y2={chart.baseY} stroke="url(#gtcGuide)" strokeWidth={1.5} strokeLinecap="round" />
+                        <Circle cx={activePoint.x} cy={activePoint.y} r={12} fill={color} fillOpacity={0.16} />
+                        <Circle cx={activePoint.x} cy={activePoint.y} r={6} fill={theme.text} />
+                        <Circle cx={activePoint.x} cy={activePoint.y} r={3.5} fill={color} />
                       </>
                     ) : null}
                   </Svg>
@@ -298,7 +373,7 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                   ))}
 
                   {/* The latest weigh-in's value, above its dot (hidden while it is the pinned point). */}
-                  {lastPoint && !activePoint ? (
+                  {lastPoint && active == null ? (
                     <Text
                       pointerEvents="none"
                       style={{
@@ -326,29 +401,6 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
                     accessibilityLabel={lastPoint ? `Andamento peso, ultimo valore ${lastPoint.value.toFixed(1).replace('.', ',')} kg` : 'Andamento peso'}
                   />
 
-                  {activePoint ? (
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        left: Math.min(Math.max(activePoint.x - TIP_WIDTH / 2, 0), contentWidth - TIP_WIDTH),
-                        top: activePoint.y - TIP_HEIGHT - 14 < 0 ? activePoint.y + 14 : activePoint.y - TIP_HEIGHT - 14,
-                        width: TIP_WIDTH,
-                        height: TIP_HEIGHT,
-                        borderRadius: 12,
-                        backgroundColor: theme.surfacePopup,
-                        borderWidth: 1,
-                        borderColor: theme.borderStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0px 6px 18px rgba(0,0,0,0.18)',
-                      }}>
-                      <Text style={{ fontSize: 14, lineHeight: 18, fontWeight: '800', color: theme.text, fontVariant: ['tabular-nums'] }}>
-                        {activePoint.value.toFixed(1).replace('.', ',')} kg
-                      </Text>
-                      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.textSecondary }}>{tipDate(points[activePoint.i].date)}</Text>
-                    </View>
-                  ) : null}
                 </View>
               </ScrollView>
 
@@ -375,6 +427,45 @@ export function GoalTrendChart({ points, target, dateGranularity, width, height 
               ) : null}
             </View>
           </View>
+
+          {/* Pinned weigh-in: an inverted capsule (white on dark, black on light) outside the scroll area. */}
+          {tip && activePoint ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  width: TIP_WIDTH,
+                  height: TIP_HEIGHT,
+                  borderRadius: TIP_HEIGHT / 2,
+                  backgroundColor: theme.text,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0px 8px 24px rgba(0,0,0,0.22)',
+                  zIndex: 10,
+                },
+                tipStyle,
+              ]}>
+              <Text style={{ fontVariant: ['tabular-nums'], color: theme.background }}>
+                <Text style={{ fontSize: 17, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3, color: theme.background }}>
+                  {activePoint.value.toFixed(1).replace('.', ',')}
+                </Text>
+                <Text style={{ fontSize: 12, lineHeight: 21, fontWeight: '600', color: theme.background, opacity: 0.6 }}> kg</Text>
+                {tip.delta != null && Math.abs(tip.delta) >= 0.05 ? (
+                  <Text style={{ fontSize: 12, lineHeight: 21, fontWeight: '600', color: theme.background, opacity: 0.6 }}>
+                    {'  '}
+                    {tip.delta > 0 ? '+' : '−'}
+                    {Math.abs(tip.delta).toFixed(1).replace('.', ',')}
+                  </Text>
+                ) : null}
+              </Text>
+              <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', color: theme.background, opacity: 0.55 }}>
+                {capitalize(tipDate(points[activePoint.i].date, dateGranularity))}
+              </Text>
+            </Animated.View>
+          ) : null}
 
           <Text style={{ textAlign: 'center', fontSize: 12, lineHeight: CAPTION_HEIGHT, fontWeight: '500', color: axisColor }}>{periodLabel}</Text>
         </>

@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
+import { BrandMark } from '@/components/ui/brand-mark';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type MCIName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -83,6 +84,10 @@ const ICONS = {
   home: { set: 'ion', name: 'home' },
   homeActive: { set: 'ion', name: 'home' },
   training: { set: 'mci', name: 'dumbbell' },
+  speedFast: { set: 'mci', name: 'speedometer' },
+  sportBall: { set: 'mci', name: 'soccer' },
+  speedMedium: { set: 'mci', name: 'speedometer-medium' },
+  speedSlow: { set: 'mci', name: 'speedometer-slow' },
   body: { set: 'mci', name: 'human' },
   progress: { set: 'mci', name: 'chart-line' },
   plans: { set: 'ion', name: 'clipboard-outline' },
@@ -192,8 +197,12 @@ const ICONS = {
 
 /** Glyphs no icon set draws well, drawn here as filled silhouettes in a 24-pt box like the MCI ones. */
 const CUSTOM_ICONS = {
+  // A filled horizontal dumbbell like iOS's dumbbell.fill: tall inner plates, short outer plates, thin bar.
+  dumbbellFill: 'M2.8 8.5h0a1.3 1.3 0 0 1 1.3 1.3v4.4a1.3 1.3 0 0 1 -1.3 1.3h-0a1.3 1.3 0 0 1 -1.3 -1.3v-4.4a1.3 1.3 0 0 1 1.3 -1.3zM6.2 6h0a1.4 1.4 0 0 1 1.4 1.4v9.2a1.4 1.4 0 0 1 -1.4 1.4h-0a1.4 1.4 0 0 1 -1.4 -1.4v-9.2a1.4 1.4 0 0 1 1.4 -1.4zM7.8 10.9h8.4a0.6 0.6 0 0 1 0.6 0.6v1a0.6 0.6 0 0 1 -0.6 0.6h-8.4a0.6 0.6 0 0 1 -0.6 -0.6v-1a0.6 0.6 0 0 1 0.6 -0.6zM17.8 6h0a1.4 1.4 0 0 1 1.4 1.4v9.2a1.4 1.4 0 0 1 -1.4 1.4h-0a1.4 1.4 0 0 1 -1.4 -1.4v-9.2a1.4 1.4 0 0 1 1.4 -1.4zM21.2 8.5h0a1.3 1.3 0 0 1 1.3 1.3v4.4a1.3 1.3 0 0 1 -1.3 1.3h-0a1.3 1.3 0 0 1 -1.3 -1.3v-4.4a1.3 1.3 0 0 1 1.3 -1.3z',
   // A stylized leg seen from the side, knee slightly bent, foot forward (the "Gambe" workout).
   leg: 'M6 1h7.5c.9 3.2 1.6 6.3 1.5 9.5-.1 2.8-1.6 5.4-2.3 8.4 2 .5 4.4.9 6.1 1.5 1.2.5 1.1 2.2-.3 2.2H10.6c-.9 0-1.3-.7-1.1-1.6.3-1.1.5-2.1.3-3.1-.3-1.6-1.3-3-.9-4.8.2-1 .9-1.9 1.6-2.6C9.4 7.6 7.4 4.4 6 1z',
+  // A filled folder like iOS's folder.fill: the back with its tab, then the front panel slightly flared, split by a gap.
+  folder: 'M5.5 3.5h4.2c.5 0 .9.2 1.2.5l1.4 1.5h7.2c.8 0 1.5.7 1.5 1.5V8H4V5c0-.8.7-1.5 1.5-1.5zM3.6 9.2h16.8c.9 0 1.6.8 1.5 1.7l-.8 8.2c-.1.8-.8 1.4-1.6 1.4H4.5c-.8 0-1.5-.6-1.6-1.4l-.8-8.2c-.1-.9.6-1.7 1.5-1.7z',
 } as const;
 
 /**
@@ -213,7 +222,10 @@ const LINE_ICONS = {
   barbellLine: ['M2 12h3', 'M19 12h3', 'M10 12h4', { r: [5, 6, 2.5, 12] }, { r: [16.5, 6, 2.5, 12] }, { r: [7.5, 8.5, 2, 7] }, { r: [14.5, 8.5, 2, 7] }],
 } as const satisfies Record<string, readonly LineShape[]>;
 
-export type IconName = keyof typeof ICONS | keyof typeof LUCIDE_ICONS | keyof typeof CUSTOM_ICONS | keyof typeof LINE_ICONS;
+/** The FitLab mark as an icon ("diet and training", the plan choice). */
+type ComposedIcon = 'planBoth';
+
+export type IconName = keyof typeof ICONS | keyof typeof LUCIDE_ICONS | keyof typeof CUSTOM_ICONS | keyof typeof LINE_ICONS | ComposedIcon;
 
 export type IconProps = {
   name: IconName;
@@ -239,6 +251,10 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: IconProps) {
         )}
       </Svg>
     );
+  }
+  if (name === 'planBoth') {
+    // the FitLab mark: diet and training together is FitLab's own full plan
+    return <BrandMark height={Math.round(size * 0.78)} color={color} />;
   }
   if (name in CUSTOM_ICONS) {
     return (

@@ -13,13 +13,13 @@ import { OnBrand, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticTap } from '@/lib/haptics';
 import { mondayIndex } from '@/lib/mock/dates';
-import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { currentMonthIndex, elapsedMonthsAt, planMonthBounds } from '@/lib/planning/plan-progress';
 import { macroPercents, monthDayTargets, planMonthName, type DayKind } from '@/lib/planning/targets-plan';
 import type { DietPlan } from '@/lib/planning/types';
+import { appLocale } from '@/lib/i18n/locale';
 
 const DAY_MS = 86_400_000;
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-const shortDate = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const shortDate = (d: Date) => d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
 
 /**
  * The Piani page for a plan of the person's own targets: no menu, only the numbers. "Il tuo piano": the path of the
@@ -28,13 +28,12 @@ const shortDate = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', m
  */
 export function TargetsPlanView({ plan, checkinPendingMonth, onCheckin }: { plan: DietPlan; checkinPendingMonth: number | null; onCheckin: () => void }) {
   const theme = useTheme();
-  const total = plan.durationMonths;
   const current = currentMonthIndex(plan);
   const [selected, setSelected] = useState(current);
   // Read once on mount: `Date.now()` is impure, so it cannot be called while rendering.
   const [now] = useState(() => Date.now());
   const startMs = new Date(plan.generatedAt).getTime();
-  const elapsedMonths = clamp01((now - startMs) / (total * 30 * DAY_MS)) * total;
+  const elapsedMonths = elapsedMonthsAt(plan, now);
 
   const trainingDays = plan.ownTargets?.trainingDays ?? [];
   // Two kinds of day only when the week has both; otherwise every day shares one target.
@@ -42,8 +41,10 @@ export function TargetsPlanView({ plan, checkinPendingMonth, onCheckin }: { plan
   const [kind, setKind] = useState<DayKind>(() => (trainingDays.includes(mondayIndex(new Date(now))) ? 'training' : 'rest'));
   const shownKind: DayKind = split ? kind : trainingDays.length === 7 ? 'training' : 'rest';
 
-  const monthStart = (i: number) => new Date(startMs + (i - 1) * 30 * DAY_MS);
-  const monthRange = (i: number) => `${shortDate(monthStart(i))} – ${shortDate(new Date(monthStart(i + 1).getTime() - DAY_MS))}`;
+  const monthRange = (i: number) => {
+    const { start, end } = planMonthBounds(startMs, i);
+    return `${shortDate(start)} – ${shortDate(new Date(end.getTime() - DAY_MS))}`;
+  };
   const monthName = (i: number, style: 'long' | 'short' = 'long') => planMonthName(startMs, i, style);
 
   const month = plan.months.find((m) => m.monthIndex === selected) ?? plan.months[0];
@@ -99,7 +100,7 @@ export function TargetsPlanView({ plan, checkinPendingMonth, onCheckin }: { plan
           ) : null}
 
           <View style={styles.kcalRow} accessibilityLabel={`${t.calories} kcal al giorno`}>
-            <ThemedText style={styles.kcal}>{t.calories.toLocaleString('it-IT')}</ThemedText>
+            <ThemedText style={styles.kcal}>{t.calories.toLocaleString(appLocale())}</ThemedText>
             <ThemedText style={styles.kcalUnit} themeColor="textSecondary">
               {split ? `kcal nei giorni di ${shownKind === 'training' ? 'allenamento' : 'riposo'}` : 'kcal al giorno'}
             </ThemedText>

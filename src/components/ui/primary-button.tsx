@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringPressIn, SpringPressOut } from '@/constants/motion';
 import { hapticPress, hapticTap } from '@/lib/haptics';
 import { Layout, Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type PrimaryButtonProps = {
@@ -33,16 +34,27 @@ export function PrimaryButton({
   dense,
 }: PrimaryButtonProps) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   const pressed = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.04 }],
-    opacity: disabled ? 0.5 : 1 - pressed.value * 0.08,
+    opacity: disabled && variant !== 'filled' ? 0.5 : 1 - pressed.value * 0.08,
   }));
 
-  const background =
-    variant === 'filled' ? theme.accent : variant === 'outline' ? 'transparent' : theme.accentSoft;
-  const textColor = variant === 'filled' ? theme.onAccent : theme.accent;
+  // A disabled filled button turns neutral grey rather than a washed-out orange (brown on dark, peach on light):
+  // orange always means "you can tap this now".
+  const greyed = disabled && variant === 'filled';
+  const background = greyed
+    ? dark
+      ? theme.backgroundElement
+      : '#FFFFFF'
+    : variant === 'filled'
+      ? theme.accent
+      : variant === 'outline'
+        ? 'transparent'
+        : theme.accentSoft;
+  const textColor = greyed ? (dark ? theme.textTertiary : '#A3A3A8') : variant === 'filled' ? theme.onAccent : theme.accent;
 
   return (
     <Animated.View style={[animatedStyle, style]}>

@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
+import { GestureDetector } from 'react-native-gesture-handler';
+
 import { GlassCloseButton } from '@/components/glass/liquid-glass';
 import { GlassPopup } from '@/components/glass/glass-popup';
 import { ThemedText } from '@/components/themed-text';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
 import { Icon } from '@/components/ui/icon';
+import { useDismissBlocker } from '@/components/ui/swipe-dismiss';
 import { OnBrand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO } from '@/lib/mock/dates';
 import { hapticSelection, hapticSuccess } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const STEP_PX = 9; // width of one 0.1 kg tick
 const RANGE_KG = 15; // how far either side of the starting weight the wheel reaches
@@ -84,6 +88,8 @@ function WeightEntryForm({
   const scrollRef = useRef<ScrollView>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const placed = useRef(false);
+  // The popup closes on a downward drag: a drag on the ruler must stay the ruler's, even if it drifts down a little.
+  const keepDrag = useDismissBlocker();
 
   const weight = start + index / 10;
 
@@ -171,7 +177,7 @@ function WeightEntryForm({
     []
   );
 
-  const dateLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
   const padding = Math.max(viewport / 2 - STEP_PX / 2, 0);
 
@@ -201,6 +207,7 @@ function WeightEntryForm({
       </View>
 
       <View style={styles.wheel} onLayout={(e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.width)}>
+        <GestureDetector gesture={keepDrag}>
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -238,6 +245,7 @@ function WeightEntryForm({
             </ThemedText>
           ))}
         </ScrollView>
+        </GestureDetector>
         <View pointerEvents="none" style={[styles.indicator, { backgroundColor: theme.accent }]}>
           <View style={[styles.indicatorDot, { backgroundColor: theme.accent }]} />
         </View>

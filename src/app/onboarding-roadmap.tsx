@@ -1,81 +1,83 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScrollDefaults } from '@/constants/scroll';
-import { OnboardingHeader } from '@/components/onboarding/onboarding-header';
+import { playWelcome } from '@/components/motion/welcome-transition';
 import { PlanGenerationScreen } from '@/components/onboarding/plan-generation-screen';
+import { RevealTitle, titleRevealMs } from '@/components/onboarding/reveal-title';
+import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { FadeInView } from '@/components/ui/fade-in-view';
-import { Icon } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { goalTimeline } from '@/domain/goal-timeline';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  DIET_STEPS,
-  TRAINING_STEPS_BEGINNER,
-  TRAINING_STEPS_EXPERIENCED,
-  goalCategory,
-  isExperiencedLifter,
-  type RoadmapStep,
-} from '@/lib/planning/roadmap-content';
+import { hapticSuccess } from '@/lib/haptics';
 import type { OnboardingMode } from '@/lib/questionnaire/schema';
+import { parseWeekPlan } from '@/lib/questionnaire/week-plan';
+import { appLocale } from '@/lib/i18n/locale';
 import { useAppStore } from '@/store/app-store';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
-import { hapticSuccess } from '@/lib/haptics';
+import { useUserStore } from '@/store/user-store';
 
-type RoadmapPage = { id: string; kicker: string; title: string; subtitle: string; steps: RoadmapStep[] };
+const TITLE = 'Il tuo percorso';
+const kg = (n: number) => String(n).replace('.', ',');
+const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-function buildPages(mode: OnboardingMode, goal?: string, gymSkillLevel?: string): RoadmapPage[] {
-  const pages: RoadmapPage[] = [];
-  if (mode !== 'training') {
-    pages.push({
-      id: 'diet',
-      kicker: 'Piano alimentare',
-      title: 'Come evolve la tua dieta',
-      subtitle: 'Un percorso a fasi, non una dieta fissa: si adatta a te mese dopo mese.',
-      steps: DIET_STEPS[goalCategory(goal)],
-    });
-  }
-  if (mode !== 'diet') {
-    const experienced = isExperiencedLifter(gymSkillLevel);
-    pages.push({
-      id: 'training',
-      kicker: 'Allenamento',
-      title: 'Come evolve il tuo allenamento',
-      subtitle: experienced
-        ? 'Un piano già al tuo livello, non una scaletta da principiante: progressione costante con aggiornamenti mensili.'
-        : 'Progressione costante, con recupero programmato e aggiornamenti mensili.',
-      steps: experienced ? TRAINING_STEPS_EXPERIENCED : TRAINING_STEPS_BEGINNER,
-    });
-  }
-  pages.push({
-    id: 'ready',
-    kicker: 'Tutto pronto',
-    title: 'Si comincia!',
-    subtitle: 'Il tuo piano ti aspetta nella dashboard. Si aggiornerà con te, mese dopo mese.',
-    steps: [],
+function monthFromNow(months: number): { m: string; y: number } {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  return { m: d.toLocaleDateString(appLocale(), { month: 'long' }), y: d.getFullYear() };
+}
+
+/** "tra marzo e maggio 2027" (or "tra dicembre 2026 e febbraio 2027" across the year). */
+function dateRange(min: number, max: number): string {
+  const a = monthFromNow(min);
+  const b = monthFromNow(max);
+  if (a.y === b.y) return `tra ${a.m} e ${b.m} ${b.y}`;
+  return `tra ${a.m} ${a.y} e ${b.m} ${b.y}`;
+}
+
+type Step = { when: string; text: string };
+
+/**
+ * The path in four lines, every one true to what the app does: the start (today's numbers), every week (weigh-in
+ * and/or loads going up), every month (the check-in that recalibrates calories and the programme), the goal with its
+ * date range — the same estimate as under the goal-weight ruler (domain/goal-timeline.ts).
+ */
+function buildSteps(mode: OnboardingMode, answers: Record<string, unknown>, calories: number): Step[] {
+  const diet = mode !== 'training';
+  const training = mode !== 'diet';
+  const week = parseWeekPlan(answers.weekPlan);
+  const days = week ? new Set([...week.gym, ...week.running]).size : 0;
+  const steps: Step[] = [];
+  steps.push({
+    when: 'Da oggi',
+    text: [diet && calories > 0 ? `${thousands(calories)} kcal al giorno` : null, training && days ? `${days} ${days === 1 ? 'allenamento' : 'allenamenti'} a settimana` : null]
+      .filter(Boolean)
+      .join(' · ') || 'Il tuo piano parte da qui',
   });
-  return pages;
+  steps.push({
+    when: 'Ogni settimana',
+    text: diet && training ? 'Una pesata e carichi che salgono un poco alla volta' : diet ? 'Una pesata: conta la tendenza, non il singolo giorno' : 'Carichi che salgono un poco alla volta',
+  });
+  steps.push({ when: 'Ogni mese', text: `Un check-in: ${diet && training ? 'calorie e scheda' : diet ? 'calorie e macro' : 'la scheda'} si aggiornano su come stai andando` });
+  const t = goalTimeline(answers);
+  if (t?.kind === 'reachable') steps.push({ when: 'Obiettivo', text: `${kg(Number(answers.targetWeightKg))} kg, ${dateRange(t.monthsMin, t.monthsMax)}` });
+  else if (t?.kind === 'tooFar') steps.push({ when: 'Primo traguardo', text: `${kg(t.intermediateKg)} kg in circa 12 mesi` });
+  else steps.push({ when: 'Obiettivo', text: 'Mantenere il peso e migliorare la forma' });
+  return steps;
 }
 
 export default function OnboardingRoadmapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
-  const [pageIndex, setPageIndex] = useState(0);
   const [isFinishing, setIsFinishing] = useState(false);
   const answers = useOnboardingStore((s) => s.answers);
+  const calories = useUserStore((s) => s.dailyCalorieTarget);
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
   const isGenerating = usePlanStore((s) => s.isGenerating);
   const dietPlan = usePlanStore((s) => s.dietPlan);
@@ -83,52 +85,31 @@ export default function OnboardingRoadmapScreen() {
   const generatePlans = usePlanStore((s) => s.generatePlans);
 
   const mode = (answers.mode as OnboardingMode) ?? 'both';
-  const pages = useMemo(
-    () => buildPages(mode, answers.goal as string | undefined, answers.gymSkillLevel as string | undefined),
-    [mode, answers.goal, answers.gymSkillLevel]
-  );
-  const isLastPage = pageIndex === pages.length - 1;
+  const steps = useMemo(() => buildSteps(mode, answers, calories), [mode, answers, calories]);
+  const start = titleRevealMs(TITLE.split(' ').length);
 
-  const goToPage = (index: number) => {
-    const clamped = Math.max(0, Math.min(index, pages.length - 1));
-    scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
-    setPageIndex(clamped);
-  };
-
-  const syncPageFromScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setPageIndex(Math.round(e.nativeEvent.contentOffset.x / width));
-  };
-
-  // generatePlans is fire-and-forget from onboarding.tsx (a real AI call,
-  // 1-2 minutes) — tapping through here often outpaces it. Rather than
-  // drop the user into a Home/Training tab that looks broken ("nessun
-  // piano generato") for a minute, show that it's still working and only
-  // navigate once isGenerating actually flips false. If it's already done
-  // by the time they get here, this resolves on the very next render.
-  //
-  // generatePlans swallows its own failures (see plan-store.ts), so "done"
-  // alone isn't success: the plans the chosen mode asks for have to exist.
-  // If they don't, the user is offered a retry here instead of landing on an
-  // empty dashboard — their answers are saved either way.
+  // The plans may still be generating (fire-and-forget from onboarding.tsx): "Inizia" waits for them, and offers a
+  // retry if the plans the mode asks for did not come out — the answers are saved either way.
   const generationFailed =
     !isGenerating && ((mode !== 'training' && dietPlan == null) || (mode !== 'diet' && trainingPlan == null));
 
-  useEffect(() => {
-    if (isFinishing && !isGenerating && !generationFailed) {
+  // Into the app with the FitLab transition: the screen is covered by the logo, Home is swapped in underneath, then
+  // the logo opens onto it (components/motion/welcome-transition.tsx).
+  const entered = useRef(false);
+  const enterApp = () => {
+    if (entered.current) return;
+    entered.current = true;
+    playWelcome(() => {
       completeOnboarding();
       router.replace('/');
-    }
-  }, [isFinishing, isGenerating, generationFailed, completeOnboarding]);
-
-  const finish = () => {
-    hapticSuccess();
-    setIsFinishing(true);
+    });
   };
 
-  const enterAnyway = () => {
-    completeOnboarding();
-    router.replace('/');
-  };
+  useEffect(() => {
+    if (isFinishing && !isGenerating && !generationFailed) enterApp();
+    // enterApp only reads stable store actions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFinishing, isGenerating, generationFailed]);
 
   if (isFinishing) {
     return (
@@ -136,157 +117,57 @@ export default function OnboardingRoadmapScreen() {
         isGenerating={isGenerating}
         failed={generationFailed}
         onRetry={() => void generatePlans(answers, { trigger: 'onboarding' })}
-        onContinueAnyway={enterAnyway}
+        onContinueAnyway={enterApp}
       />
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.two }]}>
-      <View style={styles.headerWrap}>
-        <OnboardingHeader
-          progress={(pageIndex + 1) / pages.length}
-          onBack={pageIndex > 0 ? () => goToPage(pageIndex - 1) : undefined}
-          kicker={`${pageIndex + 1} di ${pages.length}`}
-        />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={syncPageFromScroll}
-        onScrollEndDrag={syncPageFromScroll}
-        style={{ flex: 1 }}>
-        {pages.map((page) => (
-          <View key={page.id} style={{ width, height: '100%' }}>
-            <ScrollView {...ScrollDefaults} contentContainerStyle={styles.pageInner}>
-              <View style={{ gap: Spacing.one }}>
-                <ThemedText type="label" themeColor="textSecondary">
-                  {page.kicker}
+    <ScreenScroll contentContainerStyle={[styles.root, { paddingBottom: insets.bottom + Spacing.three }]}>
+      <RevealTitle text={TITLE} style={styles.title} />
+      <View style={styles.center}>
+        {steps.map((step, i) => {
+          const last = i === steps.length - 1;
+          return (
+            <FadeInView key={step.when} delay={start + i * 260} style={styles.row}>
+              <View style={styles.rail}>
+                <View style={[styles.dot, { backgroundColor: last ? theme.text : theme.background, borderColor: theme.text }]} />
+                {!last ? <View style={[styles.line, { backgroundColor: theme.border }]} /> : null}
+              </View>
+              <View style={styles.text}>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {step.when}
                 </ThemedText>
-                <ThemedText type="display">{page.title}</ThemedText>
-                <ThemedText type="default" themeColor="textSecondary">
-                  {page.subtitle}
+                <ThemedText type={last ? 'subtitle' : 'default'} style={last ? { fontWeight: '700' } : undefined}>
+                  {step.text}
                 </ThemedText>
               </View>
-
-              {page.steps.length > 0 ? (
-                <View>
-                  {page.steps.map((step, i) => (
-                    <FadeInView key={step.title} delay={i * 90}>
-                      <TimelineRow step={step} isLast={i === page.steps.length - 1} />
-                    </FadeInView>
-                  ))}
-                </View>
-              ) : (
-                <FadeInView delay={120} style={{ alignItems: 'center', paddingTop: Spacing.six }}>
-                  <View style={styles.readyBadge}>
-                    <Icon name="sparkleLine" size={40} color={theme.text} />
-                  </View>
-                </FadeInView>
-              )}
-            </ScrollView>
-          </View>
-        ))}
-      </ScrollView>
-
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.four }]}>
-        <View style={styles.navRow}>
-          <PrimaryButton
-            label={isLastPage ? 'Vai alla dashboard' : 'Continua'}
-            onPress={isLastPage ? finish : () => goToPage(pageIndex + 1)}
-            style={{ flex: 1 }}
-          />
-        </View>
+            </FadeInView>
+          );
+        })}
       </View>
-    </View>
-  );
-}
-
-function TimelineRow({ step, isLast }: { step: RoadmapStep; isLast: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.timelineRow}>
-      <View style={styles.timelineRail}>
-        <View style={styles.timelineIcon}>
-          <Icon name={step.icon} size={22} color={theme.text} />
-        </View>
-        {!isLast ? <View style={[styles.timelineLine, { backgroundColor: theme.border }]} /> : null}
-      </View>
-      <View style={styles.timelineBody}>
-        <ThemedText type="caption" themeColor="textSecondary">
-          {step.period}
-        </ThemedText>
-        <ThemedText type="smallBold">{step.title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {step.description}
-        </ThemedText>
-      </View>
-    </View>
+      <FadeInView delay={start + steps.length * 260 + 200}>
+        <PrimaryButton
+          label="Inizia"
+          onPress={() => {
+            hapticSuccess();
+            // plans ready: straight into the transition; otherwise wait for them first
+            if (!isGenerating && !generationFailed) enterApp();
+            else setIsFinishing(true);
+          }}
+        />
+      </FadeInView>
+    </ScreenScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  pageInner: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    // Room to scroll past the last timeline row instead of it landing
-    // flush against (or under) the fixed dots/nav footer below the pager.
-    paddingBottom: Spacing.six,
-    gap: Spacing.five,
-  },
-  readyBadge: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timelineRow: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-  },
-  timelineRail: {
-    alignItems: 'center',
-    width: 40,
-  },
-  timelineIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timelineLine: {
-    flex: 1,
-    width: 2,
-    marginVertical: 4,
-  },
-  timelineBody: {
-    flex: 1,
-    paddingBottom: Spacing.four,
-    gap: 2,
-  },
-  footer: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    gap: Spacing.three,
-  },
-  headerWrap: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-  },
-  navRow: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-  },
+  root: { flex: 1, gap: Spacing.three, paddingTop: Spacing.five },
+  title: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.two },
+  row: { flexDirection: 'row', gap: Spacing.three, minHeight: 76 },
+  rail: { width: 14, alignItems: 'center' },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, marginTop: 3 },
+  line: { width: 2, flex: 1, marginVertical: 4 },
+  text: { flex: 1, gap: 2, paddingBottom: Spacing.three },
 });

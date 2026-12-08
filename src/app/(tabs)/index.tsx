@@ -10,7 +10,7 @@ import { EnergyBars } from '@/components/home/energy-bars';
 import { goalBandCopy } from '@/components/home/goal-band-copy';
 import { GoalRing } from '@/components/home/goal-ring';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
-import { AnimatedFill, GrowBar } from '@/components/motion/animated-fill';
+import { GrowBar } from '@/components/motion/animated-fill';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
@@ -44,6 +44,7 @@ import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-
 import { useUserStore } from '@/store/user-store';
 import { savedElapsedMs, useWorkoutSessionStore } from '@/store/workout-session-store';
 import { hapticTap } from '@/lib/haptics';
+import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
 const CARD_RADIUS = Radius.large;
@@ -198,7 +199,7 @@ export default function HomeScreen() {
   const trackedBalances = dayBalances.filter((d) => d.balance != null).map((d) => d.balance as number);
   const averageBalance = trackedBalances.length > 0 ? trackedBalances.reduce((a, b) => a + b, 0) / trackedBalances.length : 0;
   const monthLabel = (() => {
-    const label = new Date(weekDates[3]).toLocaleDateString('it-IT', { month: 'long' });
+    const label = new Date(weekDates[3]).toLocaleDateString(appLocale(), { month: 'long' });
     return label.charAt(0).toUpperCase() + label.slice(1);
   })();
 
@@ -218,10 +219,10 @@ export default function HomeScreen() {
 
   const viewDateObj = new Date(viewDate);
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  const viewDateLabel = capitalize(new Date(viewDate).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }));
+  const viewDateLabel = capitalize(new Date(viewDate).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
   const stripDays: WeekStripDay[] = stripWeek.map((d, i) => ({
     date: d.date,
-    label: WEEKDAY_LABELS[i].charAt(0),
+    label: weekdayLetters()[i],
     dayOfMonth: dayOfMonth(d.date),
     isToday: d.isToday,
     hasHappened: d.date <= today,
@@ -258,7 +259,7 @@ export default function HomeScreen() {
       <FlatCard radius={CARD_RADIUS} style={styles.oggiCard}>
         <View style={styles.cardTitleRow}>
           <ThemedText style={styles.cardTitle}>
-            {viewDate === today ? 'Calorie di oggi' : `Calorie del ${viewDateObj.getDate()} ${viewDateObj.toLocaleDateString('it-IT', { month: 'long' })}`}
+            {viewDate === today ? 'Calorie di oggi' : `Calorie del ${viewDateObj.getDate()} ${viewDateObj.toLocaleDateString(appLocale(), { month: 'long' })}`}
           </ThemedText>
           <Pressable onPress={openGuide} hitSlop={8} style={styles.linkRow} accessibilityRole="button" accessibilityLabel="Dettagli: come leggere il grafico">
             <ThemedText style={[styles.linkText, { color: theme.accent }]}>Dettagli</ThemedText>
@@ -344,16 +345,13 @@ export default function HomeScreen() {
             <Icon name="chevronRight" size={13} color={theme.accent} />
           </Pressable>
         </View>
-        {/* This week's balance so far against the week's goal, read like Assunte: the figure, "/ goal kcal", and a bar towards it. */}
+        {/* This week's balance so far against the week's goal, read like Assunte: the figure and "/ goal kcal". */}
         <View style={styles.weekHero}>
           <View style={styles.weekGoalRow}>
             <ThemedText style={styles.weekGoalValue}>{formatSignedKcal(weeklySoFarKcal)}</ThemedText>
             <ThemedText style={styles.weekGoalUnit} themeColor="textTertiary">
               / {formatSignedKcal(weeklyGoalKcal)} kcal
             </ThemedText>
-          </View>
-          <View style={[styles.weekTrack, { backgroundColor: withAlpha(theme.accent, 0.18) }]}>
-            <AnimatedFill progress={weeklyProgress} delay={160} style={[styles.weekFill, { backgroundColor: theme.accent }]} />
           </View>
         </View>
 
@@ -654,16 +652,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-  },
-  weekTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 8,
-  },
-  weekFill: {
-    height: 6,
-    borderRadius: 3,
   },
   chartRow: {
     flexDirection: 'row',

@@ -13,6 +13,8 @@ export type OnboardingHeaderProps = {
   onBack?: () => void;
   /** "Profilo fisico · 1/8" — which part of the questionnaire this screen belongs to. */
   kicker?: string;
+  /** "Salta" on the right, for screens that can be passed over (the health connection). */
+  onSkip?: () => void;
 };
 
 /**
@@ -21,7 +23,7 @@ export type OnboardingHeaderProps = {
  * (which lengthens the path and therefore *lowers* the percentage) reads as
  * the path growing instead of as progress being taken away.
  */
-export function OnboardingHeader({ progress, onBack, kicker }: OnboardingHeaderProps) {
+export function OnboardingHeader({ progress, onBack, kicker, onSkip }: OnboardingHeaderProps) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const clamped = Math.min(1, Math.max(0, progress));
@@ -50,6 +52,11 @@ export function OnboardingHeader({ progress, onBack, kicker }: OnboardingHeaderP
           accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}>
           <Animated.View style={[styles.fill, { backgroundColor: theme.accent }, fillStyle]} />
         </View>
+        {onSkip ? (
+          <Pressable onPress={onSkip} hitSlop={10} accessibilityRole="button" style={[styles.skip, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="smallBold">Salta</ThemedText>
+          </Pressable>
+        ) : null}
       </View>
       {kicker ? (
         <ThemedText type="label" themeColor="textSecondary" style={styles.kicker}>
@@ -64,6 +71,7 @@ const styles = StyleSheet.create({
   root: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   backButton: { width: 36, height: 36, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  skip: { height: 36, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   track: { flex: 1, height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: Radius.pill },
   kicker: { marginLeft: 36 + Spacing.three },

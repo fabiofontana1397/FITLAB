@@ -85,11 +85,16 @@ export function weeksToGoal(weightKg: number, targetWeightKg: number | null, pac
   return Math.abs(delta / pace.weeklyKg);
 }
 
+/**
+ * Protein in g per kg of reference weight, by goal. Muscle gain and fat loss sit at the top of the evidence range
+ * (1.6–2.2 g/kg for hypertrophy: Morton et al., Br J Sports Med 2018; ISSN position stand, JISSN 2017), fat loss at
+ * the top because protein preserves lean mass in a deficit (Helms et al., JISSN 2014).
+ */
 const PROTEIN_PER_KG: Record<Goal, number> = {
-  loseFat: 2.0,
-  gainMuscle: 1.9,
-  gainStrength: 1.9,
-  maintainImprove: 1.6,
+  loseFat: 2.2,
+  gainMuscle: 2.2,
+  gainStrength: 2.0,
+  maintainImprove: 1.8,
   improveEndurance: 1.5,
   generalHealth: 1.4,
 };
@@ -137,7 +142,7 @@ export function computeTargets(ctx: UserContext, week: (SessionLike | null | und
   const rawAverage = energy.averageTotal + pace.dailyBalanceKcal + adjustment;
   // permanent limits, on every month of every plan version: deficit / surplus against the best expenditure
   // estimate (model + dynamic offset) and the individual floor
-  const limits = calorieLimits(ctx, energy.averageTotal + (calibration?.expenditureOffset ?? 0));
+  const limits = calorieLimits(ctx, energy.averageTotal + (calibration?.expenditureOffset ?? 0), energy.averageTotal);
   let average = rawAverage;
   // the limits are enforced on decisions (recalibration); here a small drift caused only by the model moving
   // (new weight, new expenditure estimate) is tolerated, so a confirmed target is not nudged by a few kcal
@@ -157,9 +162,9 @@ export function computeTargets(ctx: UserContext, week: (SessionLike | null | und
   const floor = MIN_CALORIES[ctx.sex];
 
   // protein and fat stay constant across the week; carbs carry the day-to-day variation
-  // protein by body weight, but never more than 30% of the calories (on a low-calorie plan that would crowd out carbs)
+  // protein by body weight, but never more than `maxProteinKcalShare` of the calories (on a low-calorie plan that would crowd out carbs)
   const satiety = calibration?.diet?.macroProfile === 'satiety' ? NUTRITION_PARAMS.safety.satietyProteinBonusPerKg : 0;
-  const proteinG = Math.min(Math.round((PROTEIN_PER_KG[ctx.goal] + satiety) * proteinReferenceKg(ctx)), Math.floor((average * 0.3) / 4));
+  const proteinG = Math.min(Math.round((PROTEIN_PER_KG[ctx.goal] + satiety) * proteinReferenceKg(ctx)), Math.floor((average * NUTRITION_PARAMS.safety.maxProteinKcalShare) / 4));
   const fatKcalShare = ctx.answers.dietaryPattern === 'lowCarb' ? 0.4 : 0.3;
   const fatsG = Math.max(Math.round((average * fatKcalShare) / 9), Math.round(ctx.weightKg * 0.7));
 

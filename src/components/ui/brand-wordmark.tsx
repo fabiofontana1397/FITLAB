@@ -11,7 +11,7 @@ const LOGO_WHITE = require('@/assets/images/fitlab-logo-white.webp');
 /** The official logo artwork's width / height. */
 const LOGO_RATIO = 1000 / 167;
 
-/** The FitLab logo for the welcome screen: the "F" mark alone, or (`name`) the full FITLAB artwork, optionally with the "Build your best" tagline between two orange rules. */
+/** The FitLab logo for the welcome screen: the "F" mark alone, or (`name`) the full FITLAB artwork, optionally with the "Build your best" tagline between two quiet rules. */
 export function BrandWordmark({
   tagline = false,
   name = false,
@@ -40,9 +40,9 @@ export function BrandWordmark({
       )}
       {tagline ? (
         <View style={styles.taglineRow}>
-          <View style={[styles.rule, { backgroundColor: theme.accent }]} />
+          <View style={[styles.rule, { backgroundColor: theme.textSecondary }]} />
           <ThemedText style={styles.tagline}>Build your best</ThemedText>
-          <View style={[styles.rule, { backgroundColor: theme.accent }]} />
+          <View style={[styles.rule, { backgroundColor: theme.textSecondary }]} />
         </View>
       ) : null}
     </View>

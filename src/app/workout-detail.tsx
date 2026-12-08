@@ -21,6 +21,7 @@ import {
   latestWeightForExercise,
   useTrainingProgressStore,
 } from '@/store/training-progress-store';
+import { appLocale } from '@/lib/i18n/locale';
 
 /** A planned session, opened from its box on the Allenamento page: a bottom
  * sheet like Profilo and Promemoria, with the session's name and day as its
@@ -48,7 +49,7 @@ export default function WorkoutDetailScreen() {
   const kcal = sessionKcal(day, ctx);
 
   const dayLabel =
-    date === daysAgoISO(0) ? 'Oggi' : new Date(date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    date === daysAgoISO(0) ? 'Oggi' : new Date(date).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <SheetScreen
@@ -58,7 +59,7 @@ export default function WorkoutDetailScreen() {
       leading={day?.type === 'workout' ? <WorkoutBadge size={64} /> : undefined}>
       {day?.type === 'cardio' ? (
         <FlatCard radius={24} style={styles.sessionCard}>
-          <ThemedText style={styles.sessionTitle}>{day.run ? day.title : 'Sessione di cardio'}</ThemedText>
+          <ThemedText style={styles.sessionTitle}>{day.title || 'Sessione di cardio'}</ThemedText>
           <ThemedText style={styles.sessionSub} themeColor="textSecondary">
             {day.note}
           </ThemedText>

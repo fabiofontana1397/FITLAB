@@ -21,12 +21,14 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
 import { Layout, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useRecentWeightSeries } from '@/hooks/use-weight-series';
+import { useZoomWeightSeries, weightZoomGranularity, weightZoomWindow, type WeightZoom } from '@/hooks/use-weight-series';
 import { generatePhotoInsight } from '@/lib/assistant/photo-insight';
 import { latestSnapshot } from '@/lib/mock/body';
 import { addDaysISO, daysAgoISO, formatFullDay } from '@/lib/mock/dates';
 import { POSE_LABELS, useBodyStore, type BodyPhoto, type BodyPhotoPose } from '@/store/body-store';
 import { useUserStore } from '@/store/user-store';
+import { hapticSelection } from '@/lib/haptics';
+import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
 const CARD_RADIUS = Radius.large;
@@ -86,6 +88,10 @@ function signedKg(n: number): string {
 /** Progressi, as in the Figma: weight card (change vs last week, quick add,
  * range switch, trend chart), goal card, body measurements and progress
  * photos. It replaces the old separate "Corpo" tab. */
+/** Zoom of the weight chart, as in the iPhone Health app: S(ettimana), M(ese), 3 and 6 mesi, A(nno). */
+const WEIGHT_ZOOMS: WeightZoom[] = ['S', 'M', '3M', '6M', 'A'];
+const ZOOM_LABELS: Record<WeightZoom, string> = { S: 'Ultima settimana', M: 'Ultimo mese', '3M': 'Ultimi 3 mesi', '6M': 'Ultimi 6 mesi', A: 'Ultimo anno' };
+
 export default function ProgressScreen() {
   const theme = useTheme();
   const currentUser = useUserStore();
@@ -107,7 +113,11 @@ export default function ProgressScreen() {
   const [tab, setTab] = useState<'peso' | 'misure' | 'foto'>('peso');
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
-  const weightSeries = useRecentWeightSeries(entries);
+  const [zoom, setZoom] = useState<WeightZoom>('M');
+  // S = days, M = days labelled by week, 3M/6M = weekly averages labelled by month, A = monthly averages: one zoom
+  // window fills the card's width, older slots stay a scroll away.
+  const weightSeries = useZoomWeightSeries(entries, zoom);
+  const zoomCount = weightZoomWindow(zoom);
 
   const latest = useMemo(() => latestSnapshot(entries), [entries]);
   const startBody = entries[0] ?? latest;
@@ -122,8 +132,6 @@ export default function ProgressScreen() {
   const sinceStart = latest.weightKg - startBody.weightKg;
   // 0 = the person gave no goal weight: nothing about a goal is shown (never an invented one).
   const hasGoal = currentUser.targetWeightKg > 0;
-  const totalToGo = startBody.weightKg - currentUser.targetWeightKg;
-  const goalProgress = hasGoal && totalToGo !== 0 ? Math.min(Math.max((startBody.weightKg - latest.weightKg) / totalToGo, 0), 1) : 0;
 
   // Down is "good" green only when the goal is to lose weight.
   const wantsLoss = hasGoal ? currentUser.targetWeightKg < startBody.weightKg : currentUser.goal === 'loseFat';
@@ -190,16 +198,9 @@ export default function ProgressScreen() {
         <View style={styles.weightTop}>
           <View>
             <View style={styles.bigRow}>
-              <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1)}</ThemedText>
+              <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1).replace('.', ',')}</ThemedText>
               <ThemedText style={styles.bigUnit} themeColor="textSecondary">
                 kg
-              </ThemedText>
-            </View>
-            <View style={styles.deltaRow}>
-              <Icon name={weekDelta <= 0 ? 'trendDown' : 'trendUp'} size={14} color={deltaColor(weekDelta)} />
-              <ThemedText style={[styles.deltaText, { color: deltaColor(weekDelta) }]}>{signedKg(weekDelta)} kg</ThemedText>
-              <ThemedText style={styles.deltaText} themeColor="textTertiary">
-                vs. settimana scorsa
               </ThemedText>
             </View>
           </View>
@@ -214,27 +215,61 @@ export default function ProgressScreen() {
           </Pressable>
         </View>
 
-        {hasGoal ? (
-        <View style={styles.progressBlock}>
-          <View style={[styles.goalTrack, { backgroundColor: theme.backgroundElement }]}>
-            <View style={[styles.goalFill, { width: `${Math.round(goalProgress * 100)}%`, backgroundColor: theme.accent }]} />
-          </View>
-          <View style={styles.progressCaption}>
-            <ThemedText style={styles.deltaText} themeColor="textTertiary">
-              {startBody.weightKg.toFixed(1)} kg
-            </ThemedText>
-            <ThemedText style={styles.deltaText} themeColor="textTertiary">
-              {currentUser.targetWeightKg} kg
-            </ThemedText>
-          </View>
+        {/* Three key figures right under the weight: iOS-style tiles, small label on top, the value large below. */}
+        <View style={styles.statRow}>
+          {[
+            { key: 'start', label: "Dall'inizio", icon: sinceStart <= 0 ? 'trendDown' : 'trendUp', value: signedKg(sinceStart), unit: 'kg', color: deltaColor(sinceStart) },
+            { key: 'week', label: '7 giorni', icon: weekDelta <= 0 ? 'trendDown' : 'trendUp', value: signedKg(weekDelta), unit: 'kg', color: deltaColor(weekDelta) },
+            { key: 'goal', label: 'Obiettivo', icon: 'crosshair', value: hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—', unit: hasGoal ? 'kg' : '', color: theme.text },
+          ].map((stat) => (
+            <View key={stat.key} style={[styles.statTile, { backgroundColor: theme.backgroundElement }]}>
+              <View style={styles.statHead}>
+                <Icon name={stat.icon as 'trendDown' | 'trendUp' | 'crosshair'} size={13} color={theme.textSecondary} />
+                <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  {stat.label}
+                </ThemedText>
+              </View>
+              <View style={styles.statValueRow}>
+                <ThemedText style={[styles.statValue, { color: stat.color }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {stat.value}
+                </ThemedText>
+                {stat.unit ? (
+                  <ThemedText style={styles.statUnit} themeColor="textTertiary">
+                    {stat.unit}
+                  </ThemedText>
+                ) : null}
+              </View>
+            </View>
+          ))}
         </View>
-        ) : null}
+
+        <View style={[styles.zoomTrack, { backgroundColor: theme.backgroundElement }]}>
+          {WEIGHT_ZOOMS.map((z) => {
+            const active = z === zoom;
+            return (
+              <Pressable
+                key={z}
+                onPress={() => {
+                  if (active) return;
+                  hapticSelection();
+                  setZoom(z);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={ZOOM_LABELS[z]}
+                style={[styles.zoomItem, active && [styles.zoomItemActive, { backgroundColor: theme.surfacePopup }]]}>
+                <ThemedText style={[styles.zoomLabel, { color: active ? theme.text : theme.textSecondary }]}>{z}</ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <View style={styles.chartBlock}>
           <GoalTrendChart
             points={weightSeries}
-            target={hasGoal ? currentUser.targetWeightKg : null}
-            dateGranularity="day"
+            visibleCount={zoomCount}
+            target={null}
+            dateGranularity={weightZoomGranularity(zoom)}
             height={188}
             color={theme.accent}
             targetColor={theme.brandGreen}
@@ -243,30 +278,6 @@ export default function ProgressScreen() {
           />
         </View>
 
-        <View style={styles.miniRow}>
-          <View style={[styles.miniBox, { backgroundColor: theme.backgroundElement }]}>
-            <View style={styles.miniIcon}>
-              <Icon name={sinceStart <= 0 ? 'trendDown' : 'trendUp'} size={20} color={theme.text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <ThemedText style={[styles.miniValue, { color: deltaColor(sinceStart) }]}>{signedKg(sinceStart)} kg</ThemedText>
-              <ThemedText style={styles.miniLabel} themeColor="textTertiary">
-                da inizio piano
-              </ThemedText>
-            </View>
-          </View>
-          <View style={[styles.miniBox, { backgroundColor: theme.backgroundElement }]}>
-            <View style={styles.miniIcon}>
-              <Icon name="crosshair" size={20} color={theme.text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <ThemedText style={styles.miniValue}>{hasGoal ? `${currentUser.targetWeightKg} kg` : '—'}</ThemedText>
-              <ThemedText style={styles.miniLabel} themeColor="textTertiary">
-                {hasGoal ? 'obiettivo' : 'nessun peso obiettivo'}
-              </ThemedText>
-            </View>
-          </View>
-        </View>
       </FlatCard>
 
       <View style={styles.logHeader}>
@@ -295,7 +306,7 @@ export default function ProgressScreen() {
               ]}>
               <View style={[styles.logDot, { backgroundColor: i === 0 ? theme.accent : theme.textTertiary }]} />
               <ThemedText style={styles.logDate} themeColor="textSecondary">
-                {new Date(entry.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}
+                {new Date(entry.date).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}
               </ThemedText>
               <ThemedText style={styles.logWeight}>{entry.weightKg.toFixed(1)} kg</ThemedText>
               <Icon name="chevronRight" size={16} color={theme.textTertiary} />
@@ -498,7 +509,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.3,
   },
-  // Sized so the whole card (weight, goal bar, chart, the two boxes) is visible as the page opens.
+  // Sized so the whole card (weight, the three figures, chart) is visible as the page opens.
   weightCard: {
     padding: 16,
     gap: 12,
@@ -514,27 +525,56 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bigNumber: {
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: 56,
+    lineHeight: 62,
     fontWeight: '800',
-    letterSpacing: -1,
+    letterSpacing: -2,
     fontVariant: ['tabular-nums'],
   },
   bigUnit: {
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: '500',
   },
-  deltaRow: {
+  statRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    gap: 8,
+  },
+  statTile: {
+    flex: 1,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingTop: 11,
+    paddingBottom: 12,
+    gap: 6,
+  },
+  statHead: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 2,
   },
-  deltaText: {
-    fontSize: 13,
-    lineHeight: 17,
+  statLabel: {
+    flexShrink: 1,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  statValue: {
+    flexShrink: 1,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  statUnit: {
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '600',
   },
   addWeight: {
@@ -553,46 +593,32 @@ const styles = StyleSheet.create({
     marginTop: -4,
     marginBottom: 10,
   },
-  progressBlock: {
-    gap: 6,
-  },
-  progressCaption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  miniRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  miniBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  miniIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniValue: {
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '800',
-  },
-  miniLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
-  },
   chartBlock: {
     marginHorizontal: -4,
     marginTop: 2,
+  },
+  // A slim iOS segmented strip: grey track, the chosen period on a raised white (dark: popup grey) pill.
+  zoomTrack: {
+    flexDirection: 'row',
+    height: 30,
+    borderRadius: 9,
+    padding: 2,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  zoomItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 7,
+  },
+  zoomItemActive: {
+    boxShadow: '0px 1px 3px rgba(0,0,0,0.12)',
+  },
+  zoomLabel: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '600',
   },
   logHeader: {
     marginTop: 22,
@@ -654,16 +680,6 @@ const styles = StyleSheet.create({
     lineHeight: 29,
     fontWeight: '800',
     letterSpacing: -0.5,
-  },
-  goalTrack: {
-    alignSelf: 'stretch',
-    height: 10,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  goalFill: {
-    height: '100%',
-    borderRadius: 4,
   },
   measureList: {
     gap: 12,

@@ -20,6 +20,7 @@ import { nearDuplicate, patternOf } from '@/lib/planning/training/session-builde
 import { validateMonth } from '@/lib/planning/training/safety';
 import { compareVersions, deloadApplied } from './training-compare';
 import { doubleProgression } from '@/lib/planning/training/loads';
+import { suggestNextLoad } from '@/lib/planning/progression';
 import { buildProgramProfile, equipmentFor } from '@/lib/planning/training/profile';
 import { broSplit } from '@/lib/planning/training/split';
 import type { TrainingCalibration } from '@/lib/planning/training/types';
@@ -710,6 +711,25 @@ test(48, 'L — Progressione con doppie sedute', 'Con doppie sedute e recupero s
     ok((a.calibration.volumeFactor ?? 1) < 1 && !a.calibration.deloadFirstWeek, `forza: volume ×${a.calibration.volumeFactor}, nessuno scarico per un solo mese`, 'reazione non graduata'),
   ];
 });
+
+test(49, 'M — Aderenza dichiarata vs sedute segnate', 'Allenamenti 8/10 con solo il 30% delle sedute spuntate nell’app: niente semplificazione (vale la risposta). Allenamenti 3/10 con il 90% spuntato: scheda semplificata.', () => {
+  const trusted = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.3, checkin: { trainingAdherence: 8, energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  const lowSelf = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.9, checkin: { trainingAdherence: 3, energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  const unrated = adaptTraining({ monthIndex: 1, previous: undefined, trainingCompletion: 0.3, checkin: { energy: 'normal' }, plannedRir: 2, hasGym: true, sessionBucket: '45-60' });
+  return [
+    ok((trusted.calibration.volumeFactor ?? 1) === 1 && trusted.reasons.some((r) => r.includes('8/10')), '8/10 con poche spunte: volume invariato, spiegato', `volume ${trusted.calibration.volumeFactor}`),
+    ok((lowSelf.calibration.volumeFactor ?? 1) < 1, '3/10: scheda semplificata', 'nessuna semplificazione'),
+    ok((unrated.calibration.volumeFactor ?? 1) < 1, 'senza risposta valgono le spunte (30%)', 'spunte ignorate'),
+  ];
+});
+
+test(50, 'N — Scheda in supervisione', 'Con piano in attesa di un professionista il range completato non fa salire il carico; senza blocco sale.', () => {
+  const sets = [1, 2, 3].map(() => ({ date: '2026-01-10', weightKg: 60, reps: 12, rir: 2 }));
+  const free = suggestNextLoad(sets, '8-12', 60, { rir: 2, incrementKg: 2.5 });
+  const held = suggestNextLoad(sets, '8-12', 60, { rir: 2, incrementKg: 2.5, hold: true });
+  return [ok(free.suggestedKg === 62.5, 'senza blocco: 62,5 kg', `senza blocco: ${free.suggestedKg}`), ok(held.suggestedKg === 60, 'in supervisione: 60 kg', `in supervisione: ${held.suggestedKg}`)];
+});
+
 
 function perf(delta: number) {
   return ['panca-piana', 'back-squat', 'lat-machine'].map((id) => ({ exerciseId: id, name: id, firstE1rm: 100, lastE1rm: 100 * (1 + delta), sessions: 8, avgRir: 2 }));

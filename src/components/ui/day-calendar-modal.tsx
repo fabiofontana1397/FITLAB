@@ -11,8 +11,8 @@ import { useDayGoalStatus } from '@/hooks/use-day-goal-status';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { daysAgoISO, mondayIndex } from '@/lib/mock/dates';
+import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
 
-const WEEKDAY_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 const CIRCLE = 40;
 const SWIPE_DISTANCE = 40;
 
@@ -26,7 +26,7 @@ function isoDate(year: number, month0: number, day: number): string {
 }
 
 function monthLabel(year: number, month0: number): string {
-  const label = new Date(year, month0, 1).toLocaleDateString('it-IT', { month: 'long' });
+  const label = new Date(year, month0, 1).toLocaleDateString(appLocale(), { month: 'long' });
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -143,7 +143,10 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
     <SheetScreen
       title={withTime ? 'Data e ora' : 'Calendario'}
       onClose={onClose}
-      scroll={withTime}
+      // With the time wheels the month and the wheels share the whole sheet: no large title, and no outer scroll
+      // (a wheel inside a scrolling page fought it for the drag).
+      hideTitle={withTime}
+      scroll={false}
       footer={
         withTime
           ? (close) => (
@@ -154,7 +157,7 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
           : undefined
       }>
       {(close) => (
-        <View style={[styles.body, withTime && styles.bodyWithTime]}>
+        <View style={styles.body}>
           <View style={styles.monthRow}>
             <View style={styles.monthTitle}>
               <ThemedText style={styles.month} accessibilityRole="header">
@@ -178,7 +181,7 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
           </View>
 
           <View style={styles.weekdayRow}>
-            {WEEKDAY_LETTERS.map((letter, i) => (
+            {weekdayLetters().map((letter, i) => (
               <View key={i} style={styles.cell}>
                 <ThemedText style={styles.weekday} themeColor="textTertiary">
                   {letter}
@@ -188,9 +191,9 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
           </View>
           <View style={[styles.rule, { backgroundColor: theme.border }]} />
 
-          <View {...swipe.panHandlers} style={[styles.grid, withTime && styles.gridWithTime]}>
+          <View {...swipe.panHandlers} style={styles.grid}>
             {weeks.map((week, w) => (
-              <View key={w} style={[styles.weekRow, withTime && styles.weekRowWithTime]}>
+              <View key={w} style={styles.weekRow}>
                 {week.map((date, i) => {
                   if (!date) return <View key={`blank-${i}`} style={styles.cell} />;
                   const level = statusOf ? levelOf(statusOf(date)) : null;
@@ -282,8 +285,7 @@ function withAlpha(hex: string, alpha: number): string {
 
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: Layout.screenGutter, paddingTop: 8, paddingBottom: 24 },
-  bodyWithTime: { flex: 0 },
-  timeBlock: { marginTop: 20, gap: 6 },
+  timeBlock: { marginTop: 'auto', paddingTop: 12, gap: 4 },
   timeTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   colon: { marginHorizontal: 2, fontSize: 22, lineHeight: 28, fontWeight: '700' },
@@ -302,10 +304,6 @@ const styles = StyleSheet.create({
   // Rows keep their usual 52 pt (only a very short screen squeezes them), so the month stays as roomy as it was.
   grid: { flexShrink: 1, minHeight: 0 },
   weekRow: { height: 52, flexShrink: 1, flexDirection: 'row' },
-  // With the time wheels the sheet scrolls, so nothing should squeeze the month: inside a ScrollView the shrinkable
-  // rows collapsed to zero height and all the weeks were drawn on top of each other in one line.
-  gridWithTime: { flexShrink: 0 },
-  weekRowWithTime: { height: 56, flexShrink: 0 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center' },
   circle: { height: CIRCLE, maxHeight: '100%', aspectRatio: 1, borderRadius: CIRCLE, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontSize: 17, lineHeight: 22, fontWeight: '500' },

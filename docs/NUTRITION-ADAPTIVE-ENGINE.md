@@ -103,6 +103,7 @@ Interventi possibili (`InterventionKind`): conferma, aumento o riduzione delle c
 | R6 | Massa: stallo / lento / troppo rapido | +150 / +100 / −100 (il rapido solo se costante per tutto il mese) |
 | R7 | Mantenimento: peso che sale o scende in modo costante | ∓100 (variazione isolata: nessun intervento) |
 | R8 | Fame, energia, recupero | Taglio ridotto o annullato; dimagrimento rapido con fame o stanchezza: +50 |
+| R6 bis | Massa: peso fermo o aumento lento | +200 kcal (fermo) o +100 kcal (lento) al mese, fino a +1200 kcal sul modello, sempre entro il tetto individuale. Esempio: uomo di 80 kg da 2600 a circa 3550 kcal in 5 mesi se il peso si ferma ogni mese |
 | R9 | Quantità eccessive o scarse | Distribuzione, volume, densità; in massa l'aumento resta entro 100 kcal |
 | R10 | Correzione opposta al mese prima | Passo dimezzato (non per i ritmi troppo rapidi) |
 | R11 | Fame frequente | Profilo sazietà, più verdura, distribuzione più uniforme (con 4 o più pasti) |
@@ -136,8 +137,9 @@ Valgono per **ogni mese di ogni versione** del piano: `computeTargets` li applic
 
 - **Deficit** massimo del 20% sul dispendio stimato. È lo stesso limite del primo piano.
 - **Surplus** massimo del 15% e comunque non più di 500 kcal.
+- **Tetto individuale**: il target giornaliero non supera mai il metabolismo basale × 2,0 (il PAL "molto attivo" dei valori di riferimento EFSA per l'energia, EFSA Journal 2013;11(1):3005), salvo che il dispendio stimato dal modello sia già più alto (lavoro molto fisico): allora il tetto è il surplus massimo su quel dispendio.
 - **Soglia individuale**: il maggiore tra il minimo per sesso (1200 / 1500 / 1350 kcal) e il 90% del metabolismo basale.
-- **Grassi** non sotto 0,6 g/kg né sotto il 20% delle calorie. **Proteine** tra 1,2 e 2,4 g/kg di peso di riferimento. **Carboidrati**: avviso sotto i 100 g.
+- **Grassi** non sotto 0,6 g/kg né sotto il 20% delle calorie. **Proteine** tra 1,2 e 2,4 g/kg di peso di riferimento; obiettivo per goal: 2,2 g/kg massa muscolare e dimagrimento, 2,0 forza, 1,8 mantenimento, 1,5 endurance, 1,4 salute generale; mai oltre il 30% delle calorie. **Carboidrati**: avviso sotto i 100 g.
 - **Tolleranza di deriva (2%)**: un target che supera di poco un limite solo perché il modello si è spostato (nuovo peso, nuova stima) non viene ricalcolato. Le decisioni non usano la tolleranza: un taglio non supera mai il limite.
 - Un passo che supera un limite viene **bloccato o ridotto, con il motivo** (R20).
 
@@ -145,7 +147,7 @@ Valgono per **ogni mese di ogni versione** del piano: `computeTargets` li applic
 
 Il target del mese successivo è **il target seguito più il passo deciso**. Il modello energetico serve solo a collocare quel numero nel piano: giorni di allenamento e di riposo, mesi successivi. Quindi "calorie confermate" significa stesso target. Un'eventuale differenza (allenamento diverso nel mese dopo, un limite) è scritta in `DecisionLog.otherChanges`.
 
-**Stima dinamica del dispendio.** La stima si aggiorna solo con dati affidabili: almeno 20 giorni di pasti registrati, peso di qualità buona, aderenza alta, attività invariata e nessun evento. Si calcola il dispendio osservato (mangiato − variazione di peso × 7700 / 7) e si prende metà della differenza dalla stima attuale. La stima si muove al massimo del 7,5% al mese e resta entro ±15% dal modello. Serve per i limiti di deficit e surplus, non decide da sola.
+**Stima dinamica del dispendio.** La stima si aggiorna solo con dati affidabili: almeno 20 giorni di pasti registrati, peso di qualità buona, aderenza alta, attività invariata e nessun evento. Si calcola il dispendio osservato (mangiato − variazione di peso × 7700 / 7) e si prende metà della differenza dalla stima attuale. La stima si muove al massimo del 7,5% al mese e resta entro ±15% dal modello; in fase di massa al massimo del 10% al mese ed entro +35%, perché in un surplus prolungato il dispendio sale davvero (peso maggiore, più movimento spontaneo, sedute più pesanti). Serve per i limiti di deficit e surplus, non decide da sola.
 
 ## Storico
 
@@ -213,3 +215,25 @@ Storico: fitlab-7 35/39 check-in superati; fitlab-8 49/57 test superati, 0 falli
 - Elena (pescetariana senza lattosio): 7–8 pasti con uova a settimana, contro 8–9 in fitlab-8. Le colazioni compatibili senza uova sono due su sei e le uova sono tra i suoi alimenti preferiti; le altre ripetizioni sono scelte per non scendere con le proteine (priorità sopra la varietà). La ripetizione tra mesi resta al 59–63%.
 - Il pasto libero si registra dal piano (`logFreeMeal`); il diario non ha ancora una schermata dedicata per descriverlo e mostra il giorno senza quel pasto finché non si inseriscono gli alimenti.
 - In un caso di bassa aderenza con calorie invariate (banco storico, M4) il mese rigenerato coincide con quello precedente: con gli stessi input la scelta dei piatti è deterministica.
+
+## Aderenza autovalutata (check-in mensile)
+
+I dati registrati nell'app sono parziali per natura: gli utenti dimenticano di tracciare pasti e spuntare sedute. Per questo il check-in chiede due voti da 1 a 10, mostrati solo se il piano corrispondente è attivo:
+
+- **Dieta** — "Da 1 a 10, quanto hai seguito la dieta questo mese?"
+- **Allenamenti** — "Da 1 a 10, quanto hai seguito gli allenamenti?"
+
+| Regola | Dieta | Allenamento |
+|---|---|---|
+| Peso nel punteggio | voto 60%, pasti registrati 20%, pasti saltati 20% | — |
+| Aderenza bassa | voto ≤ 4, oppure dati che non tornano **solo** se il voto è < 7 | voto ≤ 4, oppure voto 5–6 con meno del 50% di sedute spuntate |
+| Voto ≥ 7 | i dati registrati non possono renderla bassa; il motivo viene spiegato | le poche spunte non semplificano la scheda; il motivo viene spiegato |
+| Nessun voto | decidono i dati registrati (come prima) | decidono le sedute spuntate (come prima) |
+
+I check-in salvati prima (un solo voto 1–5 per entrambi i piani) vengono letti raddoppiando il valore.
+
+## Correzioni emerse dagli esempi
+
+- **Passi calorici inutili.** Se i limiti di sicurezza riducono un passo sotto i 20 kcal (`safety.minUsefulStep`), il passo non si applica: calorie confermate. In definizione, se il taglio è bloccato dal deficit massimo, il check-in propone più movimento quotidiano (intervento `increase_activity`, regola R21).
+- **Allenamento sotto supervisione.** Le condizioni che sospendono la dieta (gravidanza, allattamento, condizione medica, storia di DCA) fermano anche la progressione della scheda: volume mai in aumento, RIR +1, carichi suggeriti invariati (`TrainingCalibration.supervised`). Restano le modifiche protettive (zone doloranti, sedute più corte). La riattivazione con conferma del professionista sblocca anche l'allenamento.
+- **Nota tecnica nascosta.** La segnalazione del motore nutrizionale su tempo e giorni di allenamento resta nei log ma non compare più tra le modifiche mostrate all'utente.

@@ -140,12 +140,20 @@ export function analyzeWeight(input: {
 
 const SKIPPED_SCORE: Record<string, number> = { none: 1, '1-2': 0.8, '3-5': 0.5, gt5: 0.2 };
 
+/**
+ * Diet adherence of the month. The person's own 1–10 rating is the main signal: the meal logs are
+ * partial by nature (people forget to track, or track only some days), so few or off-target logs
+ * never make adherence "low" on their own when the person says they followed the plan. Logs and
+ * skipped meals only refine the score, and drive it alone when there is no rating.
+ */
 export function analyzeAdherence(m: MonitoringData, input: { avgEatenKcal: number | null; mealDaysTracked: number; targetKcal: number; trainingCompletion: number | null }): AdherenceAnalysis {
+  const A = P.adherence;
+  const self = m.adherenceSelf;
   const parts: { w: number; v: number }[] = [];
-  if (m.adherenceSelf != null) parts.push({ w: 0.5, v: (m.adherenceSelf - 1) / 4 });
-  const intakeRatio = input.avgEatenKcal != null && input.mealDaysTracked >= P.adherence.minTrackedDays ? input.avgEatenKcal / input.targetKcal : null;
-  if (intakeRatio != null) parts.push({ w: 0.3, v: 1 - Math.min(Math.abs(intakeRatio - 1) / 0.3, 1) });
-  if (m.skippedMeals) parts.push({ w: 0.2, v: SKIPPED_SCORE[m.skippedMeals] });
+  if (self != null) parts.push({ w: A.selfWeight, v: (self - 1) / 9 });
+  const intakeRatio = input.avgEatenKcal != null && input.mealDaysTracked >= A.minTrackedDays ? input.avgEatenKcal / input.targetKcal : null;
+  if (intakeRatio != null) parts.push({ w: A.intakeWeight, v: 1 - Math.min(Math.abs(intakeRatio - 1) / 0.3, 1) });
+  if (m.skippedMeals) parts.push({ w: A.skippedWeight, v: SKIPPED_SCORE[m.skippedMeals] });
   const score = parts.length ? parts.reduce((s, p) => s + p.w * p.v, 0) / parts.reduce((s, p) => s + p.w, 0) : null;
 
   const causes: string[] = [];
@@ -156,17 +164,22 @@ export function analyzeAdherence(m: MonitoringData, input: { avgEatenKcal: numbe
   if (m.events.includes('stress')) causes.push('periodo di stress');
   if (m.events.includes('travel')) causes.push('viaggi');
 
-  const intakeOff = intakeRatio != null && Math.abs(intakeRatio - 1) > P.adherence.intakeOffShare;
+  const intakeOff = intakeRatio != null && Math.abs(intakeRatio - 1) > A.intakeOffShare;
+  const selfTrusted = self != null && self >= A.selfTrusted;
   let level: AdherenceAnalysis['level'];
   if (score == null) level = 'unknown';
-  else if ((m.adherenceSelf != null && m.adherenceSelf <= 2) || intakeOff || score < P.adherence.low) level = 'low';
-  else if (score >= P.adherence.high) level = 'high';
+  else if (self != null && self <= A.selfLow) level = 'low';
+  // logs far from the target make it low only when the person's rating doesn't say otherwise
+  else if (intakeOff && !selfTrusted) level = 'low';
+  else if (score < A.low && !selfTrusted) level = 'low';
+  else if (score >= A.high || (selfTrusted && score >= A.low)) level = 'high';
   else level = 'medium';
 
+  const logsNote = selfTrusted && intakeOff ? ' I pasti registrati non tornano col target, ma la registrazione è parziale: vale la tua risposta.' : '';
   const explanation =
     level === 'unknown'
       ? 'Aderenza non valutabile: nessuna risposta né registrazione dei pasti.'
-      : `Aderenza ${level === 'high' ? 'alta' : level === 'medium' ? 'parziale' : 'bassa'} (${Math.round(score! * 100)}/100${m.adherenceSelf != null ? `, autovalutazione ${m.adherenceSelf}/5` : ''}${intakeRatio != null ? `, mangiato ${Math.round(intakeRatio * 100)}% del target nei giorni registrati` : ''}).${causes.length ? ` Cause indicate: ${causes.join(', ')}.` : ''}`;
+      : `Aderenza ${level === 'high' ? 'alta' : level === 'medium' ? 'parziale' : 'bassa'} (${Math.round(score! * 100)}/100${self != null ? `, autovalutazione ${self}/10` : ''}${intakeRatio != null ? `, mangiato ${Math.round(intakeRatio * 100)}% del target nei giorni registrati` : ''}).${logsNote}${causes.length ? ` Cause indicate: ${causes.join(', ')}.` : ''}`;
   return { score: score == null ? null : Math.round(score * 100) / 100, level, intakeRatio, causes, explanation };
 }
 

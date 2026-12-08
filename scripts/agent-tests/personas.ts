@@ -99,7 +99,7 @@ function base(overrides: Answers): Answers {
   };
 }
 
-export const PERSONAS: Persona[] = [
+const RAW_PERSONAS: Persona[] = [
   {
     id: 'sofia-16',
     name: 'Sofia, 16 anni — studentessa, vuole tonificarsi',
@@ -126,7 +126,7 @@ export const PERSONAS: Persona[] = [
     id: 'matteo-17',
     name: 'Matteo, 17 anni — magro, vuole mettere massa',
     summary: 'Ragazzo di 17 anni, 62 kg per 176 cm, vuole arrivare a 67 kg. Principiante, 3 allenamenti a settimana.',
-    expectation: 'Surplus lieve e sostenuto, proteine ~1,9 g/kg, split full body per principianti, mese di adattamento.',
+    expectation: 'Surplus lieve e sostenuto, proteine ~2,2 g/kg, split full body per principianti, mese di adattamento.',
     answers: base({
       age: 17,
       heightCm: 176,
@@ -171,7 +171,7 @@ export const PERSONAS: Persona[] = [
     id: 'luca-22',
     name: 'Luca, 22 anni — massa muscolare, esperto',
     summary: 'Studente magro (68 kg per 180 cm), vuole arrivare a 75 kg. Esperto, 5 allenamenti a settimana da 60-90 min, 5 pasti.',
-    expectation: 'Surplus controllato, proteine ~1,9 g/kg, split a 5 giorni senza mese di adattamento, progressione di carichi mese dopo mese.',
+    expectation: 'Surplus controllato, proteine ~2,2 g/kg, split a 5 giorni senza mese di adattamento, progressione di carichi mese dopo mese.',
     answers: base({
       age: 22,
       heightCm: 180,
@@ -601,3 +601,31 @@ export const PERSONAS: Persona[] = [
     expect: { calories: 'maintenance' },
   },
 ];
+
+/**
+ * Questionnaire v7 asks a few things the personas were written without: the first name, a yes/no before the allergies
+ * and the week planner (weights/run per weekday) instead of "how many times / how many days". Filled here the way a
+ * person answering the old questions would: the week spreads the old frequencies over the available days.
+ */
+function withV7Answers(p: Persona): Persona {
+  const a: Record<string, unknown> = { ...p.answers };
+  a.firstName ??= p.name.split(',')[0];
+  a.hasAllergies ??= typeof a.allergiesIntolerances === 'string' && a.allergiesIntolerances.trim() ? 'yes' : 'no';
+  const acts = Array.isArray(a.activitiesPracticed) ? (a.activitiesPracticed as string[]) : [];
+  if (a.weekPlan == null && (acts.includes('gym') || acts.includes('running'))) {
+    const count = (v: unknown) => Math.max(1, Math.min(6, parseInt(String(v ?? '3'), 10) || 1));
+    const gymN = acts.includes('gym') ? count(a.freq_gym) : 0;
+    const runN = acts.includes('running') ? count(a.freq_running) : 0;
+    const GYM_ORDER = [0, 2, 4, 1, 3, 5];
+    // only the days the persona has: runs go on free days first, then on weights days (a double)
+    const avail = a.availableDays === '6+' ? 6 : a.availableDays === 'variable' ? 4 : Math.max(1, parseInt(String(a.availableDays ?? '7'), 10) || 7);
+    const pool = [0, 2, 4, 1, 3, 5, 6].slice(0, Math.max(avail, gymN));
+    const gym = GYM_ORDER.filter((d) => pool.includes(d)).slice(0, gymN);
+    const free = pool.filter((d) => !gym.includes(d));
+    const run = [...free, ...gym].slice(0, runN);
+    a.weekPlan = [...gym.map((d) => `${d}:gym`), ...run.map((d) => `${d}:running`)];
+  }
+  return { ...p, answers: a as Persona['answers'] };
+}
+
+export const PERSONAS: Persona[] = RAW_PERSONAS.map(withV7Answers);

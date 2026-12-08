@@ -17,14 +17,23 @@ export function individualFloor(ctx: Pick<UserContext, 'sex' | 'age' | 'heightCm
   return Math.round(Math.max(SEX_FLOOR[ctx.sex], bmr(ctx) * P.safety.bmrFloorShare));
 }
 
-export type CalorieLimits = { min: number; max: number; floor: number; expenditure: number };
+export type CalorieLimits = { min: number; max: number; floor: number; expenditure: number; ceiling: number };
 
-/** Allowed range of the average daily target for an expenditure estimate. */
-export function calorieLimits(ctx: Pick<UserContext, 'sex' | 'age' | 'heightCm' | 'weightKg'>, expenditure: number): CalorieLimits {
+/** The highest daily target ever allowed for this person: BMR × EFSA's "very active" PAL, or the usual surplus on their modelled expenditure when that is higher. */
+export function individualCeiling(ctx: Pick<UserContext, 'sex' | 'age' | 'heightCm' | 'weightKg'>, modelExpenditure: number): number {
+  return Math.round(Math.max(bmr(ctx) * P.safety.maxPal, modelExpenditure * (1 + P.safety.maxSurplusShare)));
+}
+
+/**
+ * Allowed range of the average daily target for an expenditure estimate (`expenditure` = model + observed offset).
+ * `modelExpenditure` (the energy model alone) sets the individual ceiling; without it the estimate is used.
+ */
+export function calorieLimits(ctx: Pick<UserContext, 'sex' | 'age' | 'heightCm' | 'weightKg'>, expenditure: number, modelExpenditure = expenditure): CalorieLimits {
   const floor = individualFloor(ctx);
+  const ceiling = individualCeiling(ctx, modelExpenditure);
   const min = Math.max(floor, Math.round(expenditure * (1 - P.safety.maxDeficitShare)));
-  const max = Math.round(Math.min(expenditure * (1 + P.safety.maxSurplusShare), expenditure + P.safety.maxSurplusKcal));
-  return { min, max: Math.max(max, min), floor, expenditure: Math.round(expenditure) };
+  const max = Math.min(ceiling, Math.round(Math.min(expenditure * (1 + P.safety.maxSurplusShare), expenditure + P.safety.maxSurplusKcal)));
+  return { min, max: Math.max(max, min), floor, expenditure: Math.round(expenditure), ceiling };
 }
 
 const CONDITION_LABEL: Record<SpecialCondition, string> = {
@@ -71,6 +80,8 @@ export function updateExpenditureOffset(input: {
   adherenceLevel: string;
   activityChanged: boolean;
   temporaryEvents: number;
+  /** Muscle-gain phase: the expenditure estimate may move further (see params.tdee.bulk*). */
+  bulk?: boolean;
 }): { offset: number; observed: number | null; used: boolean; reason: string } {
   const { modelExpenditure, previousOffset } = input;
   const reliable =
@@ -86,8 +97,8 @@ export function updateExpenditureOffset(input: {
   }
   const observed = input.avgEatenKcal! - (input.rateKgWeek! * P.tdee.kcalPerKg) / 7;
   const current = modelExpenditure + previousOffset;
-  const bound = modelExpenditure * P.tdee.maxOffsetShare;
-  const maxStep = modelExpenditure * P.tdee.maxOffsetStepShare;
+  const bound = modelExpenditure * (input.bulk ? P.tdee.bulkMaxOffsetShare : P.tdee.maxOffsetShare);
+  const maxStep = modelExpenditure * (input.bulk ? P.tdee.bulkMaxOffsetStepShare : P.tdee.maxOffsetStepShare);
   const move = Math.min(Math.max(P.tdee.blend * (observed - current), -maxStep), maxStep);
   const offset = Math.round(Math.min(Math.max(previousOffset + move, -bound), bound));
   return { offset, observed: Math.round(observed), used: true, reason: `Dispendio osservato ${Math.round(observed)} kcal (mangiato ${Math.round(input.avgEatenKcal!)} kcal, peso ${input.rateKgWeek! > 0 ? '+' : ''}${input.rateKgWeek!.toFixed(2)} kg/sett.): la stima passa da ${Math.round(current)} a ${Math.round(modelExpenditure + offset)} kcal.` };
@@ -104,6 +115,8 @@ export function enforceCalorieLimits(followed: number, step: number, limits: Cal
   let value = proposed;
   if (step < 0 && value < limits.min) value = Math.max(value, Math.min(followed, limits.min));
   if (step > 0 && value > limits.max) value = Math.min(value, Math.max(followed, limits.max));
+  // a step the limits shrink to almost nothing is dropped: calories are confirmed instead of moving by a few kcal
+  if (step !== 0 && value !== proposed && Math.abs(value - followed) < P.safety.minUsefulStep) value = followed;
   if (value < limits.min - tolerance) value = limits.min;
   if (value > limits.max + tolerance) value = limits.max;
   const why = limits.min === limits.floor ? `soglia individuale di ${limits.floor} kcal` : `deficit massimo del ${Math.round(P.safety.maxDeficitShare * 100)}% su un dispendio stimato di ${limits.expenditure} kcal`;
@@ -116,7 +129,8 @@ export function enforceCalorieLimits(followed: number, step: number, limits: Cal
     });
   } else checks.push({ id: 'deficit', ok: true, message: `Deficit entro il limite (minimo ${limits.min} kcal: ${why}).` });
   if (value < proposed) {
-    checks.push({ id: 'surplus', ok: false, blocked: true, message: step > 0 ? `Aumento di ${step} kcal ${value === followed ? 'bloccato' : `limitato a ${value - followed} kcal`}: oltre il surplus massimo (${limits.max} kcal).` : `Target riportato a ${value} kcal per rientrare nel surplus massimo.` });
+    const what = limits.max >= limits.ceiling ? `tetto individuale di ${limits.ceiling} kcal` : `surplus massimo (${limits.max} kcal)`;
+    checks.push({ id: 'surplus', ok: false, blocked: true, message: step > 0 ? `Aumento di ${step} kcal ${value === followed ? 'bloccato' : `limitato a ${value - followed} kcal`}: oltre il ${what}.` : `Target riportato a ${value} kcal per rientrare nel ${what}.` });
   } else checks.push({ id: 'surplus', ok: true, message: `Surplus entro il limite (massimo ${limits.max} kcal).` });
   return { value, checks };
 }

@@ -38,7 +38,10 @@ dati personali (nome, età esatta, peso) ma solo la caratteristica del profilo (
 "focusNote" sii specifico e concreto (volume, intensità, motivazione fisiologica) ma stringato: massimo 2 frasi
 brevi per mese, non un paragrafo. Se il profilo non prevede allenamento in palestra/corsa imposta "training" a
 null; se non serve un piano alimentare imposta "diet" a null. NON decidi tu calorie e macro: le calcola l'app
-dal fabbisogno energetico e dal programma di allenamento, e vengono ricalibrate ogni mese in base ai progressi.
+dal fabbisogno energetico e dal programma di allenamento, e vengono ricalibrate ogni mese in base ai progressi. Per
+questo nei "focusNote" e nei "title" del piano alimentare NON scrivere mai numeri (kcal, grammi, g/kg, percentuali)
+né come distribuire i carboidrati nella giornata: l'app mostra accanto i numeri reali del piano e un tuo numero
+potrebbe contraddirli.
 Le persone che usano l'app sono persone comuni (dai 16 ai 60 anni, sedentarie o molto attive, principianti o
 esperte): adatta volume e progressione all'età e all'esperienza reale, con prudenza per principianti e minorenni. "splitLabels" deve usare ESCLUSIVAMENTE i valori
 "Full Body", "Upper", "Lower", "Push", "Pull", "Legs" (uno per ogni giorno di allenamento in ordine, ripetuti se
@@ -184,7 +187,7 @@ function validateStrategy(raw: any): any {
 }
 
 // Bump when the prompt or schema changes, so old cached strategies are not reused.
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 
 function ageBand(age: unknown): string {
   const n = Number(age);

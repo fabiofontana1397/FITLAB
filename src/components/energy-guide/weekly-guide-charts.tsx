@@ -6,7 +6,8 @@ import { usePlayValue } from '@/components/energy-guide/use-play-value';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/hooks/use-theme';
-import { WEEKDAY_LETTERS, type WeeklyExample } from '@/lib/energy-guide/weekly-example';
+import { type WeeklyExample } from '@/lib/energy-guide/weekly-example';
+import { weekdayLetters } from '@/lib/i18n/locale';
 import { formatSignedKcal } from '@/lib/format-kcal';
 
 const DASH_COUNT = 34;
@@ -34,7 +35,7 @@ function DayLetters({ highlight, values, wrong }: { highlight?: number[]; values
   return (
     <View style={styles.lettersBlock}>
       <View style={styles.lettersRow}>
-        {WEEKDAY_LETTERS.map((letter, i) => (
+        {weekdayLetters().map((letter, i) => (
           <View key={i} style={styles.col}>
             <ThemedText style={[styles.letter, { color: highlight?.includes(i) ? theme.text : theme.textTertiary }, highlight?.includes(i) && styles.letterOn]}>{letter}</ThemedText>
           </View>
@@ -92,7 +93,7 @@ export function WeekBarsChart({ example, days, play, compact, highlight, showGoa
   return (
     <View
       accessible
-      accessibilityLabel={`Esempio di settimana: ${days.map((d, i) => `${WEEKDAY_LETTERS[i]} ${formatSignedKcal(d)} kcal`).join(', ')}.`}
+      accessibilityLabel={`Esempio di settimana: ${days.map((d, i) => `${weekdayLetters()[i]} ${formatSignedKcal(d)} kcal`).join(', ')}.`}
       style={styles.root}>
       <View style={{ height: half * 2 }}>
         {showSides ? (

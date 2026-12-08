@@ -1,14 +1,15 @@
 import { StyleSheet, View } from 'react-native';
 
+import { goalWeightStart } from '@/domain/goal-timeline';
 import { ChoiceCards } from '@/components/onboarding/choice-cards';
 import { FoodPicker } from '@/components/onboarding/food-picker';
 import { HeightPicker, WeightPicker } from '@/components/onboarding/measure-picker';
 import { NumberWheel } from '@/components/onboarding/number-wheel';
 import { ScaleSlider } from '@/components/onboarding/scale-slider';
 import { TimePicker } from '@/components/onboarding/time-picker';
-import { ThemedText } from '@/components/themed-text';
 import { AppTextInput } from '@/components/ui/app-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { parseNumericAnswer } from '@/lib/questionnaire/parse-answer';
 import { inputForQuestion } from '@/lib/questionnaire/presentation';
@@ -81,9 +82,9 @@ export function QuestionRenderer({ question, value, onChange, answers }: Questio
           min={question.min ?? 35}
           max={question.max ?? 200}
           fallbackKg={
-            // The goal weight starts where the person is today, so the first
+            // The goal weight starts a small step from today's weight in the goal's direction, so the first
             // drag is a nudge rather than a journey across the whole scale.
-            (question.id === 'targetWeightKg' ? parseNumericAnswer(answers.currentWeightKg) : null) ?? input.fallback
+            (question.id === 'targetWeightKg' ? goalWeightStart(answers ?? {}) : null) ?? input.fallback
           }
         />
       );
@@ -119,6 +120,8 @@ export function QuestionRenderer({ question, value, onChange, answers }: Questio
 
 function TextAnswer({ question, value, onChange }: { question: Question; value: AnswerValue; onChange: (value: AnswerValue) => void }) {
   const theme = useTheme();
+  // Same field as sign-up: no outline, white on the light page, the raised grey on the dark one.
+  const fill = useColorScheme() === 'dark' ? theme.backgroundElement : '#FFFFFF';
   const long = question.type === 'longtext';
 
   return (
@@ -130,28 +133,24 @@ function TextAnswer({ question, value, onChange }: { question: Question; value: 
         placeholderTextColor={theme.textTertiary}
         multiline={long}
         accessibilityLabel={question.label}
-        style={[
-          styles.input,
-          long && styles.inputLong,
-          { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.boxEdge },
-        ]}
+        autoFocus={question.id === 'firstName'}
+        autoCapitalize={question.id === 'firstName' ? 'words' : 'sentences'}
+        autoComplete={question.id === 'firstName' ? 'given-name' : undefined}
+        textContentType={question.id === 'firstName' ? 'givenName' : undefined}
+        style={[styles.input, long && styles.inputLong, { color: theme.text, backgroundColor: fill }]}
       />
-      {question.optional ? (
-        <ThemedText type="caption" themeColor="textTertiary">
-          Puoi lasciare vuoto e proseguire.
-        </ThemedText>
-      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create<Record<string, object>>({
   input: {
-    borderWidth: 1,
     borderRadius: Radius.medium,
+    // Web draws its own focus ring around inputs; the field stays as it is when focused.
+    outlineStyle: 'none',
     paddingHorizontal: Spacing.three,
     paddingVertical: 16,
     fontSize: 16,
   },
   inputLong: { minHeight: 120, textAlignVertical: 'top', paddingTop: 16 },
-});
+} as never);

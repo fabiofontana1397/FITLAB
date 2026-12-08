@@ -200,7 +200,7 @@ export function RulerPicker({
         pointerEvents="none"
         style={[
           styles.needle,
-          { backgroundColor: theme.accent },
+          { backgroundColor: theme.text }, // ink, not orange: orange is for buttons only
           horizontal
             ? { width: 3, height: 44, left: '50%', marginLeft: -1.5, top: 6 }
             : { height: 3, width: 56, top: '50%', marginTop: -1.5, right: 0 },

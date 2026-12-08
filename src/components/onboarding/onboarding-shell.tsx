@@ -43,12 +43,13 @@ export function OnboardingShell({ screenKey, direction, header, footer, children
       return;
     }
     enter.value = 0;
-    enter.value = withTiming(1, { ...TimingQuick, duration: 240 });
+    // A short fade only: each question choreographs its own entrance (title first, then the answers).
+    enter.value = withTiming(1, { ...TimingQuick, duration: 160 });
   }, [screenKey, enter, reduceMotion]);
 
   const contentStyle = useAnimatedStyle(() => ({
     opacity: enter.value,
-    transform: [{ translateX: (1 - enter.value) * 26 * direction }],
+    transform: [{ translateX: (1 - enter.value) * 8 * direction }],
   }));
 
   return (
@@ -73,7 +74,7 @@ export function OnboardingShell({ screenKey, direction, header, footer, children
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <View style={styles.column}>{children}</View>
+            <View style={[styles.column, styles.grow]}>{children}</View>
           </ScrollView>
         </Animated.View>
 
@@ -87,6 +88,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   column: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.four },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: Spacing.three },
+  // The screen fills the height: each question puts its title at the top and centres its answers below.
+  scrollContent: { flexGrow: 1, paddingVertical: Spacing.three },
+  grow: { flexGrow: 1 },
   footer: { paddingTop: Spacing.three, gap: Spacing.two },
 });

@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { dishImage } from '@/lib/planning/fitlab/dish-images';
 import { recipeForDish, WEIGHT_BASIS_NOTE } from '@/lib/planning/fitlab/recipes';
 import type { PlanMeal } from '@/lib/planning/types';
+import { appLocale } from '@/lib/i18n/locale';
 
 const MEAL_PHOTO = 232;
 
@@ -42,7 +43,7 @@ function MealRecipeContent({ meal, onClose }: { meal: PlanMeal; onClose: () => v
   const title = meal.recipe?.name ?? meal.label;
 
   const numbers: { label: string; value: string }[] = [
-    ...(meal.totalKcal > 0 ? [{ label: 'kcal', value: meal.totalKcal.toLocaleString('it-IT') }] : []),
+    ...(meal.totalKcal > 0 ? [{ label: 'kcal', value: meal.totalKcal.toLocaleString(appLocale()) }] : []),
     ...(meal.macros
       ? [
           { label: 'proteine', value: `${Math.round(meal.macros.protein)} g` },

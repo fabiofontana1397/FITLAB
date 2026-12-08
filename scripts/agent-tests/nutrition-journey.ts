@@ -158,6 +158,9 @@ const flatThenSpike = (startKg: number, start: string) =>
 const SCENARIOS: Scenario[] = [
   { topic: 'Stallo con aderenza elevata', user: { id: 's-stall-high', name: 'Stallo, aderenza 5/5', summary: 'Dimagrimento, peso fermo per tutto il mese, piano seguito, fame gestibile.', answers: LOSS, months: [{ ...NO_OLD, weeklyKg: -0.02, checkin: ck(5, 'normal', 'sometimes') }] }, expect: [{ text: 'Stallo reale con aderenza alta: piccolo aggiustamento.', verdict: ['plateau'], step: [-150, -50], must: ['decrease_calories'] }] },
   { topic: 'Stallo con aderenza bassa', user: { id: 's-stall-low', name: 'Stallo, aderenza 2/5', summary: 'Peso fermo, orari difficili, pasti saltati, fame alta.', answers: LOSS_4, months: [{ ...NO_OLD, weeklyKg: 0, checkin: { ...ck(2, 'normal', 'often', ['mealTimes']), checkinSkippedMeals: '3-5' } }] }, expect: [{ text: 'Nessun taglio: prima orari, quantità, organizzazione.', verdict: ['low_adherence'], step: [0, 0], must: ['change_times', 'simplify_week'], mustNot: ['decrease_calories'] }] },
+  { topic: 'Tracciamento incompleto, dieta seguita', user: { id: 's-undertracked', name: 'Pochi pasti registrati, dieta 9/10', summary: 'Dimagrimento in linea; ha registrato solo 12 giorni e spesso non tutti i pasti (68% del target), ma dichiara 9/10 sulla dieta.', answers: LOSS_4, months: [{ ...NO_OLD, weeklyKg: -0.45, trackedDays: 12, eatenShare: 0.68, checkin: { ...ck(4, 'normal', 'sometimes'), checkinAdherence: undefined, checkinDietAdherence: 9 } }] }, expect: [{ text: 'Vale l’autovalutazione: niente "aderenza bassa" per colpa del tracciamento parziale, calorie confermate.', verdict: ['on_track'], step: [0, 0], mustNot: ['decrease_calories', 'simplify_week'] }] },
+  { topic: 'Dieta poco seguita, tracciamento perfetto', user: { id: 's-self-low', name: 'Registra tutto, dieta 3/10', summary: 'Peso fermo; registra i pasti ogni giorno vicino al target ma dichiara di aver seguito la dieta 3/10.', answers: LOSS_4, months: [{ ...NO_OLD, weeklyKg: 0, trackedDays: 28, checkin: { ...ck(4, 'normal', 'sometimes', ['organization']), checkinAdherence: undefined, checkinDietAdherence: 3 } }] }, expect: [{ text: 'Aderenza bassa dichiarata: nessun taglio, prima organizzazione.', verdict: ['low_adherence'], step: [0, 0], mustNot: ['decrease_calories'] }] },
+  { topic: 'Stallo al deficit massimo', user: { id: 's-max-deficit', name: 'Stallo, già al deficit massimo', summary: 'Dimagrimento, peso quasi fermo, dieta 8/10, piano già al deficit massimo sicuro.', answers: q({ ...LOSS_4, age: 31 }), months: [{ ...NO_OLD, weeklyKg: -0.1, trackedDays: 11, eatenShare: 0.7, checkin: { ...ck(4, 'normal', 'sometimes'), checkinAdherence: undefined, checkinDietAdherence: 8 } }] }, expect: [{ text: 'Niente tagli di pochi kcal: calorie confermate e più movimento.', step: [0, 0], must: ['increase_activity'], mustNot: ['decrease_calories'] }] },
   { topic: 'Fame frequente', user: { id: 's-hunger', name: 'Fame frequente', summary: 'Dimagrimento in linea ma fame spesso presente.', answers: LOSS_4, months: [{ ...NO_OLD, weeklyKg: -0.45, checkin: ck(4, 'normal', 'often') }] }, expect: [{ text: 'Calorie invariate; più proteine, volume e distribuzione uniforme.', verdict: ['on_track'], step: [0, 0], must: ['change_macros', 'increase_volume', 'change_distribution'], adapt: ['highVolume'] }] },
   { topic: 'Energia molto bassa', user: { id: 's-energy', name: 'Energia molto bassa', summary: 'Stallo con energia molto bassa.', answers: LOSS, months: [{ ...NO_OLD, weeklyKg: -0.03, checkin: ck(4, 'veryLow', 'sometimes') }] }, expect: [{ text: 'Nessuna ulteriore restrizione, verifica di sonno e recupero.', step: [0, 0], must: ['request_info'], mustNot: ['decrease_calories'] }] },
   { topic: 'Perdita di peso troppo rapida', user: { id: 's-fast', name: 'Perdita troppo rapida', summary: '−1,2 kg a settimana.', answers: LOSS, months: [{ ...NO_OLD, weeklyKg: -1.2, checkin: ck(4, 'normal', 'sometimes') }] }, expect: [{ text: 'Aumento calorico prudente.', verdict: ['too_fast'], step: [100, 150], must: ['increase_calories'] }] },
@@ -192,10 +195,13 @@ function checkinSignals(answers: Answers): CheckinSignals {
   const asArray = (v: unknown) => (Array.isArray(v) ? (v as string[]) : undefined);
   const asText = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   const adherence = Number(answers.checkinAdherence);
+  const rate10 = (v: unknown) => (v != null && Number(v) >= 1 && Number(v) <= 10 ? Math.round(Number(v)) : undefined);
+  const legacy10 = Number.isFinite(adherence) && adherence >= 1 && adherence <= 5 ? Math.round(adherence * 2) : undefined;
   const difficulty = asArray(answers.checkinDifficulty);
   const wantsChange = asArray(answers.checkinWantsChange);
   return {
-    adherence: Number.isFinite(adherence) && adherence > 0 ? adherence : undefined,
+    dietAdherence: rate10(answers.checkinDietAdherence) ?? legacy10,
+    trainingAdherence: rate10(answers.checkinTrainingAdherence) ?? legacy10,
     energy: answers.checkinEnergyLevel as CheckinSignals['energy'],
     hunger: answers.checkinHungerLevel as CheckinSignals['hunger'],
     difficulty,
@@ -481,7 +487,7 @@ function runUser(u: Scenario['user'], expectations: (m: number) => Expectation |
       targets: targetsFollowed,
       weights: used,
       adherence: {
-        trainingCompletion: o.trainingCompletion !== undefined ? o.trainingCompletion : ctx.mode === 'diet' ? null : signals.adherence != null && signals.adherence <= 2 ? 0.45 : 0.9,
+        trainingCompletion: o.trainingCompletion !== undefined ? o.trainingCompletion : ctx.mode === 'diet' ? null : signals.trainingAdherence != null && signals.trainingAdherence <= 4 ? 0.45 : 0.9,
         mealDaysTracked: tracked,
         daysInMonth: 30,
         avgEatenKcal: tracked >= 10 ? stored.calorieTarget * (o.eatenShare ?? 1) : null,

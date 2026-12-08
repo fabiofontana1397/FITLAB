@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { useDismissBlocker } from '@/components/ui/swipe-dismiss';
 import { hapticSelection } from '@/lib/haptics';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 export const WHEEL_ITEM_HEIGHT = 54;
@@ -55,6 +58,8 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
   // The worklet below is created once, so it calls the commit through a ref
   // rather than capturing the first render's props.
   const commitRef = useRef<(next: number) => void>(() => {});
+  // Inside a sheet that closes on a downward drag, the wheel keeps its own drags.
+  const keepDrag = useDismissBlocker();
 
   const commit = (raw: number) => {
     const next = Math.min(labels.length - 1, Math.max(0, raw));
@@ -101,6 +106,7 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
   };
 
   return (
+    <GestureDetector gesture={keepDrag}>
     <Animated.ScrollView
       ref={scrollRef}
       showsVerticalScrollIndicator={false}
@@ -117,6 +123,7 @@ export function WheelColumn({ labels, index, onIndexChange, dimmed = false, widt
         <WheelItem key={label} index={i} offset={offset} label={label} dimmed={dimmed} size={size} />
       ))}
     </Animated.ScrollView>
+    </GestureDetector>
   );
 }
 
@@ -142,11 +149,13 @@ function WheelItem({ index, offset, label, dimmed, size }: { index: number; offs
 /** The band drawn behind the centre row of a wheel (or of a row of wheels). */
 export function WheelSelectionBand({ size = 'regular' }: { size?: WheelSize } = {}) {
   const theme = useTheme();
+  // No outline, like every field: white on the light page, the raised grey on the dark one.
+  const bandFill = useColorScheme() === 'dark' ? theme.backgroundSelected : '#FFFFFF';
   const m = METRICS[size];
   return (
     <View
       pointerEvents="none"
-      style={[styles.band, { backgroundColor: theme.backgroundSelected, borderColor: theme.boxEdge }, size === 'compact' && { height: m.item, top: (m.item * m.visible - m.item) / 2, borderRadius: 12 }]}
+      style={[styles.band, { backgroundColor: bandFill }, size === 'compact' && { height: m.item, top: (m.item * m.visible - m.item) / 2, borderRadius: 12 }]}
     />
   );
 }
@@ -161,6 +170,5 @@ const styles = StyleSheet.create({
     height: WHEEL_ITEM_HEIGHT,
     top: (WHEEL_HEIGHT - WHEEL_ITEM_HEIGHT) / 2,
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
   },
 });

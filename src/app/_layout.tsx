@@ -5,11 +5,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
+import { WelcomeTransition } from '@/components/motion/welcome-transition';
 
 import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
+import { getPendingAuthorization } from '@/lib/oauth/pending-authorization';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
 import { initSupabaseAuthLifecycle } from '@/lib/supabase/client';
 import { useActivityLogStore } from '@/store/activity-log-store';
@@ -104,6 +106,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated]);
 
   if (authLoading || !appHydrated || !consentHydrated) return null;
+
+  // "Collega FitLab" (OAuth for AI apps via the MCP server): the page handles sign-in itself and must not be pushed
+  // into onboarding or the app's own consent flow. After signing in from it, the person is brought back to it.
+  if (pathname === '/oauth/consent') return <>{children}</>;
+  const pendingAuthorization = isAuthenticated ? getPendingAuthorization() : null;
+  if (pendingAuthorization) {
+    return <Redirect href={{ pathname: '/oauth/consent', params: { authorization_id: pendingAuthorization } }} />;
+  }
 
   if (!isAuthenticated && !PUBLIC_ROUTES.has(pathname)) {
     return <Redirect href="/welcome" />;
@@ -221,6 +231,7 @@ export default function RootLayout() {
       </AuthGate>
       </Animated.View>
       <WebChrome />
+      <WelcomeTransition />
       {/* Keeps the iPhone "Calorie di oggi" widget in step with the app (no-op elsewhere). */}
       <WidgetSync />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />

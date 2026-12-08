@@ -56,7 +56,6 @@ export default function ResetPasswordScreen() {
         textContentType="newPassword"
         returnKeyType="next"
         onSubmitEditing={() => confirmRef.current?.focus()}
-        placeholder="••••••••"
         error={tooShort ? 'Almeno 8 caratteri.' : null}
       />
       <AuthField
@@ -72,7 +71,6 @@ export default function ResetPasswordScreen() {
         textContentType="newPassword"
         returnKeyType="go"
         onSubmitEditing={handleSubmit}
-        placeholder="••••••••"
         error={mismatch ? 'Le password non coincidono.' : error}
       />
     </AuthShell>

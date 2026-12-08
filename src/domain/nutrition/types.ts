@@ -60,6 +60,7 @@ export type NoteFacts = {
 
 /** Every datum of a check-in, normalised (A). */
 export type MonitoringData = {
+  /** Self-rated diet adherence, 1–10 (older 1–5 answers are doubled). */
   adherenceSelf: number | null;
   energy: Energy | null;
   hunger: Hunger | null;
@@ -149,6 +150,7 @@ export type InterventionKind =
   | 'increase_volume'
   | 'eat_out_alternatives'
   | 'simplify_week'
+  | 'increase_activity'
   | 'request_info'
   | 'professional_review'
   | 'training_signal';
