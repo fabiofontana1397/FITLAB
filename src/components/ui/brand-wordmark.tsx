@@ -10,13 +10,10 @@ const LOGO_BLACK = require('@/assets/images/fitlab-logo-black.webp');
 const LOGO_WHITE = require('@/assets/images/fitlab-logo-white.webp');
 /** The official logo artwork's width / height. */
 const LOGO_RATIO = 1000 / 167;
-/** Where the letters "FITLAB" sit in the artwork, as a share of its width (measured on the 1000 px file: 244 → 997). */
-const NAME_START = 0.244;
-const NAME_END = 0.997;
 const TAGLINE = 'BUILD YOUR BEST';
 
 /** The FitLab logo for the welcome screen: the "F" mark alone, or (`name`) the full FITLAB artwork, optionally with the "Build your best" tagline: thin, light and spread
- * exactly across the letters "FITLAB" (not under the F mark). */
+ * across the whole logo, from under the F mark to the B, centred. */
 export function BrandWordmark({
   tagline = false,
   name = false,
@@ -52,7 +49,7 @@ export function BrandWordmark({
           style={[
             styles.taglineRow,
             name
-              ? { width: logoWidth * (NAME_END - NAME_START), marginLeft: logoWidth * NAME_START, marginTop: logoHeight * 0.14, alignSelf: 'flex-start' }
+              ? { width: logoWidth, marginTop: logoHeight * 0.16 }
               : { gap: 4, marginTop: 6 },
           ]}>
           {TAGLINE.split('').map((ch, i) => (
@@ -70,7 +67,7 @@ export function BrandWordmark({
 
 const styles = StyleSheet.create({
   root: { alignItems: 'center' },
-  // Letters spread edge to edge under "FITLAB": light weight, no italic, no rules — quiet and elegant.
+  // Letters spread edge to edge under the whole logo: light weight, no italic, no rules — quiet and elegant.
   taglineRow: { flexDirection: 'row', justifyContent: 'space-between' },
   taglineChar: { fontWeight: '300', letterSpacing: 0, opacity: 0.85 },
 });
