@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { playWelcome } from '@/components/motion/welcome-transition';
 import { PlanGenerationScreen } from '@/components/onboarding/plan-generation-screen';
+import { ONBOARDING_TITLE_TOP } from '@/components/onboarding/onboarding-shell';
 import { RevealTitle, titleRevealMs } from '@/components/onboarding/reveal-title';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
@@ -123,7 +124,7 @@ export default function OnboardingRoadmapScreen() {
   }
 
   return (
-    <ScreenScroll contentContainerStyle={[styles.root, { paddingBottom: insets.bottom + Spacing.three }]}>
+    <ScreenScroll contentContainerStyle={[styles.root, { paddingTop: insets.top + ONBOARDING_TITLE_TOP, paddingBottom: insets.bottom + Spacing.three }]}>
       <RevealTitle text={TITLE} style={styles.title} />
       <View style={styles.center}>
         {steps.map((step, i) => {
@@ -162,7 +163,7 @@ export default function OnboardingRoadmapScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, gap: Spacing.three, paddingTop: Spacing.five },
+  root: { flex: 1, gap: Spacing.three },
   title: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.three, minHeight: 76 },

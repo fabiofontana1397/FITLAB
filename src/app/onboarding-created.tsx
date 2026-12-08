@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useColorScheme } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ONBOARDING_TITLE_TOP } from '@/components/onboarding/onboarding-shell';
 import { RevealTitle, titleRevealMs } from '@/components/onboarding/reveal-title';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
@@ -59,9 +61,10 @@ export default function OnboardingCreatedScreen() {
   const kcal = useCountUp(showDiet ? calories : 0, start);
   const week = parseWeekPlan(answers.weekPlan);
   const fill = dark ? theme.backgroundElement : '#FFFFFF';
+  const insets = useSafeAreaInsets();
 
   return (
-    <ScreenScroll contentContainerStyle={styles.root}>
+    <ScreenScroll contentContainerStyle={[styles.root, { paddingTop: insets.top + ONBOARDING_TITLE_TOP, paddingBottom: insets.bottom + Spacing.three }]}>
       <RevealTitle text={TITLE} style={styles.title} />
       <View style={styles.center}>
         {showDiet ? (
@@ -108,7 +111,7 @@ function Macro({ label, grams }: { label: string; grams: number }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, gap: Spacing.three, paddingTop: Spacing.five },
+  root: { flex: 1, gap: Spacing.three },
   title: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
   center: { flex: 1, justifyContent: 'center', gap: Spacing.five },
   hero: { alignItems: 'center' },
