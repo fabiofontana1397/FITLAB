@@ -17,6 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { TodayTiles, type TodayWorkout } from '@/components/home/today-tiles';
+import { PlanTiles } from '@/components/home/plan-tiles';
 import { WeekStrip, type WeekStripDay } from '@/components/home/week-strip';
 import { TabHeader } from '@/components/tab-header';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
@@ -331,6 +332,9 @@ export default function HomeScreen() {
               : router.push({ pathname: '/workout-detail', params: { date: viewDate } })
         }
       />
+
+      {/* The two plans and where they stand; a plan never made becomes an invitation to create it. */}
+      <PlanTiles />
 
       <FlatCard radius={CARD_RADIUS} style={styles.weekCard}>
         <View style={styles.weekTitleRow}>
