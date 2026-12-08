@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion/pressable-scale';
 import { MonthWeeksProgress } from '@/components/plans/month-timeline';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
@@ -242,7 +243,7 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
           <Animated.View pointerEvents="none" style={[styles.sweep, sweepStyle]}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
-          <Icon name="sparkle" size={14} color={OnBrand.text} />
+          <BrandMark height={11} color={OnBrand.text} />
           <ThemedText style={[styles.buttonText, { color: OnBrand.text }]} numberOfLines={1}>
             Crea il tuo piano
           </ThemedText>
