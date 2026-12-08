@@ -5,6 +5,7 @@ import { ProfilePreparing } from '@/components/onboarding/profile-preparing';
 import { EquipmentPicker } from '@/components/onboarding/equipment-picker';
 import { WeekPlanner, weekPlanComplete } from '@/components/onboarding/week-planner';
 import { YesNoText } from '@/components/onboarding/yes-no-text';
+import { SummaryEditPopup, type SummaryEditTarget } from '@/components/onboarding/summary-edit-popup';
 import { FoodPrefs } from '@/components/onboarding/food-prefs';
 import { UsualMeals } from '@/components/onboarding/usual-meals';
 import { MealTimes } from '@/components/onboarding/meal-times';
@@ -159,20 +160,84 @@ export default function OnboardingScreen() {
 
   const goNext = () => {
     if (index >= flow.length - 1) return;
+    if (backToSummary) {
+      const missing = firstNewlyOpen(flow, answers, openBefore, index + 1);
+      const to = missing >= 0 ? missing : flow.findIndex((x) => x.kind === 'summary');
+      if (missing < 0) setBackToSummary(false);
+      if (to >= 0) {
+        setDirection(1);
+        setCursor({ id: flow[to].id, index: to });
+        return;
+      }
+    }
     setDirection(1);
     setCursor({ id: flow[index + 1].id, index: index + 1 });
   };
 
-  // from the summary: back to one question, then forward again through the rest
+  // From the summary an answer is changed in place, in a popup: the person stays on the summary.
+  const [editing, setEditing] = useState<SummaryEditTarget | null>(null);
+  // Set when a change from the summary opened new questions (a new sport, a day of the week to plan…): only those
+  // are asked, one after the other, and then the questionnaire goes straight back to the summary.
+  const [backToSummary, setBackToSummary] = useState(false);
+
   const editQuestion = (questionId: string) => {
-    const to = flow.findIndex((x) => (x.kind === 'question' && x.question.id === questionId) || (x.kind === 'yesNoText' && x.question.id === questionId));
+    const item = flow.find((x) => (x.kind === 'question' || x.kind === 'yesNoText') && x.question.id === questionId);
+    if (!item || (item.kind !== 'question' && item.kind !== 'yesNoText')) return;
+    setEditing({ question: item.question, textId: item.kind === 'yesNoText' ? item.textId : undefined });
+  };
+
+  // The screens that were already open before the change: never a reason to leave the summary.
+  const [openBefore, setOpenBefore] = useState<Set<string>>(new Set());
+
+  /** Whether a mandatory screen still has no answer. */
+  const isOpen = (item: (typeof flow)[number], a: Record<string, AnswerValue>) => {
+    if (item.kind === 'yesNoText') {
+      const has = a[item.question.id];
+      return has !== 'no' && !(has === 'yes' && String(a[item.textId] ?? '').trim());
+    }
+    if (item.kind !== 'question' || item.question.optional) return false;
+    return item.question.type === 'weekPlan' ? !weekPlanComplete(a.weekPlan, a.activitiesPracticed) : !isAnswered(item.question, a[item.question.id]);
+  };
+
+  /** The first mandatory screen from `from` on that a change from the summary has just opened, if any. */
+  const firstNewlyOpen = (list: typeof flow, a: Record<string, AnswerValue>, before: Set<string>, from: number) => {
+    for (let i = from; i < list.length; i++) {
+      const item = list[i];
+      if (item.kind === 'summary') return -1;
+      if (!before.has(item.id) && isOpen(item, a)) return i;
+    }
+    return -1;
+  };
+
+  // Salva: the change is applied and the person stays on the summary. Only if it opened new questions (a new sport,
+  // a day to plan…) are those asked, one after the other, and then straight back to the summary.
+  const saveEdit = (changes: Record<string, AnswerValue>) => {
+    setEditing(null);
+    if (Object.keys(changes).length === 0) return;
+    const before = new Set(flow.filter((x) => isOpen(x, answers)).map((x) => x.id));
+    for (const [id, value] of Object.entries(changes)) setAnswer(id, value);
+    const next = { ...answers, ...changes };
+    const nextFlow = buildFlow(mode, next, { health: healthAvailable && healthShown });
+    const to = firstNewlyOpen(nextFlow, next, before, 0);
     if (to < 0) return;
-    setDirection(-1);
-    setCursor({ id: flow[to].id, index: to });
+    setOpenBefore(before);
+    setBackToSummary(true);
+    setDirection(1);
+    setCursor({ id: nextFlow[to].id, index: to });
   };
 
   const goBack = () => {
     if (index === 0) return;
+    if (backToSummary) {
+      // the change that opened these questions stays: back means back to the summary, which re-checks everything
+      const to = flow.findIndex((x) => x.kind === 'summary');
+      setBackToSummary(false);
+      if (to >= 0) {
+        setDirection(1);
+        setCursor({ id: flow[to].id, index: to });
+        return;
+      }
+    }
     setDirection(-1);
     // the "preparing" moment plays only going forward
     const to = flow[index - 1].kind === 'preparing' ? index - 2 : index - 1;
@@ -257,6 +322,7 @@ export default function OnboardingScreen() {
   })();
 
   return (
+    <>
     <OnboardingShell screenKey={screen.id} direction={direction} header={header} footer={footer}>
       {screen.kind === 'preparing' ? (
         <ProfilePreparing
@@ -320,6 +386,8 @@ export default function OnboardingScreen() {
         />
       )}
     </OnboardingShell>
+    <SummaryEditPopup target={editing} answers={answers} onClose={() => setEditing(null)} onSave={saveEdit} />
+    </>
   );
 }
 
@@ -412,7 +480,7 @@ function SummaryScreen({
   mode: OnboardingMode | null;
   activitiesPracticed: string[];
   issues: { message: string }[];
-  /** Opens the question again, to change an answer from here. */
+  /** Changes one answer in place, in a popup. */
   onEdit: (questionId: string) => void;
 }) {
   const theme = useTheme();

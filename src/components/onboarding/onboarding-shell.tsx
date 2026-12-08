@@ -10,6 +10,13 @@ import { useTheme } from '@/hooks/use-theme';
 
 const LIGHT_WASH_TOP = '#F2F2F1';
 
+/**
+ * Below the safe area, where a question's title starts: the header row (36), its top margin, the scroll's padding and
+ * the question's own. The screens after the questionnaire put their title at this same height, never under the
+ * status bar.
+ */
+export const ONBOARDING_TITLE_TOP = Spacing.two + 36 + Spacing.three + Spacing.four;
+
 export type OnboardingShellProps = {
   /** Changes whenever a different screen is shown: what triggers the transition. */
   screenKey: string;
