@@ -10,7 +10,7 @@ import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
 import { supervisionReasons } from '@/domain/nutrition/safety';
 import { buildUserContext } from '@/domain/user-context';
@@ -18,7 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticTap } from '@/lib/haptics';
 import { appLocale } from '@/lib/i18n/locale';
 import { dietPlanSource, trainingPlanSource } from '@/lib/planning/plan-source';
-import { currentMonthIndex, currentMonthProgress, planMonthCalendar } from '@/lib/planning/plan-progress';
+import { currentMonthProgress } from '@/lib/planning/plan-progress';
 import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
@@ -28,16 +28,14 @@ type Kind = 'diet' | 'training';
 const DAY_MS = 86_400_000;
 const GAP = 10;
 
-const LABEL: Record<Kind, { title: string; icon: IconName; custom: string; createSub: string }> = {
-  diet: { title: 'Nutrizione', icon: 'nutrition', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo' },
-  training: { title: 'Allenamento', icon: 'barbell', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese' },
+const LABEL: Record<Kind, { title: string; plan: string; custom: string; createSub: string; gradient: readonly [string, string] }> = {
+  diet: { title: 'Nutrizione', plan: 'Il tuo piano nutrizionale', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo', gradient: Brand.successGradient },
+  training: { title: 'Allenamento', plan: 'Il tuo piano di allenamento', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese', gradient: Brand.accentGradientSoft },
 };
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** What a tile shows, already resolved from the plan. */
 type TileState =
-  | { kind: 'months'; monthName: string; monthTitle: string; daysElapsed: number }
+  | { kind: 'months'; daysElapsed: number }
   | { kind: 'weeks'; weeks: number; startLabel: string }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
@@ -57,12 +55,8 @@ function stateFor(plan: DietPlan | TrainingPlan | null, source: ReturnType<typeo
       startLabel: new Date(start).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' }),
     };
   }
-  const monthIndex = currentMonthIndex(plan);
-  const month = plan.months.find((m) => m.monthIndex === monthIndex) ?? plan.months[0];
   return {
     kind: 'months',
-    monthName: planMonthCalendar(plan.generatedAt, monthIndex).toLocaleDateString(appLocale(), { month: 'long' }),
-    monthTitle: capitalize((month?.title ?? '').replace(/^Mese \d+\s*·\s*/, '').trim() || 'Piano del mese'),
     daysElapsed: Math.round(currentMonthProgress(plan).fraction * 30),
   };
 }
@@ -105,44 +99,16 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
 
   let body: React.ReactNode;
   let a11y: string;
-  if (state.kind === 'months') {
-    const week = Math.min(4, Math.floor(state.daysElapsed / 7) + 1);
-    a11y = `${label.title}: piano di ${state.monthName}, ${state.monthTitle}, settimana ${week} di 4. Apri Piani`;
+  if (state.kind === 'months' || state.kind === 'weeks') {
+    a11y = `${label.title}: ${label.plan}. Vedi piano`;
     body = (
       <>
-        <View style={styles.hero}>
-          <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
-            {`Piano di ${state.monthName}`}
-          </ThemedText>
-          <ThemedText style={styles.monthTitle} numberOfLines={2}>
-            {state.monthTitle}
-          </ThemedText>
-        </View>
+        <ThemedText style={styles.planTitle} numberOfLines={2}>
+          {label.plan}
+        </ThemedText>
         <View style={styles.progress}>
-          <MonthBars daysElapsed={state.daysElapsed} />
-          <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
-            {`Settimana ${week} di 4`}
-          </ThemedText>
-        </View>
-      </>
-    );
-  } else if (state.kind === 'weeks') {
-    a11y = `${label.title}: ${label.custom}, settimana ${state.weeks + 1}, iniziata il ${state.startLabel}. Apri Piani`;
-    body = (
-      <>
-        <View style={styles.hero}>
-          <ThemedText style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-            {`Settimana ${state.weeks + 1}`}
-          </ThemedText>
-          <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
-            {label.custom}
-          </ThemedText>
-        </View>
-        <View style={styles.progress}>
-          <WeekDots weeks={state.weeks} />
-          <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
-            {`Iniziata il ${state.startLabel}`}
-          </ThemedText>
+          {state.kind === 'months' ? <MonthBars daysElapsed={state.daysElapsed} gradient={label.gradient} /> : <WeekDots weeks={state.weeks} color={label.gradient[1]} />}
+          <PlanButton gradient={label.gradient} />
         </View>
       </>
     );
@@ -161,22 +127,34 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
   return (
     <PressableScale onPress={open} scaleTo={0.97} style={styles.cell} accessibilityRole="button" accessibilityLabel={a11y}>
       <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader icon={label.icon} title={label.title} />
+        <TileHeader title={label.title} />
         {body}
       </FlatCard>
     </PressableScale>
   );
 }
 
-function TileHeader({ icon, title }: { icon: IconName; title: string }) {
-  const theme = useTheme();
+/** The FitLab "F" and the plan's area: the tile's own button does the pointing, so no chevron. */
+function TileHeader({ title }: { title: string }) {
   return (
     <View style={styles.header}>
-      <Icon name={icon} size={16} color={theme.text} />
+      <BrandMark height={13} />
       <ThemedText style={styles.headerTitle} numberOfLines={1}>
         {title}
       </ThemedText>
-      <Icon name="chevronRight" size={14} color={theme.textTertiary} />
+    </View>
+  );
+}
+
+/** "Vedi piano": green for nutrition, orange for training. The whole tile is the target; this shows where it leads. */
+function PlanButton({ gradient }: { gradient: readonly [string, string] }) {
+  return (
+    <View style={styles.planButton}>
+      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <ThemedText style={[styles.buttonText, { color: OnBrand.text }]} numberOfLines={1}>
+        Vedi piano
+      </ThemedText>
+      <Icon name="chevronRight" size={12} color={OnBrand.text} />
     </View>
   );
 }
@@ -188,20 +166,20 @@ const WEEK_STARTS = [0, 7, 14, 21, 30];
  * The month's four weeks as thick bars: weeks behind full, the one being lived filling up to today (with a light
  * sweeping it), the ones ahead empty. They grow in one after the other when Home comes into view.
  */
-function MonthBars({ daysElapsed }: { daysElapsed: number }) {
+function MonthBars({ daysElapsed, gradient }: { daysElapsed: number; gradient: readonly [string, string] }) {
   return (
     <View style={styles.bars} accessible={false}>
       {[0, 1, 2, 3].map((i) => {
         const span = WEEK_STARTS[i + 1] - WEEK_STARTS[i];
         const fill = Math.max(0, Math.min(1, (daysElapsed + 1 - WEEK_STARTS[i]) / span));
         const running = fill > 0 && fill < 1;
-        return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} />;
+        return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} gradient={gradient} />;
       })}
     </View>
   );
 }
 
-function PlanBar({ fill, running, index }: { fill: number; running: boolean; index: number }) {
+function PlanBar({ fill, running, index, gradient }: { fill: number; running: boolean; index: number; gradient: readonly [string, string] }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const value = useRevealedValue(fill, 150 + index * 120);
@@ -216,7 +194,7 @@ function PlanBar({ fill, running, index }: { fill: number; running: boolean; ind
   return (
     <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Animated.View style={[styles.barFill, fillStyle]}>
-        <LinearGradient colors={Brand.accentGradientSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
         {running ? (
           <Animated.View pointerEvents="none" style={[styles.barSweep, sweepStyle]}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -228,7 +206,7 @@ function PlanBar({ fill, running, index }: { fill: number; running: boolean; ind
 }
 
 /** A loaded plan has no end: the last eight weeks as dots, the ones lived filled. */
-function WeekDots({ weeks }: { weeks: number }) {
+function WeekDots({ weeks, color }: { weeks: number; color: string }) {
   const theme = useTheme();
   const lived = Math.min(8, weeks + 1);
   return (
@@ -236,7 +214,7 @@ function WeekDots({ weeks }: { weeks: number }) {
       {Array.from({ length: 8 }, (_, i) => (
         <View
           key={i}
-          style={[styles.dot, { backgroundColor: i < lived - 1 ? Brand.accentGradient[1] : i === lived - 1 ? theme.text : theme.backgroundElement }]}
+          style={[styles.dot, { backgroundColor: i < lived ? color : theme.backgroundElement }]}
         />
       ))}
     </View>
@@ -275,7 +253,7 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
       accessibilityLabel={`${label.title}: nessun piano. Crea il tuo piano`}
       testID={`home-create-${kind}-plan`}>
       <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader icon={label.icon} title={label.title} />
+        <TileHeader title={label.title} />
         <View style={styles.hero}>
           <ThemedText style={styles.createTitle} numberOfLines={2}>
             Il tuo piano ti aspetta
@@ -306,17 +284,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   hero: { gap: 2 },
-  heroValue: { fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', gap: 5 },
-  bar: { flex: 1, height: 12, borderRadius: 6, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 6, overflow: 'hidden' },
+  bar: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 5, overflow: 'hidden' },
   barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
-  monthTitle: { fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.4 },
+  planTitle: { fontSize: 18, lineHeight: 22, fontWeight: '800', letterSpacing: -0.4 },
+  planButton: { height: 34, borderRadius: 17, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  progress: { gap: 7 },
+  progress: { gap: 14 },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   dots: { flexDirection: 'row', gap: 4 },
-  dot: { flex: 1, height: 12, borderRadius: 6 },
+  dot: { flex: 1, height: 10, borderRadius: 5 },
   busy: { flex: 1, justifyContent: 'center', gap: 8 },
   createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
