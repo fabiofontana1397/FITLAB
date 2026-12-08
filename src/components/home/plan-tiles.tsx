@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
-import { MonthWeeksProgress } from '@/components/plans/month-timeline';
+import { useRevealedValue } from '@/components/motion/reveal';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -107,23 +107,21 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
   let a11y: string;
   if (state.kind === 'months') {
     const week = Math.min(4, Math.floor(state.daysElapsed / 7) + 1);
-    a11y = `${label.title}: ${state.monthName}, mese ${state.monthIndex} di ${state.months}, settimana ${week} di 4. Apri Piani`;
+    a11y = `${label.title}: mese ${state.monthIndex} di ${state.months} (${state.monthName}), settimana ${week} di 4. Apri Piani`;
     body = (
       <>
         <View style={styles.hero}>
-          <ThemedText style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-            {state.monthName}
-          </ThemedText>
+          <View style={styles.heroRow}>
+            <ThemedText style={styles.heroValue}>{`Mese ${state.monthIndex}`}</ThemedText>
+            <ThemedText style={styles.heroUnit} themeColor="textTertiary">
+              {`di ${state.months}`}
+            </ThemedText>
+          </View>
           <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
-            {`Mese ${state.monthIndex} di ${state.months}`}
-          </ThemedText>
-        </View>
-        <View style={styles.progress}>
-          <MonthWeeksProgress daysElapsed={state.daysElapsed} bare />
-          <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
             {`Settimana ${week} di 4`}
           </ThemedText>
         </View>
+        <PlanBars months={state.months} current={state.monthIndex} fraction={state.daysElapsed / 30} />
       </>
     );
   } else if (state.kind === 'weeks') {
@@ -177,6 +175,48 @@ function TileHeader({ icon, title }: { icon: IconName; title: string }) {
         {title}
       </ThemedText>
       <Icon name="chevronRight" size={14} color={theme.textTertiary} />
+    </View>
+  );
+}
+
+/**
+ * The whole plan as thick bars, one per month: months behind full, the one being lived filling up to today (with a
+ * light sweeping it), the ones ahead empty. They grow in one after the other when Home comes into view.
+ */
+function PlanBars({ months, current, fraction }: { months: number; current: number; fraction: number }) {
+  return (
+    <View style={styles.bars} accessible={false}>
+      {Array.from({ length: months }, (_, i) => {
+        const m = i + 1;
+        const fill = m < current ? 1 : m > current ? 0 : Math.max(0.06, Math.min(1, fraction));
+        return <PlanBar key={m} fill={fill} running={m === current} index={i} />;
+      })}
+    </View>
+  );
+}
+
+function PlanBar({ fill, running, index }: { fill: number; running: boolean; index: number }) {
+  const theme = useTheme();
+  const reduceMotion = useReducedMotion();
+  const value = useRevealedValue(fill, 150 + index * 120);
+  const [width, setWidth] = useState(0);
+  const fillStyle = useAnimatedStyle(() => ({ width: (reduceMotion ? fill : value.value) * width }));
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    if (!running || reduceMotion) return;
+    sweep.set(withDelay(1200, withRepeat(withSequence(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 1600 }), withTiming(0, { duration: 0 })), -1)));
+  }, [running, reduceMotion, sweep]);
+  const sweepStyle = useAnimatedStyle(() => ({ opacity: sweep.value > 0 && sweep.value < 1 ? 1 : 0, transform: [{ translateX: -40 + sweep.value * (value.value * width + 40) }] }));
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.barFill, fillStyle]}>
+        <LinearGradient colors={Brand.accentGradientSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        {running ? (
+          <Animated.View pointerEvents="none" style={[styles.barSweep, sweepStyle]}>
+            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+        ) : null}
+      </Animated.View>
     </View>
   );
 }
@@ -261,11 +301,17 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   hero: { gap: 2 },
   heroValue: { fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
+  heroRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  heroUnit: { fontSize: 15, lineHeight: 19, fontWeight: '600' },
+  bars: { flexDirection: 'row', gap: 6 },
+  bar: { flex: 1, height: 12, borderRadius: 6, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 6, overflow: 'hidden' },
+  barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progress: { gap: 7 },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  dots: { flexDirection: 'row', gap: 5 },
-  dot: { flex: 1, height: 5, borderRadius: 3 },
+  dots: { flexDirection: 'row', gap: 4 },
+  dot: { flex: 1, height: 12, borderRadius: 6 },
   busy: { flex: 1, justifyContent: 'center', gap: 8 },
   createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
