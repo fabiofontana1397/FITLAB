@@ -114,28 +114,25 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
             {state.monthName}
           </ThemedText>
           <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
-            Mese {state.monthIndex} di {state.months}
+            {`Mese ${state.monthIndex} di ${state.months}`}
           </ThemedText>
         </View>
         <View style={styles.progress}>
           <MonthWeeksProgress daysElapsed={state.daysElapsed} bare />
           <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
-            Settimana {week} di 4
+            {`Settimana ${week} di 4`}
           </ThemedText>
         </View>
       </>
     );
   } else if (state.kind === 'weeks') {
-    a11y = `${label.title}: ${label.custom}, ${state.weeks} settimane dal ${state.startLabel}. Apri Piani`;
+    a11y = `${label.title}: ${label.custom}, settimana ${state.weeks + 1}, iniziata il ${state.startLabel}. Apri Piani`;
     body = (
       <>
         <View style={styles.hero}>
-          <View style={styles.heroRow}>
-            <ThemedText style={styles.heroValue}>{state.weeks === 0 ? '1ª' : state.weeks}</ThemedText>
-            <ThemedText style={styles.heroUnit} themeColor="textTertiary">
-              {state.weeks === 0 ? 'settimana' : state.weeks === 1 ? 'settimana' : 'settimane'}
-            </ThemedText>
-          </View>
+          <ThemedText style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+            {`Settimana ${state.weeks + 1}`}
+          </ThemedText>
           <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
             {label.custom}
           </ThemedText>
@@ -143,7 +140,7 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
         <View style={styles.progress}>
           <WeekDots weeks={state.weeks} />
           <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
-            Dal {state.startLabel}
+            {`Iniziata il ${state.startLabel}`}
           </ThemedText>
         </View>
       </>
@@ -204,7 +201,6 @@ function WeekDots({ weeks }: { weeks: number }) {
  * plan does and the one orange button of the tile. A soft light sweeps the button every few seconds to draw the eye.
  */
 function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPress: () => void }) {
-  const theme = useTheme();
   const label = LABEL[kind];
   const reduceMotion = useReducedMotion();
   const sweep = useSharedValue(0);
@@ -241,7 +237,7 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
             {label.createSub}
           </ThemedText>
         </View>
-        <View style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+        <View style={styles.button}>
           <LinearGradient colors={Brand.accentGradientSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Animated.View pointerEvents="none" style={[styles.sweep, sweepStyle]}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -259,13 +255,11 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: GAP, marginTop: 10 },
   cell: { flex: 1 },
-  tile: { padding: 14, minHeight: 168, justifyContent: 'space-between', gap: 12 },
+  tile: { flex: 1, minHeight: 184, padding: 14, justifyContent: 'space-between', gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   hero: { gap: 2 },
-  heroRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   heroValue: { fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
-  heroUnit: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progress: { gap: 7 },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
