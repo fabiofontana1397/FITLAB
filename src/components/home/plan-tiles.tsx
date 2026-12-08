@@ -37,7 +37,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** What a tile shows, already resolved from the plan. */
 type TileState =
-  | { kind: 'months'; monthName: string; monthIndex: number; months: number; daysElapsed: number }
+  | { kind: 'months'; monthName: string; monthTitle: string; daysElapsed: number }
   | { kind: 'weeks'; weeks: number; startLabel: string }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
@@ -58,11 +58,11 @@ function stateFor(plan: DietPlan | TrainingPlan | null, source: ReturnType<typeo
     };
   }
   const monthIndex = currentMonthIndex(plan);
+  const month = plan.months.find((m) => m.monthIndex === monthIndex) ?? plan.months[0];
   return {
     kind: 'months',
-    monthName: capitalize(planMonthCalendar(plan.generatedAt, monthIndex).toLocaleDateString(appLocale(), { month: 'long' })),
-    monthIndex,
-    months: Math.max(1, plan.durationMonths),
+    monthName: planMonthCalendar(plan.generatedAt, monthIndex).toLocaleDateString(appLocale(), { month: 'long' }),
+    monthTitle: capitalize((month?.title ?? '').replace(/^Mese \d+\s*·\s*/, '').trim() || 'Piano del mese'),
     daysElapsed: Math.round(currentMonthProgress(plan).fraction * 30),
   };
 }
@@ -107,21 +107,23 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
   let a11y: string;
   if (state.kind === 'months') {
     const week = Math.min(4, Math.floor(state.daysElapsed / 7) + 1);
-    a11y = `${label.title}: mese ${state.monthIndex} di ${state.months} (${state.monthName}), settimana ${week} di 4. Apri Piani`;
+    a11y = `${label.title}: piano di ${state.monthName}, ${state.monthTitle}, settimana ${week} di 4. Apri Piani`;
     body = (
       <>
         <View style={styles.hero}>
-          <View style={styles.heroRow}>
-            <ThemedText style={styles.heroValue}>{`Mese ${state.monthIndex}`}</ThemedText>
-            <ThemedText style={styles.heroUnit} themeColor="textTertiary">
-              {`di ${state.months}`}
-            </ThemedText>
-          </View>
           <ThemedText style={styles.heroMeta} themeColor="textTertiary" numberOfLines={1}>
+            {`Piano di ${state.monthName}`}
+          </ThemedText>
+          <ThemedText style={styles.monthTitle} numberOfLines={2}>
+            {state.monthTitle}
+          </ThemedText>
+        </View>
+        <View style={styles.progress}>
+          <MonthBars daysElapsed={state.daysElapsed} />
+          <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={1}>
             {`Settimana ${week} di 4`}
           </ThemedText>
         </View>
-        <PlanBars months={state.months} current={state.monthIndex} fraction={state.daysElapsed / 30} />
       </>
     );
   } else if (state.kind === 'weeks') {
@@ -179,17 +181,21 @@ function TileHeader({ icon, title }: { icon: IconName; title: string }) {
   );
 }
 
+/** Where weeks of the month start (the fourth runs to day 30, as in Piani). */
+const WEEK_STARTS = [0, 7, 14, 21, 30];
+
 /**
- * The whole plan as thick bars, one per month: months behind full, the one being lived filling up to today (with a
- * light sweeping it), the ones ahead empty. They grow in one after the other when Home comes into view.
+ * The month's four weeks as thick bars: weeks behind full, the one being lived filling up to today (with a light
+ * sweeping it), the ones ahead empty. They grow in one after the other when Home comes into view.
  */
-function PlanBars({ months, current, fraction }: { months: number; current: number; fraction: number }) {
+function MonthBars({ daysElapsed }: { daysElapsed: number }) {
   return (
     <View style={styles.bars} accessible={false}>
-      {Array.from({ length: months }, (_, i) => {
-        const m = i + 1;
-        const fill = m < current ? 1 : m > current ? 0 : Math.max(0.06, Math.min(1, fraction));
-        return <PlanBar key={m} fill={fill} running={m === current} index={i} />;
+      {[0, 1, 2, 3].map((i) => {
+        const span = WEEK_STARTS[i + 1] - WEEK_STARTS[i];
+        const fill = Math.max(0, Math.min(1, (daysElapsed + 1 - WEEK_STARTS[i]) / span));
+        const running = fill > 0 && fill < 1;
+        return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} />;
       })}
     </View>
   );
@@ -301,12 +307,11 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   hero: { gap: 2 },
   heroValue: { fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
-  heroRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
-  heroUnit: { fontSize: 15, lineHeight: 19, fontWeight: '600' },
-  bars: { flexDirection: 'row', gap: 6 },
+  bars: { flexDirection: 'row', gap: 5 },
   bar: { flex: 1, height: 12, borderRadius: 6, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 6, overflow: 'hidden' },
   barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
+  monthTitle: { fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.4 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progress: { gap: 7 },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },

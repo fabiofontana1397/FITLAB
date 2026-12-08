@@ -1312,6 +1312,7 @@ export const EN_EXACT: Record<string, string> = {
 
 export const EN_PATTERNS: Record<string, string> = {
   "Mese {0} di {1}": "Month {0} of {1}",
+  "Piano di {0}": "{0} plan",
   "Settimana {0} di {1}": "Week {0} of {1}",
   "Settimana {0}": "Week {0}",
   "Iniziata il {0}": "Started {0}",
