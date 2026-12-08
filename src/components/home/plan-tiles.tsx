@@ -18,7 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticTap } from '@/lib/haptics';
 import { appLocale } from '@/lib/i18n/locale';
 import { dietPlanSource, trainingPlanSource } from '@/lib/planning/plan-source';
-import { currentMonthProgress } from '@/lib/planning/plan-progress';
+import { elapsedMonthsAt } from '@/lib/planning/plan-progress';
 import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
@@ -29,13 +29,13 @@ const DAY_MS = 86_400_000;
 const GAP = 10;
 
 const LABEL: Record<Kind, { title: string; plan: string; custom: string; createSub: string; gradient: readonly [string, string] }> = {
-  diet: { title: 'Nutrizione', plan: 'Il tuo piano nutrizionale', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo', gradient: Brand.successGradient },
-  training: { title: 'Allenamento', plan: 'Il tuo piano di allenamento', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese', gradient: Brand.accentGradientSoft },
+  diet: { title: 'Nutrizione', plan: 'Piano nutrizionale', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo', gradient: Brand.successGradient },
+  training: { title: 'Allenamento', plan: 'Piano di allenamento', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese', gradient: Brand.accentGradientSoft },
 };
 
 /** What a tile shows, already resolved from the plan. */
 type TileState =
-  | { kind: 'months'; daysElapsed: number }
+  | { kind: 'months'; months: number; elapsed: number }
   | { kind: 'weeks'; weeks: number; startLabel: string }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
@@ -55,10 +55,7 @@ function stateFor(plan: DietPlan | TrainingPlan | null, source: ReturnType<typeo
       startLabel: new Date(start).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' }),
     };
   }
-  return {
-    kind: 'months',
-    daysElapsed: Math.round(currentMonthProgress(plan).fraction * 30),
-  };
+  return { kind: 'months', months: Math.max(1, plan.durationMonths), elapsed: elapsedMonthsAt(plan, Date.now()) };
 }
 
 /**
@@ -103,11 +100,8 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
     a11y = `${label.title}: ${label.plan}. Vedi piano`;
     body = (
       <>
-        <ThemedText style={styles.planTitle} numberOfLines={2}>
-          {label.plan}
-        </ThemedText>
         <View style={styles.progress}>
-          {state.kind === 'months' ? <MonthBars daysElapsed={state.daysElapsed} gradient={label.gradient} /> : <WeekDots weeks={state.weeks} color={label.gradient[1]} />}
+          {state.kind === 'months' ? <MonthBars months={state.months} elapsed={state.elapsed} gradient={label.gradient} /> : <WeekDots weeks={state.weeks} color={label.gradient[1]} />}
           <PlanButton gradient={label.gradient} />
         </View>
       </>
@@ -127,19 +121,19 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
   return (
     <PressableScale onPress={open} scaleTo={0.97} style={styles.cell} accessibilityRole="button" accessibilityLabel={a11y}>
       <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader title={label.title} />
+        <TileHeader title={label.plan} />
         {body}
       </FlatCard>
     </PressableScale>
   );
 }
 
-/** The FitLab "F" and the plan's area: the tile's own button does the pointing, so no chevron. */
+/** The FitLab "F" and the plan's name (two lines, so both tiles line up): the tile's own button does the pointing, so no chevron. */
 function TileHeader({ title }: { title: string }) {
   return (
     <View style={styles.header}>
-      <BrandMark height={13} />
-      <ThemedText style={styles.headerTitle} numberOfLines={1}>
+      <BrandMark height={15} style={styles.headerMark} />
+      <ThemedText style={styles.headerTitle} numberOfLines={2}>
         {title}
       </ThemedText>
     </View>
@@ -151,27 +145,23 @@ function PlanButton({ gradient }: { gradient: readonly [string, string] }) {
   return (
     <View style={styles.planButton}>
       <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <ThemedText style={[styles.buttonText, { color: OnBrand.text }]} numberOfLines={1}>
+      <ThemedText style={[styles.planButtonText, { color: OnBrand.text }]} numberOfLines={1}>
         Vedi piano
       </ThemedText>
-      <Icon name="chevronRight" size={12} color={OnBrand.text} />
+      <Icon name="chevronRight" size={13} color={OnBrand.text} />
     </View>
   );
 }
 
-/** Where weeks of the month start (the fourth runs to day 30, as in Piani). */
-const WEEK_STARTS = [0, 7, 14, 21, 30];
-
 /**
- * The month's four weeks as thick bars: weeks behind full, the one being lived filling up to today (with a light
- * sweeping it), the ones ahead empty. They grow in one after the other when Home comes into view.
+ * One bar per month of the plan: months behind full, the one being lived filling up to today (with a light sweeping
+ * it), the ones ahead empty. They grow in one after the other when Home comes into view.
  */
-function MonthBars({ daysElapsed, gradient }: { daysElapsed: number; gradient: readonly [string, string] }) {
+function MonthBars({ months, elapsed, gradient }: { months: number; elapsed: number; gradient: readonly [string, string] }) {
   return (
     <View style={styles.bars} accessible={false}>
-      {[0, 1, 2, 3].map((i) => {
-        const span = WEEK_STARTS[i + 1] - WEEK_STARTS[i];
-        const fill = Math.max(0, Math.min(1, (daysElapsed + 1 - WEEK_STARTS[i]) / span));
+      {Array.from({ length: months }, (_, i) => {
+        const fill = Math.max(0, Math.min(1, elapsed - i));
         const running = fill > 0 && fill < 1;
         return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} gradient={gradient} />;
       })}
@@ -253,7 +243,7 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
       accessibilityLabel={`${label.title}: nessun piano. Crea il tuo piano`}
       testID={`home-create-${kind}-plan`}>
       <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader title={label.title} />
+        <TileHeader title={label.plan} />
         <View style={styles.hero}>
           <ThemedText style={styles.createTitle} numberOfLines={2}>
             Il tuo piano ti aspetta
@@ -280,16 +270,17 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: GAP, marginTop: 10 },
   cell: { flex: 1 },
-  tile: { flex: 1, minHeight: 184, padding: 14, justifyContent: 'space-between', gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  tile: { flex: 1, minHeight: 150, padding: 14, justifyContent: 'space-between', gap: 14 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  headerMark: { marginTop: 3 },
+  headerTitle: { flex: 1, fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   hero: { gap: 2 },
   bars: { flexDirection: 'row', gap: 5 },
   bar: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 5, overflow: 'hidden' },
   barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
-  planTitle: { fontSize: 18, lineHeight: 22, fontWeight: '800', letterSpacing: -0.4 },
-  planButton: { height: 34, borderRadius: 17, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  // As big as Home's "Inizia" workout button.
+  planButton: { height: 40, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progress: { gap: 14 },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
@@ -298,6 +289,7 @@ const styles = StyleSheet.create({
   busy: { flex: 1, justifyContent: 'center', gap: 8 },
   createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  planButtonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
   buttonText: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 50 },
 });

@@ -551,6 +551,8 @@ export const EN_EXACT: Record<string, string> = {
   "Il tuo piano alimentare": "Your diet plan",
   "Il tuo piano di allenamento": "Your training plan",
   "Il tuo piano nutrizionale": "Your nutrition plan",
+  "Piano nutrizionale": "Nutrition plan",
+  "Piano di allenamento": "Training plan",
   "Vedi piano": "View plan",
   "Il tuo piano di calorie e macro viene sostituito dal piano alimentare di FitLab, costruito con le tue risposte al questionario.": "Your calories and macros plan is replaced by FitLab's diet plan, built from your questionnaire answers.",
   "Il tuo piano parte da qui": "Your plan starts here",
