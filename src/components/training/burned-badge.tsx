@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * A session marked done: the kcal it burned, loading in. The pill springs in, the flame flares and flickers twice,
- * and the figure counts up from 0 with an ease-out, landing on "+243 kcal". Under Reduce Motion it is simply shown.
+ * and the figure counts up from 0 with an ease-out, landing on "243 kcal". Under Reduce Motion it is simply shown.
  */
 export function BurnedBadge({ kcal }: { kcal: number }) {
   const theme = useTheme();
@@ -39,7 +39,7 @@ export function BurnedBadge({ kcal }: { kcal: number }) {
           <Icon name="flame" size={16} color={theme.accent} />
         </Animated.View>
       </View>
-      <ThemedText style={styles.value}>+{Math.round(shown)}</ThemedText>
+      <ThemedText style={styles.value}>{Math.round(shown)}</ThemedText>
       <ThemedText style={styles.unit} themeColor="textSecondary">
         kcal
       </ThemedText>

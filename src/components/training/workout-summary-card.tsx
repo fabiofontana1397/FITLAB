@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
+import { Accordion } from '@/components/motion/accordion';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { BurnedBadge } from '@/components/training/burned-badge';
@@ -79,7 +79,7 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
     <FlatCard
       radius={20}
       style={[styles.card, resume && { borderWidth: 1, borderColor: theme.accent }]}>
-      <Animated.View layout={LinearTransition.duration(240)}>
+      <View>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
@@ -157,10 +157,10 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           ))}
         </View>
       ) : null}
-      {expanded && children ? (
-        <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={[styles.unfold, { borderTopColor: theme.border }]}>
+      {expanded !== undefined && children ? (
+        <Accordion open={expanded} style={[styles.unfold, { borderTopColor: theme.border }]}>
           {children}
-        </Animated.View>
+        </Accordion>
       ) : null}
       {doneSwitch ? <DoneSwitch done={doneSwitch.done} onChange={doneSwitch.onChange} title={title} testID="workout-done-switch" /> : null}
       {onComplete && !finished ? (
@@ -201,7 +201,7 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           <ThemedText style={[styles.recoverLabel, { color: theme.text }]}>Recupera</ThemedText>
         </PressableScale>
       ) : null}
-      </Animated.View>
+      </View>
     </FlatCard>
   );
 }
