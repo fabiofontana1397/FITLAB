@@ -10,6 +10,7 @@ import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
+import { Icon } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
 import { supervisionReasons } from '@/domain/nutrition/safety';
 import { buildUserContext } from '@/domain/user-context';
@@ -20,20 +21,20 @@ import { hapticTap } from '@/lib/haptics';
 import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { dishImage } from '@/lib/planning/fitlab/dish-images';
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
-import { useNutritionStore } from '@/store/nutrition-store';
+import { MEAL_SLOTS, useNutritionStore } from '@/store/nutrition-store';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { nextMeal } from '@/widgets/widget-extras';
 
 /** The dish photo on the left of the card. */
-const PHOTO = 104;
+const PHOTO = 92;
 /** "Vedi ricetta": as tall as Home's "Inizia". */
 const BUTTON = 40;
 
 /**
  * Home: the diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast) in one wide card: the
- * dish photo on the left; on the right the dish, the meal's calories and macros, and "Vedi ricetta", which opens that
- * meal's recipe on Piani → Nutrizione. With no diet made yet, an invitation to create one.
+ * meal's icon and name on top; the dish photo on the left, the dish with its calories and macros on the right. Tapped,
+ * it opens that meal's recipe on Piani → Nutrizione. With no diet made yet, an invitation to create one.
  */
 export function PlanTiles() {
   const dietPlan = usePlanStore((s) => s.dietPlan);
@@ -66,60 +67,75 @@ export function PlanTiles() {
 
 function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
   const theme = useTheme();
-  const when = meal.when === 'domani' ? `Domani · ${meal.label}` : `${meal.label} · ${meal.time}`;
+  const icon = MEAL_SLOTS.find((m) => m.id === meal.slot)?.icon ?? 'utensils';
+  const when = meal.when === 'domani' ? `Domani, ${meal.time}` : meal.time;
   // Same colours as the Macro tile and Nutrizione, so a macro reads the same everywhere.
   const macros = [
     { key: 'P', value: meal.protein, color: theme.accent },
     { key: 'C', value: meal.carbs, color: theme.brandGreen },
     { key: 'G', value: meal.fats, color: theme.brandYellow },
   ];
-  // Piani → Nutrizione, with the popup of this very meal open on it.
+  // The whole card opens Piani → Nutrizione with this very meal's recipe on it.
   const openRecipe = () => {
     hapticTap();
-    router.navigate({ pathname: '/plans', params: { kind: 'diet', meal: meal.slot, date } } as unknown as Href);
+    router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
   };
 
   return (
-    <FlatCard radius={Radius.large} style={styles.card}>
-      {photo ? <DishPhoto image={photo} size={PHOTO} radius={20} /> : <DishPlaceholder size={PHOTO} radius={20} />}
-      <View style={styles.right}>
-        <View style={styles.text}>
-          <ThemedText style={styles.overline} themeColor="textTertiary" numberOfLines={1}>
+    <PressableScale
+      onPress={openRecipe}
+      scaleTo={0.98}
+      style={styles.wrap}
+      accessibilityRole="button"
+      accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal, proteine ${meal.protein} grammi, carboidrati ${meal.carbs} grammi, grassi ${meal.fats} grammi. ${meal.hasRecipe ? 'Vedi ricetta' : 'Apri il piano'}`}
+      testID="home-next-meal">
+      <FlatCard radius={Radius.large} style={styles.card}>
+        {/* Like the Macro and Oggi tiles: the meal's icon and name; its time and a chevron on the right, as on iOS. */}
+        <View style={styles.header}>
+          <View style={styles.headerIcon}>
+            <Icon name={icon} size={16} color={theme.text} />
+          </View>
+          <ThemedText style={styles.headerTitle} numberOfLines={1}>
+            {meal.label}
+          </ThemedText>
+          <ThemedText style={styles.headerTime} themeColor="textTertiary" numberOfLines={1}>
             {when}
           </ThemedText>
-          <ThemedText style={styles.title} numberOfLines={2}>
-            {meal.name}
-          </ThemedText>
-          <View style={styles.macros} accessible accessibilityLabel={`${formatKcal(meal.kcal)} kcal, proteine ${meal.protein} grammi, carboidrati ${meal.carbs} grammi, grassi ${meal.fats} grammi`}>
-            <ThemedText style={styles.kcal}>
-              {formatKcal(meal.kcal)}
-              <ThemedText style={styles.unit} themeColor="textTertiary">
-                {' kcal'}
-              </ThemedText>
-            </ThemedText>
-            {macros.map((m) => (
-              <ThemedText key={m.key} style={styles.macro}>
-                <ThemedText style={[styles.macroLetter, { color: m.color }]}>{m.key} </ThemedText>
-                {m.value}
-                <ThemedText style={styles.unit} themeColor="textTertiary">
-                  g
-                </ThemedText>
-              </ThemedText>
-            ))}
-          </View>
+          <Icon name="chevronRight" size={13} color={theme.textTertiary} />
         </View>
-        {meal.hasRecipe ? (
-          <PressableScale onPress={openRecipe} haptic="press" style={styles.buttonCell} accessibilityRole="button" accessibilityLabel={`Vedi ricetta: ${meal.name}`} testID="home-next-meal-recipe">
-            <View style={styles.button}>
-              <LinearGradient colors={Brand.successGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-              <ThemedText style={[styles.buttonText, { color: OnBrand.text }]} numberOfLines={1}>
-                Vedi ricetta
+
+        <View style={styles.body}>
+          {photo ? <DishPhoto image={photo} size={PHOTO} radius={18} /> : <DishPlaceholder size={PHOTO} radius={18} />}
+          <View style={styles.right}>
+            <ThemedText style={styles.title} numberOfLines={2}>
+              {meal.name}
+            </ThemedText>
+            <View style={styles.kcalRow}>
+              <ThemedText style={styles.kcal}>{formatKcal(meal.kcal)}</ThemedText>
+              <ThemedText style={styles.kcalUnit} themeColor="textTertiary">
+                kcal
               </ThemedText>
             </View>
-          </PressableScale>
-        ) : null}
-      </View>
-    </FlatCard>
+            <View style={styles.macros}>
+              {macros.map((m) => (
+                <View key={m.key} style={styles.macro}>
+                  <View style={[styles.dot, { backgroundColor: m.color }]} />
+                  <ThemedText style={styles.macroLetter} themeColor="textSecondary">
+                    {m.key}
+                  </ThemedText>
+                  <ThemedText style={styles.macroValue}>
+                    {m.value}
+                    <ThemedText style={styles.macroUnit} themeColor="textTertiary">
+                      {' g'}
+                    </ThemedText>
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+      </FlatCard>
+    </PressableScale>
   );
 }
 
@@ -171,18 +187,24 @@ function CreateCard() {
 
 const styles = StyleSheet.create({
   wrap: { marginTop: 10 },
-  card: { marginTop: 10, padding: 14, flexDirection: 'row', gap: 14 },
-  right: { flex: 1, justifyContent: 'space-between', gap: 10 },
+  card: { padding: 14, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  headerTime: { fontSize: 13, lineHeight: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  body: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  right: { flex: 1, gap: 6 },
   text: { flex: 1, gap: 2 },
-  overline: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.1 },
-  title: { fontSize: 16, lineHeight: 20, fontWeight: '800', letterSpacing: -0.3 },
-  macros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, rowGap: 2, marginTop: 4 },
-  kcal: { fontSize: 13, lineHeight: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  macro: { fontSize: 13, lineHeight: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  macroLetter: { fontSize: 12, lineHeight: 17, fontWeight: '800' },
-  unit: { fontSize: 11, lineHeight: 17, fontWeight: '600' },
-  buttonCell: { alignSelf: 'flex-end' },
-  button: { height: BUTTON, borderRadius: BUTTON / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  title: { fontSize: 17, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3 },
+  kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  kcal: { fontSize: 22, lineHeight: 26, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  kcalUnit: { fontSize: 13, lineHeight: 26, fontWeight: '600' },
+  macros: { flexDirection: 'row', gap: 14 },
+  macro: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  macroLetter: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  macroValue: { fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  macroUnit: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
   buttonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
   create: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   createSub: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
