@@ -1,11 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
-import { useRevealedValue } from '@/components/motion/reveal';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -14,18 +13,24 @@ import { Icon } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
 import { supervisionReasons } from '@/domain/nutrition/safety';
 import { buildUserContext } from '@/domain/user-context';
+import { useElapsedHours } from '@/hooks/use-elapsed-hours';
 import { useTheme } from '@/hooks/use-theme';
+import { formatKcal } from '@/lib/format-kcal';
 import { hapticTap } from '@/lib/haptics';
-import { appLocale } from '@/lib/i18n/locale';
-import { dietPlanSource, trainingPlanSource } from '@/lib/planning/plan-source';
-import { elapsedMonthsAt } from '@/lib/planning/plan-progress';
+import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
+import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { weekOfMonth } from '@/lib/planning/training/week';
 import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
 import { useOnboardingStore } from '@/store/onboarding-store';
+import { useNutritionStore } from '@/store/nutrition-store';
 import { usePlanStore } from '@/store/plan-store';
+import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-progress-store';
+import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store';
+import type { CalorieWidgetMeal, CalorieWidgetWorkout } from '@/widgets/calorie-widget-types';
+import { dayWorkout, nextMeal } from '@/widgets/widget-extras';
 
 type Kind = 'diet' | 'training';
 
-const DAY_MS = 86_400_000;
 const GAP = 10;
 
 const LABEL: Record<Kind, { title: string; plan: string; custom: string; createSub: string; gradient: readonly [string, string] }> = {
@@ -33,35 +38,41 @@ const LABEL: Record<Kind, { title: string; plan: string; custom: string; createS
   training: { title: 'Allenamento', plan: 'Piano di allenamento', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese', gradient: Brand.accentGradientSoft },
 };
 
-/** What a tile shows, already resolved from the plan. */
+/** What a tile shows, already resolved from the plans. */
 type TileState =
-  | { kind: 'months'; months: number; elapsed: number }
-  | { kind: 'weeks'; weeks: number; startLabel: string }
+  | { kind: 'today'; overline: string; title: string; meta: string; done?: boolean }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
 
-function stateFor(plan: DietPlan | TrainingPlan | null, source: ReturnType<typeof dietPlanSource>, opts: { generating: boolean; neverRequested: boolean; paused?: boolean }): TileState {
-  if (opts.paused) return { kind: 'busy', text: 'In pausa: serve il parere di un professionista' };
-  if (!plan) {
-    if (opts.generating || !opts.neverRequested) return { kind: 'busy', text: 'Piano in preparazione' };
-    return { kind: 'create' };
-  }
-  // A card or diet loaded as written has no months: only how long it has been followed.
-  if (source === 'file') {
-    const start = new Date(plan.generatedAt).getTime();
+const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** The diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast), or the day's target for a diet of goals only. */
+function dietToday(meal: CalorieWidgetMeal | null, targetKcal: number | undefined): TileState {
+  if (meal) {
+    const overline = meal.when === 'domani' ? `Domani · ${meal.label}` : `Prossimo pasto · ${meal.time}`;
     return {
-      kind: 'weeks',
-      weeks: Math.floor(Math.max(0, Date.now() - start) / (7 * DAY_MS)),
-      startLabel: new Date(start).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' }),
+      kind: 'today',
+      overline,
+      title: meal.name,
+      meta: meal.when === 'domani' ? `${meal.time} · ${formatKcal(meal.kcal)} kcal` : `${meal.label} · ${formatKcal(meal.kcal)} kcal`,
     };
   }
-  return { kind: 'months', months: Math.max(1, plan.durationMonths), elapsed: elapsedMonthsAt(plan, Date.now()) };
+  return { kind: 'today', overline: 'Obiettivo di oggi', title: targetKcal ? `${formatKcal(targetKcal)} kcal` : 'Nessun menu', meta: 'Traccia i tuoi pasti' };
+}
+
+/** The training plan's session of today, a rest day, or a cardio day. */
+function trainingToday(w: CalorieWidgetWorkout): TileState {
+  if (w.kind === 'workout') {
+    return { kind: 'today', overline: 'Allenamento di oggi', title: w.title, meta: w.done ? 'Completato' : w.detail, done: w.done };
+  }
+  if (w.kind === 'cardio') return { kind: 'today', overline: 'Allenamento di oggi', title: w.title, meta: w.detail || 'Sessione cardio' };
+  return { kind: 'today', overline: 'Oggi', title: 'Riposo', meta: capitalize(w.detail.replace(/^Prossimo: /, '')) };
 }
 
 /**
- * Home: the training and nutrition plans side by side, each with where it stands (the month being lived and its four
- * weeks filling up, or the weeks since a loaded card started). A plan that was never made turns its tile into an
- * invitation to create one, which opens Piani on that plan with the three ways to have it already unfolded.
+ * Home: the nutrition and training plans side by side, each with what it holds right now: the diet's next meal by the
+ * clock and today's session. A plan that was never made turns its tile into an invitation to create one, which opens
+ * Piani on that plan with the three ways to have it already unfolded. Square, like the other Home tiles.
  */
 export function PlanTiles() {
   const dietPlan = usePlanStore((s) => s.dietPlan);
@@ -70,21 +81,68 @@ export function PlanTiles() {
   const answers = useOnboardingStore((s) => s.answers);
   const dietNever = usePlanNeverRequested('diet');
   const trainingNever = usePlanNeverRequested('training');
+  const swaps = useTrainingSwapStore((s) => s.swaps);
+  const completed = useTrainingProgressStore((s) => s.completed);
+  const entries = useNutritionStore((s) => s.entries);
+  const hours = useElapsedHours();
   // A frozen diet, or a questionnaire condition that needs a professional: no invitation to make a plan.
   const dietPaused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
 
-  const diet = stateFor(dietPlan, dietPlanSource(dietPlan), { generating, neverRequested: dietNever, paused: dietPaused });
-  const training = stateFor(trainingPlan, trainingPlanSource(trainingPlan), { generating, neverRequested: trainingNever });
+  const today = daysAgoISO(0);
+  const tomorrow = addDaysISO(today, 1);
+
+  // The same resolution as Home and the widgets: the active month, the weekday's day of the plan.
+  const dietMonth = dietPlan?.months.find((m) => m.monthIndex === currentMonthIndex(dietPlan));
+  const dayDiet = (date: string) => dietMonth?.weeklySplit[isoMondayIndex(date)];
+  const trackedSlots = [...new Set(entries.filter((e) => e.date === today).map((e) => e.slot as string))];
+  const meal = nextMeal({ today: dayDiet(today), tomorrow: dayDiet(tomorrow), hours, trackedSlots });
+
+  const trainingMonth = trainingPlan?.months.find((m) => m.monthIndex === currentMonthIndex(trainingPlan));
+  const trainingDayFor = (date: string) => trainingMonth?.weeklySplit[planIndexFor(date, swaps)] ?? null;
+  const planDay = trainingDayFor(today);
+  const exercises = planDay?.type === 'workout' ? (planDay.exercises ?? []) : [];
+  let nextTitle: string | null = null;
+  for (let i = 1; i <= 7 && !nextTitle; i++) {
+    const d = trainingDayFor(addDaysISO(today, i));
+    if (d && d.type !== 'rest') nextTitle = i === 1 ? `domani, ${d.title}` : d.title;
+  }
+  const workout = dayWorkout({
+    date: today,
+    planDay,
+    week: trainingPlan && trainingMonth ? weekOfMonth(trainingPlan, trainingMonth.monthIndex, today) : 1,
+    doneCount: exercises.filter((ex) => isExerciseCompleted(completed, ex.id, today)).length,
+    nextTitle,
+    hasPlan: trainingMonth != null,
+  });
+
+  const diet = stateFor(dietPlan, { generating, neverRequested: dietNever, paused: dietPaused }, () => dietToday(meal, dayDiet(today)?.calorieTarget ?? dietMonth?.calorieTarget));
+  const training = stateFor(trainingPlan, { generating, neverRequested: trainingNever }, () => trainingToday(workout));
+
+  // Square at rest, like Assunte/Bruciate and Macro/Oggi: the row's width sets the tiles' minimum height.
+  const [side, setSide] = useState(0);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const next = Math.round((e.nativeEvent.layout.width - GAP) / 2);
+    setSide((prev) => (prev === next ? prev : next));
+  };
 
   return (
-    <View style={styles.row}>
-      <PlanTile kind="diet" state={diet} index={0} />
-      <PlanTile kind="training" state={training} index={1} />
+    <View style={styles.row} onLayout={onLayout}>
+      <PlanTile kind="diet" state={diet} index={0} side={side} />
+      <PlanTile kind="training" state={training} index={1} side={side} />
     </View>
   );
 }
 
-function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index: number }) {
+function stateFor(plan: DietPlan | TrainingPlan | null, opts: { generating: boolean; neverRequested: boolean; paused?: boolean }, ready: () => TileState): TileState {
+  if (opts.paused) return { kind: 'busy', text: 'In pausa: serve il parere di un professionista' };
+  if (!plan) {
+    if (opts.generating || !opts.neverRequested) return { kind: 'busy', text: 'Piano in preparazione' };
+    return { kind: 'create' };
+  }
+  return ready();
+}
+
+function PlanTile({ kind, state, index, side }: { kind: Kind; state: TileState; index: number; side: number }) {
   const theme = useTheme();
   const label = LABEL[kind];
   const open = () => {
@@ -92,18 +150,29 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
     router.navigate({ pathname: '/plans', params: { kind, ...(state.kind === 'create' ? { choose: '1' } : {}) } } as unknown as Href);
   };
 
-  if (state.kind === 'create') return <CreateTile kind={kind} index={index} onPress={open} />;
+  if (state.kind === 'create') return <CreateTile kind={kind} index={index} side={side} onPress={open} />;
 
   let body: React.ReactNode;
   let a11y: string;
-  if (state.kind === 'months' || state.kind === 'weeks') {
-    a11y = `${label.title}: ${label.plan}. Vedi piano`;
+  if (state.kind === 'today') {
+    a11y = `${label.plan}. ${state.overline}: ${state.title}, ${state.meta}. Vedi piano`;
     body = (
       <>
-        <View style={styles.progress}>
-          {state.kind === 'months' ? <MonthBars months={state.months} elapsed={state.elapsed} gradient={label.gradient} /> : <WeekDots weeks={state.weeks} color={label.gradient[1]} />}
-          <PlanButton gradient={label.gradient} />
+        <View style={styles.today}>
+          <ThemedText style={styles.overline} themeColor="textTertiary" numberOfLines={1}>
+            {state.overline}
+          </ThemedText>
+          <ThemedText style={styles.todayTitle} numberOfLines={1}>
+            {state.title}
+          </ThemedText>
+          <View style={styles.metaRow}>
+            {state.done ? <Icon name="check" size={12} color={theme.brandGreen} /> : null}
+            <ThemedText style={[styles.todayMeta, state.done ? { color: theme.brandGreen } : null]} themeColor="textSecondary" numberOfLines={1}>
+              {state.meta}
+            </ThemedText>
+          </View>
         </View>
+        <PlanButton gradient={label.gradient} />
       </>
     );
   } else {
@@ -120,7 +189,7 @@ function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index:
 
   return (
     <PressableScale onPress={open} scaleTo={0.97} style={styles.cell} accessibilityRole="button" accessibilityLabel={a11y}>
-      <FlatCard radius={Radius.large} style={styles.tile}>
+      <FlatCard radius={Radius.large} style={[styles.tile, { minHeight: side }]}>
         <TileHeader title={label.plan} />
         {body}
       </FlatCard>
@@ -154,68 +223,10 @@ function PlanButton({ gradient }: { gradient: readonly [string, string] }) {
 }
 
 /**
- * One bar per month of the plan: months behind full, the one being lived filling up to today (with a light sweeping
- * it), the ones ahead empty. They grow in one after the other when Home comes into view.
- */
-function MonthBars({ months, elapsed, gradient }: { months: number; elapsed: number; gradient: readonly [string, string] }) {
-  return (
-    <View style={styles.bars} accessible={false}>
-      {Array.from({ length: months }, (_, i) => {
-        const fill = Math.max(0, Math.min(1, elapsed - i));
-        const running = fill > 0 && fill < 1;
-        return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} gradient={gradient} />;
-      })}
-    </View>
-  );
-}
-
-function PlanBar({ fill, running, index, gradient }: { fill: number; running: boolean; index: number; gradient: readonly [string, string] }) {
-  const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-  const value = useRevealedValue(fill, 150 + index * 120);
-  const [width, setWidth] = useState(0);
-  const fillStyle = useAnimatedStyle(() => ({ width: (reduceMotion ? fill : value.value) * width }));
-  const sweep = useSharedValue(0);
-  useEffect(() => {
-    if (!running || reduceMotion) return;
-    sweep.set(withDelay(1200, withRepeat(withSequence(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 1600 }), withTiming(0, { duration: 0 })), -1)));
-  }, [running, reduceMotion, sweep]);
-  const sweepStyle = useAnimatedStyle(() => ({ opacity: sweep.value > 0 && sweep.value < 1 ? 1 : 0, transform: [{ translateX: -40 + sweep.value * (value.value * width + 40) }] }));
-  return (
-    <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.barFill, fillStyle]}>
-        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-        {running ? (
-          <Animated.View pointerEvents="none" style={[styles.barSweep, sweepStyle]}>
-            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-          </Animated.View>
-        ) : null}
-      </Animated.View>
-    </View>
-  );
-}
-
-/** A loaded plan has no end: the last eight weeks as dots, the ones lived filled. */
-function WeekDots({ weeks, color }: { weeks: number; color: string }) {
-  const theme = useTheme();
-  const lived = Math.min(8, weeks + 1);
-  return (
-    <View style={styles.dots}>
-      {Array.from({ length: 8 }, (_, i) => (
-        <View
-          key={i}
-          style={[styles.dot, { backgroundColor: i < lived ? color : theme.backgroundElement }]}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
  * The invitation in place of a missing plan: the empty four weeks of a month that hasn't started yet, a line on what the
  * plan does and the one orange button of the tile. A soft light sweeps the button every few seconds to draw the eye.
  */
-function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPress: () => void }) {
+function CreateTile({ kind, index, side, onPress }: { kind: Kind; index: number; side: number; onPress: () => void }) {
   const label = LABEL[kind];
   const reduceMotion = useReducedMotion();
   const sweep = useSharedValue(0);
@@ -242,7 +253,7 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
       accessibilityRole="button"
       accessibilityLabel={`${label.title}: nessun piano. Crea il tuo piano`}
       testID={`home-create-${kind}-plan`}>
-      <FlatCard radius={Radius.large} style={styles.tile}>
+      <FlatCard radius={Radius.large} style={[styles.tile, { minHeight: side }]}>
         <TileHeader title={label.plan} />
         <View style={styles.hero}>
           <ThemedText style={styles.createTitle} numberOfLines={2}>
@@ -270,22 +281,20 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: GAP, marginTop: 10 },
   cell: { flex: 1 },
-  tile: { flex: 1, minHeight: 150, padding: 14, justifyContent: 'space-between', gap: 14 },
+  tile: { flex: 1, padding: 14, justifyContent: 'space-between', gap: 8 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   headerMark: { marginTop: 3 },
   headerTitle: { flex: 1, fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   hero: { gap: 2 },
-  bars: { flexDirection: 'row', gap: 5 },
-  bar: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 5, overflow: 'hidden' },
-  barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
   // As big as Home's "Inizia" workout button.
   planButton: { height: 40, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  progress: { gap: 14 },
+  today: { flex: 1, justifyContent: 'center' },
+  overline: { fontSize: 11, lineHeight: 13, fontWeight: '700', letterSpacing: 0.2 },
+  todayTitle: { fontSize: 16, lineHeight: 20, fontWeight: '800', letterSpacing: -0.3 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  todayMeta: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  dots: { flexDirection: 'row', gap: 4 },
-  dot: { flex: 1, height: 10, borderRadius: 5 },
   busy: { flex: 1, justifyContent: 'center', gap: 8 },
   createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
