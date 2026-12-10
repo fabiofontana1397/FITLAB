@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/ui/icon';
 import { PhotoTile } from '@/components/ui/photo-tile';
 import { FOOD_IMAGES_ENABLED } from '@/constants/food-images';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MealImage } from '@/lib/planning/fitlab/dish-images';
 
@@ -11,14 +12,17 @@ const BASE_URL = (process.env.EXPO_PUBLIC_MEAL_IMAGE_BASE_URL ?? '').replace(/\/
 /** Where to load a photo from. The web app serves it itself; a native build
  * has no site to resolve a path against, so it needs the base URL (CDN or
  * the deployed site) — without one there is no photo and the tile falls back. */
-export function mealImageUri(image: MealImage): string | undefined {
-  if (/^https?:\/\//.test(image.image)) return image.image;
-  if (BASE_URL) return `${BASE_URL}${image.image}`;
-  return Platform.OS === 'web' ? image.image : undefined;
+export function mealImageUri(image: MealImage, cutout = false): string | undefined {
+  // The same photo with no background (scripts/assets/cutout-meal-photos.py), in public/images/meals/cutout.
+  const path = cutout ? image.image.replace(/\/([^/]+)$/, '/cutout/$1') : image.image;
+  if (/^https?:\/\//.test(path)) return path;
+  if (BASE_URL) return `${BASE_URL}${path}`;
+  return Platform.OS === 'web' ? path : undefined;
 }
 
-/** The photos are shot on white with the plate centred and air around it (scripts/assets/normalize-meal-photos.py), so
- * the tile behind them is white in both schemes: the plate reads as one object, never as a square with a seam. */
+/** The photos are shot on white with the plate centred and air around it (scripts/assets/normalize-meal-photos.py): on
+ * light screens the tile behind them is white, so the plate reads as one object, never as a square with a seam. On dark
+ * screens the same photo with the white cut away (only the plate and the food) sits straight on the card's colour. */
 const PHOTO_BACKGROUND = '#FFFFFF';
 
 /** The grey tile with a fork and knife that stands in for every dish while pictures are off (constants/food-images.ts). */
@@ -39,8 +43,9 @@ export function DishPlaceholder({ size = 64, radius = 14 }: { size?: number; rad
  */
 export function DishPhoto({ image, size = 64, radius = 14, eager = false }: { image: MealImage; size?: number; radius?: number; /** Load at once and show without a fade: for a photo that must already be there when it comes on screen (the recipe deck, which prefetches it). */ eager?: boolean }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   if (!FOOD_IMAGES_ENABLED) return <DishPlaceholder size={size} radius={radius} />;
-  const uri = mealImageUri(image);
+  const uri = mealImageUri(image, dark);
   const fallback = <Icon name="utensils" size={Math.round(size * 0.38)} color={theme.textTertiary} />;
 
   if (!uri) {
@@ -59,12 +64,12 @@ export function DishPhoto({ image, size = 64, radius = 14, eager = false }: { im
       source={{ uri, width: 512, height: 512 }}
       width={size}
       radius={radius}
-      background={PHOTO_BACKGROUND}
+      background={dark ? 'transparent' : PHOTO_BACKGROUND}
       alt={image.alt}
       fallback={fallback}
       fill
       lazy={!eager}
-      recyclingKey={image.id}
+      recyclingKey={dark ? `${image.id}-cutout` : image.id}
       transition={eager ? 0 : 150}
     />
   );
