@@ -37,9 +37,11 @@ export default function PlansScreen() {
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
   const [kind, setKind] = useState<PlanKind>('diet');
   // From Home's plan tiles: open on that plan and, for "Crea il tuo piano", with the ways to have one unfolded.
-  const params = useLocalSearchParams<{ kind?: string; choose?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; choose?: string; meal?: string; date?: string }>();
+  // Home's next-meal card ("Vedi ricetta"): that meal's recipe opens over Nutrizione.
+  const [openMeal, setOpenMeal] = useState<{ slotId: string; date: string; n: number } | null>(null);
   const [choose, setChoose] = useState<{ kind: PlanKind; n: number } | null>(null);
-  const incoming = params.kind === 'diet' || params.kind === 'training' ? `${params.kind}|${params.choose ?? ''}` : undefined;
+  const incoming = params.kind === 'diet' || params.kind === 'training' ? `${params.kind}|${params.choose ?? ''}|${params.meal ?? ''}|${params.date ?? ''}` : undefined;
   const [seenParams, setSeenParams] = useState<string | undefined>(undefined);
   if (incoming !== seenParams) {
     setSeenParams(incoming);
@@ -47,12 +49,17 @@ export default function PlansScreen() {
       const k = params.kind as PlanKind;
       setKind(k);
       setChoose(params.choose === '1' ? (c) => ({ kind: k, n: (c?.n ?? 0) + 1 }) : null);
+      if (k === 'diet' && params.meal && params.date) {
+        const slotId = params.meal;
+        const date = params.date;
+        setOpenMeal((o) => ({ slotId, date, n: (o?.n ?? 0) + 1 }));
+      }
     }
   }
   // Read once: cleared so the same tap from Home works again next time.
   useEffect(() => {
-    if (params.kind) router.setParams({ kind: undefined, choose: undefined });
-  }, [params.kind, params.choose]);
+    if (params.kind) router.setParams({ kind: undefined, choose: undefined, meal: undefined, date: undefined });
+  }, [params.kind, params.choose, params.meal, params.date]);
 
   useEnsurePlan('training');
   useEnsurePlan('diet');
@@ -123,6 +130,7 @@ export default function PlansScreen() {
           key={cardKey}
           plan={shownDietPlan}
           goal={goal}
+          openMeal={openMeal}
           checkinPendingMonth={checkinPendingMonth}
           onCheckin={() => router.push('/monthly-checkin')}
         />
