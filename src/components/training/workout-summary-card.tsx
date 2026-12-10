@@ -3,6 +3,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
+import { BurnedBadge } from '@/components/training/burned-badge';
 import { DoneSwitch } from '@/components/training/done-switch';
 import { SwipeToStart } from '@/components/training/swipe-to-start';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -125,6 +126,9 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
               <Icon name="swap" size={20} color={theme.text} />
             </View>
           </PressableScale>
+        ) : finished && doneSwitch && kcal > 0 ? (
+          // Done from the switch: the kcal it burned load in where the tick used to be.
+          <BurnedBadge kcal={kcal} />
         ) : finished ? (
           // Done: a green disc with a white tick. No frame, no label. Tapped, it takes the mark back.
           <PressableScale
