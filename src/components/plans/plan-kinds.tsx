@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { GlassSurface } from '@/components/glass/glass-surface';
+import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
 import { ExerciseSummaryCard, MealCard } from '@/components/plans/plan-day-cards';
 import { PlanView, type MonthSummaryItem } from '@/components/plans/plan-view';
 import { ThemedText } from '@/components/themed-text';
@@ -29,7 +31,8 @@ import {
 } from '@/lib/planning/plan-copy';
 import { exportDietPlanPdf, exportTrainingPlanPdf, type TrainingPlanPdfRow } from '@/lib/planning/pdf-export';
 import { inMealOrder } from '@/lib/planning/meal-slots';
-import type { DietDayPlan, DietMonthPlan, DietPlan, TrainingPlan } from '@/lib/planning/types';
+import type { DietDayPlan, DietMonthPlan, DietPlan, PlanMeal, TrainingPlan } from '@/lib/planning/types';
+import { isoMondayIndex } from '@/lib/mock/dates';
 import { findQuestion, labelFor } from '@/lib/questionnaire/schema';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
@@ -209,7 +212,25 @@ export function TrainingPlanView({ plan, goal, checkinPendingMonth, onCheckin }:
 }
 
 /** The Piani page for the nutrition plan. */
-export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: PlanActions & { plan: DietPlan; goal: Goal }) {
+export function DietPlanView({
+  plan,
+  goal,
+  checkinPendingMonth,
+  onCheckin,
+  openMeal,
+}: PlanActions & { plan: DietPlan; goal: Goal; /** A meal whose recipe opens as soon as the page shows (Home's "Vedi ricetta"); `n` changes on every request. */ openMeal?: { slotId: string; date: string; n: number } | null }) {
+  // The requested meal of the day asked (its weekday in the month being lived), shown in its recipe popup.
+  const [recipeMeal, setRecipeMeal] = useState<PlanMeal | null>(null);
+  useEffect(() => {
+    if (!openMeal) return;
+    const month = plan.months.find((m) => m.monthIndex === currentMonthIndex(plan)) ?? plan.months[0];
+    const found = month?.weeklySplit[isoMondayIndex(openMeal.date)]?.meals.find((m) => m.slotId === openMeal.slotId);
+    if (!found) return;
+    // After the tab switch has settled, like every popup.
+    const t = setTimeout(() => setRecipeMeal(found), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openMeal?.n]);
   const userName = useUserStore((s) => s.name);
   const ctx = useUserContext();
   const { calibration } = useHealthEnergy();
@@ -284,6 +305,7 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
   };
 
   return (
+    <>
     <PlanView
       kind="diet"
       plan={plan}
@@ -353,6 +375,8 @@ export function DietPlanView({ plan, goal, checkinPendingMonth, onCheckin }: Pla
       onCheckin={onCheckin}
       custom={plan.source === 'custom' ? { onUpdate: () => router.push('/custom-diet') } : undefined}
     />
+    <MealRecipeSheet meal={recipeMeal} onClose={() => setRecipeMeal(null)} />
+    </>
   );
 }
 

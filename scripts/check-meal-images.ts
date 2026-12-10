@@ -36,7 +36,15 @@ for (const meal of MEAL_IMAGES) {
 }
 
 for (const file of readdirSync(LIBRARY_DIR)) {
+  if (file === 'cutout') continue;
   if (!seen.has(file.replace(/\.webp$/, ''))) problems.push(`orphan file not in the catalog: images/meals/${file}`);
+}
+
+// Dark screens show the same photo with no background (scripts/assets/cutout-meal-photos.py): one for every photo.
+const CUTOUT_DIR = join(LIBRARY_DIR, 'cutout');
+for (const id of seen) if (!existsSync(join(CUTOUT_DIR, `${id}.webp`))) problems.push(`${id}: missing cutout images/meals/cutout/${id}.webp (run scripts/assets/cutout-meal-photos.py)`);
+for (const file of existsSync(CUTOUT_DIR) ? readdirSync(CUTOUT_DIR) : []) {
+  if (!seen.has(file.replace(/\.webp$/, ''))) problems.push(`orphan cutout not in the catalog: images/meals/cutout/${file}`);
 }
 
 const dishIds = new Set(DISHES.map((d) => d.id));

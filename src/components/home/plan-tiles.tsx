@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
-import { useRevealedValue } from '@/components/motion/reveal';
+import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -14,245 +14,163 @@ import { Icon } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
 import { supervisionReasons } from '@/domain/nutrition/safety';
 import { buildUserContext } from '@/domain/user-context';
+import { useElapsedHours } from '@/hooks/use-elapsed-hours';
 import { useTheme } from '@/hooks/use-theme';
+import { formatKcal } from '@/lib/format-kcal';
 import { hapticTap } from '@/lib/haptics';
-import { appLocale } from '@/lib/i18n/locale';
-import { dietPlanSource, trainingPlanSource } from '@/lib/planning/plan-source';
-import { elapsedMonthsAt } from '@/lib/planning/plan-progress';
-import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
+import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
+import { dishImage } from '@/lib/planning/fitlab/dish-images';
+import { currentMonthIndex } from '@/lib/planning/plan-progress';
+import { MEAL_SLOTS, useNutritionStore } from '@/store/nutrition-store';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
+import { nextMeal } from '@/widgets/widget-extras';
 
-type Kind = 'diet' | 'training';
-
-const DAY_MS = 86_400_000;
-const GAP = 10;
-
-const LABEL: Record<Kind, { title: string; plan: string; custom: string; createSub: string; gradient: readonly [string, string] }> = {
-  diet: { title: 'Nutrizione', plan: 'Piano nutrizionale', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo', gradient: Brand.successGradient },
-  training: { title: 'Allenamento', plan: 'Piano di allenamento', custom: 'La tua scheda', createSub: 'Una scheda costruita su di te, che evolve ogni mese', gradient: Brand.accentGradientSoft },
-};
-
-/** What a tile shows, already resolved from the plan. */
-type TileState =
-  | { kind: 'months'; months: number; elapsed: number }
-  | { kind: 'weeks'; weeks: number; startLabel: string }
-  | { kind: 'busy'; text: string }
-  | { kind: 'create' };
-
-function stateFor(plan: DietPlan | TrainingPlan | null, source: ReturnType<typeof dietPlanSource>, opts: { generating: boolean; neverRequested: boolean; paused?: boolean }): TileState {
-  if (opts.paused) return { kind: 'busy', text: 'In pausa: serve il parere di un professionista' };
-  if (!plan) {
-    if (opts.generating || !opts.neverRequested) return { kind: 'busy', text: 'Piano in preparazione' };
-    return { kind: 'create' };
-  }
-  // A card or diet loaded as written has no months: only how long it has been followed.
-  if (source === 'file') {
-    const start = new Date(plan.generatedAt).getTime();
-    return {
-      kind: 'weeks',
-      weeks: Math.floor(Math.max(0, Date.now() - start) / (7 * DAY_MS)),
-      startLabel: new Date(start).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long' }),
-    };
-  }
-  return { kind: 'months', months: Math.max(1, plan.durationMonths), elapsed: elapsedMonthsAt(plan, Date.now()) };
-}
+/** The dish photo on the left of the card. */
+const PHOTO = 92;
+/** "Vedi ricetta": as tall as Home's "Inizia". */
+const BUTTON = 40;
 
 /**
- * Home: the training and nutrition plans side by side, each with where it stands (the month being lived and its four
- * weeks filling up, or the weeks since a loaded card started). A plan that was never made turns its tile into an
- * invitation to create one, which opens Piani on that plan with the three ways to have it already unfolded.
+ * Home: the diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast) in one wide card: the
+ * meal's icon and name on top; the dish photo on the left, the dish with its calories and macros on the right. Tapped,
+ * it opens that meal's recipe on Piani → Nutrizione. With no diet made yet, an invitation to create one.
  */
 export function PlanTiles() {
   const dietPlan = usePlanStore((s) => s.dietPlan);
-  const trainingPlan = usePlanStore((s) => s.trainingPlan);
   const generating = usePlanStore((s) => s.isGenerating);
   const answers = useOnboardingStore((s) => s.answers);
-  const dietNever = usePlanNeverRequested('diet');
-  const trainingNever = usePlanNeverRequested('training');
-  // A frozen diet, or a questionnaire condition that needs a professional: no invitation to make a plan.
-  const dietPaused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
+  const neverRequested = usePlanNeverRequested('diet');
+  const entries = useNutritionStore((s) => s.entries);
+  const hours = useElapsedHours();
+  // A frozen diet, or a questionnaire condition that needs a professional: no meal and no invitation.
+  const paused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
 
-  const diet = stateFor(dietPlan, dietPlanSource(dietPlan), { generating, neverRequested: dietNever, paused: dietPaused });
-  const training = stateFor(trainingPlan, trainingPlanSource(trainingPlan), { generating, neverRequested: trainingNever });
+  if (paused) return null;
+  if (!dietPlan) return generating || !neverRequested ? null : <CreateCard />;
 
-  return (
-    <View style={styles.row}>
-      <PlanTile kind="diet" state={diet} index={0} />
-      <PlanTile kind="training" state={training} index={1} />
-    </View>
-  );
+  const today = daysAgoISO(0);
+  const tomorrow = addDaysISO(today, 1);
+  // The same resolution as Home and the widgets: the active month, the weekday's day of the plan.
+  const dietMonth = dietPlan.months.find((m) => m.monthIndex === currentMonthIndex(dietPlan));
+  const dayDiet = (date: string) => dietMonth?.weeklySplit[isoMondayIndex(date)];
+  const trackedSlots = [...new Set(entries.filter((e) => e.date === today).map((e) => e.slot as string))];
+  const meal = nextMeal({ today: dayDiet(today), tomorrow: dayDiet(tomorrow), hours, trackedSlots });
+  // A diet of calorie and macro targets only has no menu: nothing to show here.
+  if (!meal) return null;
+
+  const date = meal.when === 'domani' ? tomorrow : today;
+  const planMeal = dayDiet(date)?.meals.find((m) => m.slotId === meal.slot);
+  const photo = planMeal && meal.hasRecipe ? dishImage(planMeal.recipe?.dishId, planMeal.items.map((i) => i.name)) : undefined;
+  return <NextMealCard meal={meal} photo={photo} date={date} />;
 }
 
-function PlanTile({ kind, state, index }: { kind: Kind; state: TileState; index: number }) {
+function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
   const theme = useTheme();
-  const label = LABEL[kind];
-  const open = () => {
+  const icon = MEAL_SLOTS.find((m) => m.id === meal.slot)?.icon ?? 'utensils';
+  const when = meal.when === 'domani' ? `Domani, ${meal.time}` : meal.time;
+  // Same colours as the Macro tile and Nutrizione, so a macro reads the same everywhere.
+  const macros = [
+    { key: 'P', value: meal.protein, color: theme.accent },
+    { key: 'C', value: meal.carbs, color: theme.brandGreen },
+    { key: 'G', value: meal.fats, color: theme.brandYellow },
+  ];
+  // The whole card opens Piani → Nutrizione with this very meal's recipe on it.
+  const openRecipe = () => {
     hapticTap();
-    router.navigate({ pathname: '/plans', params: { kind, ...(state.kind === 'create' ? { choose: '1' } : {}) } } as unknown as Href);
+    router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
   };
 
-  if (state.kind === 'create') return <CreateTile kind={kind} index={index} onPress={open} />;
-
-  let body: React.ReactNode;
-  let a11y: string;
-  if (state.kind === 'months' || state.kind === 'weeks') {
-    a11y = `${label.title}: ${label.plan}. Vedi piano`;
-    body = (
-      <>
-        <View style={styles.progress}>
-          {state.kind === 'months' ? <MonthBars months={state.months} elapsed={state.elapsed} gradient={label.gradient} /> : <WeekDots weeks={state.weeks} color={label.gradient[1]} />}
-          <PlanButton gradient={label.gradient} />
-        </View>
-      </>
-    );
-  } else {
-    a11y = `${label.title}: ${state.text}`;
-    body = (
-      <View style={styles.busy}>
-        {state.text.startsWith('Piano') ? <ActivityIndicator size="small" color={theme.textSecondary} /> : <Icon name="lock" size={18} color={theme.textSecondary} />}
-        <ThemedText style={styles.progressLabel} themeColor="textSecondary" numberOfLines={3}>
-          {state.text}
-        </ThemedText>
-      </View>
-    );
-  }
-
   return (
-    <PressableScale onPress={open} scaleTo={0.97} style={styles.cell} accessibilityRole="button" accessibilityLabel={a11y}>
-      <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader title={label.plan} />
-        {body}
+    <PressableScale
+      onPress={openRecipe}
+      scaleTo={0.98}
+      style={styles.wrap}
+      accessibilityRole="button"
+      accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal, proteine ${meal.protein} grammi, carboidrati ${meal.carbs} grammi, grassi ${meal.fats} grammi. ${meal.hasRecipe ? 'Vedi ricetta' : 'Apri il piano'}`}
+      testID="home-next-meal">
+      <FlatCard radius={Radius.large} style={styles.card}>
+        {/* Like the Macro and Oggi tiles: the meal's icon and name; its time and a chevron on the right, as on iOS. */}
+        <View style={styles.header}>
+          <View style={styles.headerIcon}>
+            <Icon name={icon} size={16} color={theme.text} />
+          </View>
+          <ThemedText style={styles.headerTitle} numberOfLines={1}>
+            {meal.label}
+          </ThemedText>
+          <ThemedText style={styles.headerTime} themeColor="textTertiary" numberOfLines={1}>
+            {when}
+          </ThemedText>
+          <Icon name="chevronRight" size={13} color={theme.textTertiary} />
+        </View>
+
+        <View style={styles.body}>
+          {photo ? <DishPhoto image={photo} size={PHOTO} radius={18} /> : <DishPlaceholder size={PHOTO} radius={18} />}
+          <View style={styles.right}>
+            <ThemedText style={styles.title} numberOfLines={2}>
+              {meal.name}
+            </ThemedText>
+            <View style={styles.kcalRow}>
+              <ThemedText style={styles.kcal}>{formatKcal(meal.kcal)}</ThemedText>
+              <ThemedText style={styles.kcalUnit} themeColor="textTertiary">
+                kcal
+              </ThemedText>
+            </View>
+            <View style={styles.macros}>
+              {macros.map((m) => (
+                <View key={m.key} style={styles.macro}>
+                  <View style={[styles.dot, { backgroundColor: m.color }]} />
+                  <ThemedText style={styles.macroLetter} themeColor="textSecondary">
+                    {m.key}
+                  </ThemedText>
+                  <ThemedText style={styles.macroValue}>
+                    {m.value}
+                    <ThemedText style={styles.macroUnit} themeColor="textTertiary">
+                      {' g'}
+                    </ThemedText>
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
       </FlatCard>
     </PressableScale>
   );
 }
 
-/** The FitLab "F" and the plan's name (two lines, so both tiles line up): the tile's own button does the pointing, so no chevron. */
-function TileHeader({ title }: { title: string }) {
-  return (
-    <View style={styles.header}>
-      <BrandMark height={15} style={styles.headerMark} />
-      <ThemedText style={styles.headerTitle} numberOfLines={2}>
-        {title}
-      </ThemedText>
-    </View>
-  );
-}
-
-/** "Vedi piano": green for nutrition, orange for training. The whole tile is the target; this shows where it leads. */
-function PlanButton({ gradient }: { gradient: readonly [string, string] }) {
-  return (
-    <View style={styles.planButton}>
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <ThemedText style={[styles.planButtonText, { color: OnBrand.text }]} numberOfLines={1}>
-        Vedi piano
-      </ThemedText>
-      <Icon name="chevronRight" size={13} color={OnBrand.text} />
-    </View>
-  );
-}
-
 /**
- * One bar per month of the plan: months behind full, the one being lived filling up to today (with a light sweeping
- * it), the ones ahead empty. They grow in one after the other when Home comes into view.
+ * No diet yet: the invitation to have one, which opens Piani on Nutrizione with the ways to have it already unfolded.
+ * A soft light sweeps the button every few seconds to draw the eye.
  */
-function MonthBars({ months, elapsed, gradient }: { months: number; elapsed: number; gradient: readonly [string, string] }) {
-  return (
-    <View style={styles.bars} accessible={false}>
-      {Array.from({ length: months }, (_, i) => {
-        const fill = Math.max(0, Math.min(1, elapsed - i));
-        const running = fill > 0 && fill < 1;
-        return <PlanBar key={i} fill={running ? Math.max(0.08, fill) : fill} running={running} index={i} gradient={gradient} />;
-      })}
-    </View>
-  );
-}
-
-function PlanBar({ fill, running, index, gradient }: { fill: number; running: boolean; index: number; gradient: readonly [string, string] }) {
-  const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-  const value = useRevealedValue(fill, 150 + index * 120);
-  const [width, setWidth] = useState(0);
-  const fillStyle = useAnimatedStyle(() => ({ width: (reduceMotion ? fill : value.value) * width }));
-  const sweep = useSharedValue(0);
-  useEffect(() => {
-    if (!running || reduceMotion) return;
-    sweep.set(withDelay(1200, withRepeat(withSequence(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 1600 }), withTiming(0, { duration: 0 })), -1)));
-  }, [running, reduceMotion, sweep]);
-  const sweepStyle = useAnimatedStyle(() => ({ opacity: sweep.value > 0 && sweep.value < 1 ? 1 : 0, transform: [{ translateX: -40 + sweep.value * (value.value * width + 40) }] }));
-  return (
-    <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.barFill, fillStyle]}>
-        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-        {running ? (
-          <Animated.View pointerEvents="none" style={[styles.barSweep, sweepStyle]}>
-            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-          </Animated.View>
-        ) : null}
-      </Animated.View>
-    </View>
-  );
-}
-
-/** A loaded plan has no end: the last eight weeks as dots, the ones lived filled. */
-function WeekDots({ weeks, color }: { weeks: number; color: string }) {
-  const theme = useTheme();
-  const lived = Math.min(8, weeks + 1);
-  return (
-    <View style={styles.dots}>
-      {Array.from({ length: 8 }, (_, i) => (
-        <View
-          key={i}
-          style={[styles.dot, { backgroundColor: i < lived ? color : theme.backgroundElement }]}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
- * The invitation in place of a missing plan: the empty four weeks of a month that hasn't started yet, a line on what the
- * plan does and the one orange button of the tile. A soft light sweeps the button every few seconds to draw the eye.
- */
-function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPress: () => void }) {
-  const label = LABEL[kind];
+function CreateCard() {
   const reduceMotion = useReducedMotion();
   const sweep = useSharedValue(0);
   useEffect(() => {
     if (reduceMotion) return;
-    sweep.set(
-      withDelay(
-        900 + index * 400,
-        withRepeat(withSequence(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 2600 }), withTiming(0, { duration: 0 })), -1),
-      ),
-    );
-  }, [reduceMotion, index, sweep]);
+    sweep.set(withDelay(900, withRepeat(withSequence(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 2600 }), withTiming(0, { duration: 0 })), -1)));
+  }, [reduceMotion, sweep]);
   const sweepStyle = useAnimatedStyle(() => ({
     opacity: sweep.value > 0 && sweep.value < 1 ? 1 : 0,
     transform: [{ translateX: -60 + sweep.value * 220 }, { skewX: '-18deg' }],
   }));
+  const open = () => {
+    hapticTap();
+    router.navigate({ pathname: '/plans', params: { kind: 'diet', choose: '1' } } as unknown as Href);
+  };
 
   return (
-    <PressableScale
-      onPress={onPress}
-      scaleTo={0.97}
-      haptic="press"
-      style={styles.cell}
-      accessibilityRole="button"
-      accessibilityLabel={`${label.title}: nessun piano. Crea il tuo piano`}
-      testID={`home-create-${kind}-plan`}>
-      <FlatCard radius={Radius.large} style={styles.tile}>
-        <TileHeader title={label.plan} />
-        <View style={styles.hero}>
-          <ThemedText style={styles.createTitle} numberOfLines={2}>
-            Il tuo piano ti aspetta
+    <PressableScale onPress={open} scaleTo={0.98} haptic="press" style={styles.wrap} accessibilityRole="button" accessibilityLabel="Piano nutrizionale: nessun piano. Crea il tuo piano" testID="home-create-diet-plan">
+      <FlatCard radius={Radius.large} style={styles.create}>
+        <View style={styles.text}>
+          <ThemedText style={styles.title} numberOfLines={1}>
+            Il tuo piano nutrizionale
           </ThemedText>
-          <ThemedText style={styles.heroMeta} themeColor="textSecondary" numberOfLines={3}>
-            {label.createSub}
+          <ThemedText style={styles.createSub} themeColor="textSecondary" numberOfLines={2}>
+            Calorie e pasti su misura per il tuo obiettivo
           </ThemedText>
         </View>
-        <View style={styles.button}>
+        <View style={styles.createButton}>
           <LinearGradient colors={Brand.accentGradientSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Animated.View pointerEvents="none" style={[styles.sweep, sweepStyle]}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -268,28 +186,28 @@ function CreateTile({ kind, index, onPress }: { kind: Kind; index: number; onPre
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: GAP, marginTop: 10 },
-  cell: { flex: 1 },
-  tile: { flex: 1, minHeight: 150, padding: 14, justifyContent: 'space-between', gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  headerMark: { marginTop: 3 },
-  headerTitle: { flex: 1, fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
-  hero: { gap: 2 },
-  bars: { flexDirection: 'row', gap: 5 },
-  bar: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 5, overflow: 'hidden' },
-  barSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
-  // As big as Home's "Inizia" workout button.
-  planButton: { height: 40, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
-  heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  progress: { gap: 14 },
-  progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  dots: { flexDirection: 'row', gap: 4 },
-  dot: { flex: 1, height: 10, borderRadius: 5 },
-  busy: { flex: 1, justifyContent: 'center', gap: 8 },
-  createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
-  button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
-  planButtonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
-  buttonText: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
+  wrap: { marginTop: 10 },
+  card: { padding: 14, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  headerTime: { fontSize: 13, lineHeight: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  body: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  right: { flex: 1, gap: 6 },
+  text: { flex: 1, gap: 2 },
+  title: { fontSize: 17, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3 },
+  kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  kcal: { fontSize: 22, lineHeight: 26, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  kcalUnit: { fontSize: 13, lineHeight: 26, fontWeight: '600' },
+  macros: { flexDirection: 'row', gap: 14 },
+  macro: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  macroLetter: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  macroValue: { fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  macroUnit: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  buttonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  create: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  createSub: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  createButton: { height: BUTTON, borderRadius: BUTTON / 2, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14 },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 50 },
 });
