@@ -91,16 +91,19 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
             <ThemedText style={styles.title} numberOfLines={1}>
               {title}
             </ThemedText>
-            <View style={styles.statsRow}>
-              <View style={styles.stat}>
-                <Icon name="clock" size={15} color={theme.textTertiary} />
-                <ThemedText style={styles.statText}>{minutes} min</ThemedText>
+            {/* On Allenamento (the box unfolds) the title stands alone: the kcal load in once it is done. */}
+            {expanded === undefined ? (
+              <View style={styles.statsRow}>
+                <View style={styles.stat}>
+                  <Icon name="clock" size={15} color={theme.textTertiary} />
+                  <ThemedText style={styles.statText}>{minutes} min</ThemedText>
+                </View>
+                <View style={styles.stat}>
+                  <Icon name="flame" size={15} color={theme.accent} />
+                  <ThemedText style={styles.statText}>{kcal} kcal</ThemedText>
+                </View>
               </View>
-              <View style={styles.stat}>
-                <Icon name="flame" size={15} color={theme.accent} />
-                <ThemedText style={styles.statText}>{kcal} kcal</ThemedText>
-              </View>
-            </View>
+            ) : null}
             {progress && progress.total > 0 && (resume || progress.done > 0) && !finished ? (
               <View style={styles.progressRow}>
                 <View style={[styles.progressTrack, { backgroundColor: theme.backgroundElement }]}>
@@ -112,11 +115,7 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
               </View>
             ) : null}
           </View>
-          {expanded !== undefined ? (
-            <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
-              <Icon name="chevronDown" size={18} color={theme.textTertiary} />
-            </View>
-          ) : onSwap || finished ? null : (
+          {expanded !== undefined || onSwap || finished ? null : (
             <Icon name="chevronRight" size={18} color={theme.textTertiary} />
           )}
         </View>
