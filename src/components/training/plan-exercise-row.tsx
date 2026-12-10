@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
+import { PressableScale } from '@/components/motion/pressable-scale';
 import { ExerciseInfoModal } from '@/components/training/exercise-info-modal';
 import { NewLoadModal } from '@/components/training/new-load-modal';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -19,8 +20,10 @@ export type PlanExerciseRowProps = {
   history: { date: string; weightKg: number }[];
   latestWeightKg: number | null;
   completed: boolean;
-  onToggleCompleted: () => void;
-  onAddLoad: (reps: number, weightKg: number, rir?: number) => void;
+  /** The tick in front of the name. Absent: no tick (the session is marked done from its box on Allenamento). */
+  onToggleCompleted?: () => void;
+  /** Load tracking (last load, trend, "Nuovo carico"). Absent: no load row. Set aside for now, kept for later. */
+  onAddLoad?: (reps: number, weightKg: number, rir?: number) => void;
 };
 
 export function PlanExerciseRow({
@@ -55,15 +58,18 @@ export function PlanExerciseRow({
   };
   const recentHistory = history.slice(-4);
   // Cards read from a trainer's sheet often carry the sets in the reps ("4x10+10+max", "2x20, 10, 8"): no second count in front.
+  // With no tick and no loads the box explains the exercise: who it works and how, and the whole box opens its sheet.
+  const explain = !onToggleCompleted && !onAddLoad;
+  const cues = (exercise.cues ?? []).slice(0, 2);
   const setsLabel = /\d\s*[x×]\s*\d/i.test(exercise.reps) ? exercise.reps.replace(/(\d)\s*x\s*(\d)/gi, '$1×$2') : `${exercise.sets}×${exercise.reps}`;
 
-  return (
-    <FlatCard radius={Radius.large} style={[styles.card, completed ? { opacity: 0.72 } : undefined]}>
+  const card = (
+    <FlatCard radius={Radius.large} style={[styles.card, completed && !explain ? { opacity: 0.72 } : undefined]}>
       <View style={styles.header}>
-        <CompletionToggle completed={completed} onToggle={onToggleCompleted} />
+        {onToggleCompleted ? <CompletionToggle completed={completed} onToggle={onToggleCompleted} /> : null}
 
         {/* The name takes the free width and wraps onto more lines: the card grows instead of cutting it. */}
-        <ThemedText style={[styles.nameText, completed ? { textDecorationLine: 'line-through' } : undefined]}>
+        <ThemedText style={[styles.nameText, completed && !explain ? { textDecorationLine: 'line-through' } : undefined]}>
           {exercise.name}
         </ThemedText>
 
@@ -73,10 +79,30 @@ export function PlanExerciseRow({
           <View style={[styles.thumb, { backgroundColor: theme.backgroundElement }]} />
         )}
 
-        <Pressable onPress={() => setInfoOpen(true)} hitSlop={8} style={[styles.iconButton, { borderColor: theme.boxEdge }]}>
-          <Icon name="info" size={15} color={theme.textSecondary} />
-        </Pressable>
+        {explain ? (
+          <Icon name="chevronRight" size={15} color={theme.textTertiary} />
+        ) : (
+          <Pressable onPress={() => setInfoOpen(true)} hitSlop={8} style={[styles.iconButton, { borderColor: theme.boxEdge }]}>
+            <Icon name="info" size={15} color={theme.textSecondary} />
+          </Pressable>
+        )}
       </View>
+
+      {explain && (programming.muscles || cues.length) ? (
+        <View style={styles.explain}>
+          {programming.muscles ? (
+            <ThemedText style={styles.muscles} themeColor="textSecondary">
+              {programming.muscles}
+            </ThemedText>
+          ) : null}
+          {cues.map((cue) => (
+            <View key={cue} style={styles.cueRow}>
+              <View style={[styles.cueDot, { backgroundColor: theme.textTertiary }]} />
+              <ThemedText style={styles.cue}>{cue}</ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.metaRow}>
         <MetaItem icon="repsHash" value={setsLabel} label="Serie x Rip." />
@@ -103,6 +129,7 @@ export function PlanExerciseRow({
         </ThemedText>
       ) : null}
 
+      {onAddLoad ? (
       <View style={styles.loadRow}>
         <View style={styles.loadCol}>
           <ThemedText type="caption" themeColor="textSecondary">
@@ -128,6 +155,7 @@ export function PlanExerciseRow({
           </ThemedText>
         </Pressable>
       </View>
+      ) : null}
 
       <ExerciseInfoModal
         visible={infoOpen}
@@ -141,15 +169,24 @@ export function PlanExerciseRow({
         onClose={() => setInfoOpen(false)}
       />
 
-      <NewLoadModal
-        visible={loadModalOpen}
-        exerciseName={exercise.name}
-        defaultReps={startingReps}
-        defaultWeightKg={referenceKg != null ? String(referenceKg) : ''}
-        onClose={() => setLoadModalOpen(false)}
-        onSave={onAddLoad}
-      />
+      {onAddLoad ? (
+        <NewLoadModal
+          visible={loadModalOpen}
+          exerciseName={exercise.name}
+          defaultReps={startingReps}
+          defaultWeightKg={referenceKg != null ? String(referenceKg) : ''}
+          onClose={() => setLoadModalOpen(false)}
+          onSave={onAddLoad}
+        />
+      ) : null}
     </FlatCard>
+  );
+
+  if (!explain) return card;
+  return (
+    <PressableScale onPress={() => setInfoOpen(true)} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${exercise.name}, ${setsLabel}. Come si esegue`}>
+      {card}
+    </PressableScale>
   );
 }
 
@@ -293,6 +330,32 @@ const styles = StyleSheet.create({
   chartPlaceholder: {
     width: 48,
     height: 32,
+  },
+  explain: {
+    gap: 6,
+    marginTop: -4,
+  },
+  muscles: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
+  cueRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  cueDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 7,
+  },
+  cue: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
   },
   newLoadButton: {
     flexDirection: 'row',

@@ -38,23 +38,29 @@ export type WorkoutSummaryCardProps = {
   kcal: number;
   /** Opens the session detail (the text and the chevron). */
   onOpen: () => void;
-  /** Starts the session (the "Scorri per iniziare" slider at the bottom): only today's session has one. */
+  /** Starts the live session (the "Scorri per iniziare" slider at the bottom). Set aside for now: Allenamento only
+   * reminds the session and tracks whether it was done (onComplete); the session screen stays in the repo. */
   onStart?: () => void;
   /** Moves this session to today and today's here (the switch button on the days ahead). */
   onSwap?: () => void;
   /** A past day: 'done' gets a small quiet tick, 'missed' only a Recupera button. No coloured frame, no tag. */
   status?: 'done' | 'missed';
-  /** Starts the session on the day it was missed ("Recupera"). */
+  /** Starts the session on the day it was missed ("Recupera"). Set aside with the live session (see onStart). */
   onRecover?: () => void;
+  /** "Scorri per segnare come fatto": the swipe marks the session done (today and the past days still to do). */
+  onComplete?: () => void;
+  /** Done: tapping the green tick marks the session as not done. */
+  onUndo?: () => void;
   /** A session was started and left with the X: "Riprendi" reopens it where it stopped. */
   resume?: { elapsedLabel: string; onResume: () => void };
   /** Exercises done out of the session's, shown as a bar while the session is under way. */
   progress?: { done: number; total: number };
 };
 
-/** A day's session: its name and its duration + estimated kcal. The whole box opens the session's sheet; today's session also has the
- * "Scorri per iniziare" slider at the bottom, which starts it. */
-export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, resume, progress }: WorkoutSummaryCardProps) {
+/** A day's session: its name and its duration + estimated kcal. The whole box opens the session's sheet with every
+ * exercise; today's session (and a past one still to do) has the "Scorri se l'hai fatto" slider at the bottom, which
+ * marks it done. */
+export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, onComplete, onUndo, resume, progress }: WorkoutSummaryCardProps) {
   const theme = useTheme();
   const missed = status === 'missed';
   const finished = status === 'done';
@@ -99,12 +105,31 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
             </View>
           </PressableScale>
         ) : finished ? (
-          // Done: a green disc with a white tick. No frame, no label.
-          <View accessibilityLabel="Fatto" style={[styles.play, styles.swap, styles.doneDisc, { backgroundColor: theme.brandGreen }]}>
-            <Icon name="check" size={17} strokeWidth={2.6} color="#FFFFFF" />
-          </View>
+          // Done: a green disc with a white tick. No frame, no label. Tapped, it takes the mark back.
+          <PressableScale
+            onPress={onUndo}
+            disabled={!onUndo}
+            haptic="press"
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Fatto: ${title}. Tocca per segnarlo come non fatto`}>
+            <View style={[styles.play, styles.swap, styles.doneDisc, { backgroundColor: theme.brandGreen }]}>
+              <Icon name="check" size={17} strokeWidth={2.6} color="#FFFFFF" />
+            </View>
+          </PressableScale>
         ) : null}
       </View>
+      {onComplete && !finished ? (
+        <SwipeToStart
+          onStart={onComplete}
+          icon="check"
+          label="Scorri se l’hai fatto"
+          doneLabel="Allenamento fatto"
+          accessibilityLabel={`Segna come fatto: ${title}`}
+          accessibilityHint="Scorri verso destra per segnare l’allenamento come fatto"
+          testID="workout-swipe-done"
+        />
+      ) : null}
       {onStart && !resume ? (
         <SwipeToStart onStart={onStart} accessibilityLabel={`Inizia allenamento: ${title}`} testID="workout-swipe-start" />
       ) : null}

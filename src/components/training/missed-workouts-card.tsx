@@ -17,7 +17,7 @@ export type MissedWorkout = {
 
 export type MissedWorkoutsCardProps = {
   workouts: MissedWorkout[];
-  /** Starts the session for that missed day. */
+  /** Marks the session of that day as done (trained but not tracked). */
   onRecover: (date: string) => void;
   /** Opens the session's sheet. */
   onOpen: (date: string) => void;
@@ -31,8 +31,8 @@ function dayLabel(date: string): string {
 
 /**
  * "Da recuperare": the planned workouts of the last days that were not done,
- * newest first, each with a "Recupera" button that starts the session on the
- * day it was missed — finishing it marks that day done. A missed workout used
+ * newest first, each with a "Fatto" button that marks that day done (trained
+ * but not tracked). A missed workout used
  * to be reachable only by finding its day in the week; this puts it in front
  * of the user, quietly, so today's workout stays the main thing on the page.
  * Renders nothing when there is nothing to catch up on.
@@ -78,10 +78,10 @@ export function MissedWorkoutsCard({ workouts, onRecover, onOpen }: MissedWorkou
             scaleTo={0.95}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             accessibilityRole="button"
-            accessibilityLabel={`Recupera ${workout.title} di ${dayLabel(workout.date)}`}
+            accessibilityLabel={`Segna come fatto: ${workout.title} di ${dayLabel(workout.date)}`}
             style={[styles.recover, { backgroundColor: theme.accentSoft }]}>
-            <Icon name="play" size={13} color={theme.accent} />
-            <ThemedText style={[styles.recoverLabel, { color: theme.accent }]}>Recupera</ThemedText>
+            <Icon name="check" size={13} color={theme.accent} />
+            <ThemedText style={[styles.recoverLabel, { color: theme.accent }]}>Fatto</ThemedText>
           </PressableScale>
         </View>
       ))}
