@@ -264,6 +264,10 @@ function PlanTraining() {
                     setExpandedDate((d) => (d === date ? null : date));
                   }}
                   expanded={expandedDate === date}
+                  meta={[
+                    { icon: 'clock', label: `${plannedSessionMinutes(day, ctx)} min` },
+                    { icon: 'dumbbellFill', label: `${(day.exercises ?? []).length} ${(day.exercises ?? []).length === 1 ? 'esercizio' : 'esercizi'}` },
+                  ]}
                   // Today and the past days: the "Da fare | Fatto" switch. The days ahead can be brought forward instead.
                   doneSwitch={date <= today ? { done, onChange: (next) => next !== done && toggleDayComplete(date) } : undefined}
                   onSwap={date > today && !done ? () => swapWithToday(date) : undefined}

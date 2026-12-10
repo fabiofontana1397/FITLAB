@@ -7,7 +7,7 @@ import { BurnedBadge } from '@/components/training/burned-badge';
 import { DoneSwitch } from '@/components/training/done-switch';
 import { SwipeToStart } from '@/components/training/swipe-to-start';
 import { FlatCard } from '@/components/ui/flat-card';
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { OnBrand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PlanPhaseKind } from '@/lib/planning/types';
@@ -43,6 +43,8 @@ export type WorkoutSummaryCardProps = {
   onOpen: () => void;
   /** The exercises unfold under the box (chevron down) instead of opening the sheet. */
   expanded?: boolean;
+  /** Under the title on Allenamento: duration and how many exercises, each with its icon. */
+  meta?: { icon: IconName; label: string }[];
   /** What unfolds under the box while `expanded`: the session's exercises. */
   children?: React.ReactNode;
   /** Starts the live session (the "Scorri per iniziare" slider at the bottom). Set aside for now: Allenamento only
@@ -69,7 +71,7 @@ export type WorkoutSummaryCardProps = {
 /** A day's session: its name and its duration + estimated kcal. The whole box opens the session's sheet with every
  * exercise; today's session (and a past one still to do) has the "Scorri se l'hai fatto" slider at the bottom, which
  * marks it done. */
-export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, doneSwitch, onComplete, onUndo, resume, progress, expanded, children }: WorkoutSummaryCardProps) {
+export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, doneSwitch, onComplete, onUndo, resume, progress, expanded, meta, children }: WorkoutSummaryCardProps) {
   const theme = useTheme();
   const missed = status === 'missed';
   const finished = status === 'done';
@@ -91,7 +93,6 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
             <ThemedText style={styles.title} numberOfLines={1}>
               {title}
             </ThemedText>
-            {/* On Allenamento (the box unfolds) the title stands alone: the kcal load in once it is done. */}
             {expanded === undefined ? (
               <View style={styles.statsRow}>
                 <View style={styles.stat}>
@@ -143,6 +144,19 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           </PressableScale>
         ) : null}
       </View>
+      {/* On Allenamento (the box unfolds): duration and exercises; the kcal load in once it is done. */}
+      {meta?.length ? (
+        <View style={styles.metaRow} pointerEvents="none">
+          {meta.map((m) => (
+            <View key={m.icon} style={styles.stat}>
+              <Icon name={m.icon} size={14} color={theme.textSecondary} />
+              <ThemedText style={styles.metaText} themeColor="textSecondary">
+                {m.label}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {expanded && children ? (
         <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={[styles.unfold, { borderTopColor: theme.border }]}>
           {children}
@@ -277,6 +291,18 @@ const styles = StyleSheet.create({
   progressFill: {
     height: 6,
     borderRadius: 3,
+  },
+  metaRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    rowGap: 4,
+  },
+  metaText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   statText: {
     fontSize: 13,
