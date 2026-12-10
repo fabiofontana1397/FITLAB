@@ -24,6 +24,11 @@ export type PlanExerciseRowProps = {
   onToggleCompleted?: () => void;
   /** Load tracking (last load, trend, "Nuovo carico"). Absent: no load row. Set aside for now, kept for later. */
   onAddLoad?: (reps: number, weightKg: number, rir?: number) => void;
+  /** One slim line (picture, name, sets × reps and rest) for the list that unfolds under a session's box; tapped, the
+   * exercise's sheet. */
+  compact?: boolean;
+  /** A hairline above the line (every compact line but the first). */
+  divider?: boolean;
 };
 
 export function PlanExerciseRow({
@@ -33,6 +38,8 @@ export function PlanExerciseRow({
   completed,
   onToggleCompleted,
   onAddLoad,
+  compact,
+  divider,
 }: PlanExerciseRowProps) {
   const theme = useTheme();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -62,6 +69,49 @@ export function PlanExerciseRow({
   const explain = !onToggleCompleted && !onAddLoad;
   const cues = (exercise.cues ?? []).slice(0, 2);
   const setsLabel = /\d\s*[x×]\s*\d/i.test(exercise.reps) ? exercise.reps.replace(/(\d)\s*x\s*(\d)/gi, '$1×$2') : `${exercise.sets}×${exercise.reps}`;
+
+  const sheet = (
+    <ExerciseInfoModal
+      visible={infoOpen}
+      exerciseName={exercise.name}
+      media={media}
+      sets={exercise.sets}
+      reps={exercise.reps}
+      tempo={exercise.tempo}
+      restLabel={restLabel}
+      programming={programming}
+      onClose={() => setInfoOpen(false)}
+    />
+  );
+
+  if (compact) {
+    return (
+      <>
+        <PressableScale
+          onPress={() => setInfoOpen(true)}
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={`${exercise.name}, ${setsLabel}, recupero ${restLabel}. Come si esegue`}
+          style={[styles.compact, divider ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border } : null]}>
+          {media ? (
+            <Image source={{ uri: media.gifUrl }} style={[styles.compactThumb, { backgroundColor: '#FFFFFF' }]} />
+          ) : (
+            <View style={[styles.compactThumb, { backgroundColor: theme.backgroundElement }]} />
+          )}
+          <View style={styles.compactText}>
+            <ThemedText style={styles.compactName} numberOfLines={2}>
+              {exercise.name}
+            </ThemedText>
+            <ThemedText style={styles.compactMeta} themeColor="textSecondary" numberOfLines={1}>
+              {setsLabel} · Rec. {restLabel}
+            </ThemedText>
+          </View>
+          <Icon name="chevronRight" size={15} color={theme.textTertiary} />
+        </PressableScale>
+        {sheet}
+      </>
+    );
+  }
 
   const card = (
     <FlatCard radius={Radius.large} style={[styles.card, completed && !explain ? { opacity: 0.72 } : undefined]}>
@@ -157,17 +207,7 @@ export function PlanExerciseRow({
       </View>
       ) : null}
 
-      <ExerciseInfoModal
-        visible={infoOpen}
-        exerciseName={exercise.name}
-        media={media}
-        sets={exercise.sets}
-        reps={exercise.reps}
-        tempo={exercise.tempo}
-        restLabel={restLabel}
-        programming={programming}
-        onClose={() => setInfoOpen(false)}
-      />
+      {sheet}
 
       {onAddLoad ? (
         <NewLoadModal
@@ -330,6 +370,32 @@ const styles = StyleSheet.create({
   chartPlaceholder: {
     width: 48,
     height: 32,
+  },
+  compact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  compactThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+  },
+  compactText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  compactName: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+  },
+  compactMeta: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   explain: {
     gap: 6,

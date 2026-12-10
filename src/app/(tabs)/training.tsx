@@ -17,7 +17,9 @@ import { LoggedActivitiesCard } from '@/components/training/logged-activities-ca
 import { MissedWorkoutsCard, type MissedWorkout } from '@/components/training/missed-workouts-card';
 import { SwapSlide } from '@/components/training/swap-slide';
 import { TrainingWeekCard } from '@/components/training/training-week-card';
+import { PlanExerciseRow } from '@/components/training/plan-exercise-row';
 import { WorkoutSummaryCard } from '@/components/training/workout-summary-card';
+import { hapticTap } from '@/lib/haptics';
 import { useEnsurePlan } from '@/hooks/use-ensure-plan';
 import { useUserContext } from '@/hooks/use-user-context';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,7 +35,7 @@ import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store'
 import { appLocale } from '@/lib/i18n/locale';
 
 /** Allenamento: it reminds the day's session and tracks whether it was done. The week on top; the day's box, tapped,
- * opens the session's sheet with every exercise explained; swiped, it marks the session done.
+ * unfolds the session's exercises under it (each opens its own sheet); its "Da fare | Fatto" switch marks it done.
  *
  * Set aside for now, kept in the repo unmounted, ready to come back:
  * - "Allenamento veloce" (SpotWorkoutView and its deck), behind a selector at the top;
@@ -53,6 +55,8 @@ function PlanTraining() {
   const addActivityEntry = useActivityLogStore((s) => s.addEntry);
   const [isLogActivityVisible, setLogActivityVisible] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // The session whose exercises are unfolded under its box (one at a time).
+  const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const swaps = useTrainingSwapStore((s) => s.swaps);
   const swapDays = useTrainingSwapStore((s) => s.swapDays);
   // Where each day's section sits, so an exchange can slide the two sessions across; `nonce` re-runs the motion.
@@ -254,13 +258,28 @@ function PlanTraining() {
                   title={day.title}
                   minutes={plannedSessionMinutes(day, ctx)}
                   kcal={plannedSessionKcal(day, ctx)}
-                  onOpen={() => router.push({ pathname: '/workout-detail', params: { date } })}
-                  // Today and the past days still to do: swipe once it is done. The days ahead can be brought forward instead.
-                  onComplete={date <= today && !done ? () => toggleDayComplete(date) : undefined}
+                  // A tap unfolds the session's exercises under the box; a tap on one opens its sheet.
+                  onOpen={() => {
+                    hapticTap();
+                    setExpandedDate((d) => (d === date ? null : date));
+                  }}
+                  expanded={expandedDate === date}
+                  // Today and the past days: the "Da fare | Fatto" switch. The days ahead can be brought forward instead.
+                  doneSwitch={date <= today ? { done, onChange: (next) => next !== done && toggleDayComplete(date) } : undefined}
                   onSwap={date > today && !done ? () => swapWithToday(date) : undefined}
-                  status={done ? 'done' : undefined}
-                  onUndo={done ? () => toggleDayComplete(date) : undefined}
-                />
+                  status={done ? 'done' : undefined}>
+                  {(day.exercises ?? []).map((exercise, i) => (
+                    <PlanExerciseRow
+                      key={exercise.id}
+                      compact
+                      divider={i > 0}
+                      exercise={exercise}
+                      history={[]}
+                      latestWeightKg={null}
+                      completed={isExerciseCompleted(completedExercises, exercise.id, date)}
+                    />
+                  ))}
+                </WorkoutSummaryCard>
               ) : day?.type === 'cardio' ? (
                 <PressableScale
                   onPress={() => router.push({ pathname: '/workout-detail', params: { date } })}

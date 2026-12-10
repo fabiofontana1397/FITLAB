@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
+import { DoneSwitch } from '@/components/training/done-switch';
 import { SwipeToStart } from '@/components/training/swipe-to-start';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
@@ -36,8 +38,12 @@ export type WorkoutSummaryCardProps = {
   title: string;
   minutes: number;
   kcal: number;
-  /** Opens the session detail (the text and the chevron). */
+  /** A tap on the box: opens the session detail, or unfolds `children` when `expanded` is given. */
   onOpen: () => void;
+  /** The exercises unfold under the box (chevron down) instead of opening the sheet. */
+  expanded?: boolean;
+  /** What unfolds under the box while `expanded`: the session's exercises. */
+  children?: React.ReactNode;
   /** Starts the live session (the "Scorri per iniziare" slider at the bottom). Set aside for now: Allenamento only
    * reminds the session and tracks whether it was done (onComplete); the session screen stays in the repo. */
   onStart?: () => void;
@@ -47,7 +53,9 @@ export type WorkoutSummaryCardProps = {
   status?: 'done' | 'missed';
   /** Starts the session on the day it was missed ("Recupera"). Set aside with the live session (see onStart). */
   onRecover?: () => void;
-  /** "Scorri per segnare come fatto": the swipe marks the session done (today and the past days still to do). */
+  /** The "Da fare | Fatto" switch (today and the past days): marks the session done, or takes the mark back. */
+  doneSwitch?: { done: boolean; onChange: (done: boolean) => void };
+  /** "Scorri se l'hai fatto": the earlier swipe that marked it done (replaced by doneSwitch, kept for later). */
   onComplete?: () => void;
   /** Done: tapping the green tick marks the session as not done. */
   onUndo?: () => void;
@@ -60,7 +68,7 @@ export type WorkoutSummaryCardProps = {
 /** A day's session: its name and its duration + estimated kcal. The whole box opens the session's sheet with every
  * exercise; today's session (and a past one still to do) has the "Scorri se l'hai fatto" slider at the bottom, which
  * marks it done. */
-export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, onComplete, onUndo, resume, progress }: WorkoutSummaryCardProps) {
+export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSwap, status, onRecover, doneSwitch, onComplete, onUndo, resume, progress, expanded, children }: WorkoutSummaryCardProps) {
   const theme = useTheme();
   const missed = status === 'missed';
   const finished = status === 'done';
@@ -68,7 +76,14 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
     <FlatCard
       radius={20}
       style={[styles.card, resume && { borderWidth: 1, borderColor: theme.accent }]}>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Dettagli: ${title}`} style={StyleSheet.absoluteFill} />
+      <Animated.View layout={LinearTransition.duration(240)}>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={expanded === undefined ? `Dettagli: ${title}` : `${expanded ? 'Chiudi' : 'Mostra'} gli esercizi: ${title}`}
+        accessibilityState={expanded === undefined ? undefined : { expanded }}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.row} pointerEvents="box-none">
         <View style={styles.open} pointerEvents="none">
           <View style={styles.textCol}>
@@ -96,7 +111,13 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
               </View>
             ) : null}
           </View>
-          {onSwap || finished ? null : <Icon name="chevronRight" size={18} color={theme.textTertiary} />}
+          {expanded !== undefined ? (
+            <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
+              <Icon name="chevronDown" size={18} color={theme.textTertiary} />
+            </View>
+          ) : onSwap || finished ? null : (
+            <Icon name="chevronRight" size={18} color={theme.textTertiary} />
+          )}
         </View>
         {onSwap ? (
           <PressableScale onPress={onSwap} haptic="press" accessibilityRole="button" accessibilityLabel={`Anticipa a oggi: ${title}`}>
@@ -119,6 +140,12 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           </PressableScale>
         ) : null}
       </View>
+      {expanded && children ? (
+        <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={[styles.unfold, { borderTopColor: theme.border }]}>
+          {children}
+        </Animated.View>
+      ) : null}
+      {doneSwitch ? <DoneSwitch done={doneSwitch.done} onChange={doneSwitch.onChange} title={title} testID="workout-done-switch" /> : null}
       {onComplete && !finished ? (
         <SwipeToStart
           onStart={onComplete}
@@ -157,6 +184,7 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           <ThemedText style={[styles.recoverLabel, { color: theme.text }]}>Recupera</ThemedText>
         </PressableScale>
       ) : null}
+      </Animated.View>
     </FlatCard>
   );
 }
@@ -164,6 +192,11 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
 const styles = StyleSheet.create({
   card: {
     padding: 16,
+  },
+  unfold: {
+    marginTop: 12,
+    paddingTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
     flexDirection: 'row',
