@@ -17,8 +17,9 @@ import { LoggedActivitiesCard } from '@/components/training/logged-activities-ca
 import { MissedWorkoutsCard, type MissedWorkout } from '@/components/training/missed-workouts-card';
 import { SwapSlide } from '@/components/training/swap-slide';
 import { TrainingWeekCard } from '@/components/training/training-week-card';
+import { PlanExerciseRow } from '@/components/training/plan-exercise-row';
 import { WorkoutSummaryCard } from '@/components/training/workout-summary-card';
-import { WorkoutSessionModal } from '@/components/training/workout-session-modal';
+import { hapticTap } from '@/lib/haptics';
 import { useEnsurePlan } from '@/hooks/use-ensure-plan';
 import { useUserContext } from '@/hooks/use-user-context';
 import { useTheme } from '@/hooks/use-theme';
@@ -31,19 +32,16 @@ import { useActivityLogStore } from '@/store/activity-log-store';
 import { usePlanStore } from '@/store/plan-store';
 import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-progress-store';
 import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store';
-import { savedElapsedMs, useWorkoutSessionStore } from '@/store/workout-session-store';
 import { appLocale } from '@/lib/i18n/locale';
 
-/** "12:34" for the workout time of a session in progress. */
-function sessionClock(ms: number): string {
-  const s = Math.floor(Math.max(0, ms) / 1000);
-  const h = Math.floor(s / 3600);
-  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-  return `${h > 0 ? `${h}:` : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
-}
-
-/** Allenamento: the weekly card. "Allenamento veloce" (SpotWorkoutView and its deck) is set aside for now: its
- * components stay in the repo, unmounted, ready to come back behind a selector at the top. */
+/** Allenamento: it reminds the day's session and tracks whether it was done. The week on top; the day's box, tapped,
+ * unfolds the session's exercises under it (each opens its own sheet); its "Da fare | Fatto" switch marks it done.
+ *
+ * Set aside for now, kept in the repo unmounted, ready to come back:
+ * - "Allenamento veloce" (SpotWorkoutView and its deck), behind a selector at the top;
+ * - the live session (WorkoutSessionModal: "Scorri per iniziare", sets, timer, "Riprendi"/"Recupera"), started from
+ *   the box (WorkoutSummaryCard onStart/resume/onRecover);
+ * - the loads (PlanExerciseRow onAddLoad: last load, trend, "Nuovo carico"). */
 export default function TrainingScreen() {
   return <PlanTraining />;
 }
@@ -57,10 +55,9 @@ function PlanTraining() {
   const addActivityEntry = useActivityLogStore((s) => s.addEntry);
   const [isLogActivityVisible, setLogActivityVisible] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [sessionDate, setSessionDate] = useState<string | null>(null);
+  // The session whose exercises are unfolded under its box (one at a time).
+  const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const swaps = useTrainingSwapStore((s) => s.swaps);
-  // A session started and left with the X, to resume from its card.
-  const activeSession = useWorkoutSessionStore((s) => s.active);
   const swapDays = useTrainingSwapStore((s) => s.swapDays);
   // Where each day's section sits, so an exchange can slide the two sessions across; `nonce` re-runs the motion.
   const [sectionY, setSectionY] = useState<Record<string, number>>({});
@@ -74,14 +71,13 @@ function PlanTraining() {
 
   useEnsurePlan('training');
 
-  // "Avvia" on the iPhone widget opens /training?start=<date>: today's session starts at once. The link is
-  // consumed (params cleared), so a reload doesn't start it again.
+  // "Avvia" on the iPhone widget opens /training?start=<date>: with the live session set aside, it opens today's
+  // session sheet. The link is consumed (params cleared), so a reload doesn't open it again.
   const { start } = useLocalSearchParams<{ start?: string }>();
   useEffect(() => {
     if (!start) return;
     router.setParams({ start: undefined });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off command from the URL, not derived state
-    if (start === today || start === 'today') setSessionDate(today);
+    if (start === today || start === 'today') router.push({ pathname: '/workout-detail', params: { date: today } });
   }, [start, today]);
 
   const monthIndex = trainingPlan ? currentMonthIndex(trainingPlan) : 1;
@@ -175,8 +171,6 @@ function PlanTraining() {
           return label.charAt(0).toUpperCase() + label.slice(1);
         })();
 
-  const sessionDay = sessionDate ? dayPlanOf(sessionDate) : undefined;
-
   return (
     <>
       {/* The top bar and the week are fixed; the week's sessions scroll under them and fade out. */}
@@ -219,7 +213,7 @@ function PlanTraining() {
           <Reveal index={2}>
             <MissedWorkoutsCard
               workouts={missedWorkouts}
-              onRecover={setSessionDate}
+              onRecover={toggleDayComplete}
               onOpen={(date) => router.push({ pathname: '/workout-detail', params: { date } })}
             />
           </Reveal>
@@ -228,7 +222,6 @@ function PlanTraining() {
         {sectionDates.map((date, sectionIndex) => {
           const day = dayPlanOf(date);
           const done = isDayComplete(date);
-          const inProgress = !done && activeSession != null && activeSession.date === date && day?.type === 'workout';
           return (
             <Reveal
               key={date}
@@ -265,18 +258,28 @@ function PlanTraining() {
                   title={day.title}
                   minutes={plannedSessionMinutes(day, ctx)}
                   kcal={plannedSessionKcal(day, ctx)}
-                  onOpen={() => router.push({ pathname: '/workout-detail', params: { date } })}
-                  // Only today's session can be started; the days ahead can be brought forward instead.
-                  onStart={date === today && !done ? () => setSessionDate(date) : undefined}
+                  // A tap unfolds the session's exercises under the box; a tap on one opens its sheet.
+                  onOpen={() => {
+                    hapticTap();
+                    setExpandedDate((d) => (d === date ? null : date));
+                  }}
+                  expanded={expandedDate === date}
+                  // Today and the past days: the "Da fare | Fatto" switch. The days ahead can be brought forward instead.
+                  doneSwitch={date <= today ? { done, onChange: (next) => next !== done && toggleDayComplete(date) } : undefined}
                   onSwap={date > today && !done ? () => swapWithToday(date) : undefined}
-                  // A past day shows how it went: a green tick, or red and a way to catch up.
-                  status={done ? 'done' : date < today ? 'missed' : undefined}
-                  onRecover={date < today && !done ? () => setSessionDate(date) : undefined}
-                  progress={{ done: (day.exercises ?? []).filter((ex) => isExerciseCompleted(completedExercises, ex.id, date)).length, total: (day.exercises ?? []).length }}
-                  resume={
-                    inProgress ? { elapsedLabel: sessionClock(savedElapsedMs(activeSession)), onResume: () => setSessionDate(date) } : undefined
-                  }
-                />
+                  status={done ? 'done' : undefined}>
+                  {(day.exercises ?? []).map((exercise, i) => (
+                    <PlanExerciseRow
+                      key={exercise.id}
+                      compact
+                      divider={i > 0}
+                      exercise={exercise}
+                      history={[]}
+                      latestWeightKg={null}
+                      completed={isExerciseCompleted(completedExercises, exercise.id, date)}
+                    />
+                  ))}
+                </WorkoutSummaryCard>
               ) : day?.type === 'cardio' ? (
                 <PressableScale
                   onPress={() => router.push({ pathname: '/workout-detail', params: { date } })}
@@ -321,17 +324,6 @@ function PlanTraining() {
         onSelectDate={selectDateFromCalendar}
         onClose={() => setCalendarOpen(false)}
       />
-
-      {sessionDate && sessionDay?.type === 'workout' ? (
-        <WorkoutSessionModal
-          visible
-          onClose={() => setSessionDate(null)}
-          title={sessionDay.title}
-          exercises={sessionDay.exercises ?? []}
-          // a future day trained early counts for today
-          date={sessionDate > today ? today : sessionDate}
-        />
-      ) : null}
 
       <LogActivityModal
         visible={isLogActivityVisible}

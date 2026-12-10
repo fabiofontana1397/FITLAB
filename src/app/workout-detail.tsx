@@ -25,8 +25,8 @@ import { appLocale } from '@/lib/i18n/locale';
 
 /** A planned session, opened from its box on the Allenamento page: a bottom
  * sheet like Profilo and Promemoria, with the session's name and day as its
- * title, kcal / minutes / difficulty, and the exercise list with the same
- * check-off and load logging as before. A cardio day shows its note. */
+ * title, kcal / minutes / difficulty, and every exercise explained (muscles
+ * and how to do it; tapped, its full sheet). A cardio day shows its note. */
 export default function WorkoutDetailScreen() {
   const theme = useTheme();
   const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
@@ -35,8 +35,6 @@ export default function WorkoutDetailScreen() {
   const trainingPlan = usePlanStore((s) => s.trainingPlan);
   const progressSets = useTrainingProgressStore((s) => s.sets);
   const completedExercises = useTrainingProgressStore((s) => s.completed);
-  const logSet = useTrainingProgressStore((s) => s.logSet);
-  const toggleCompleted = useTrainingProgressStore((s) => s.toggleCompleted);
 
   const month = trainingPlan?.months.find((m) => m.monthIndex === currentMonthIndex(trainingPlan));
   const swaps = useTrainingSwapStore((s) => s.swaps);
@@ -120,13 +118,13 @@ export default function WorkoutDetailScreen() {
                       {exercise.blockOrder ? `Blocco ${exercise.blockOrder} · ${exercise.blockName}` : exercise.blockName}
                     </ThemedText>
                   ) : null}
+                  {/* Explained, without the tick (the session is marked done from its box) and without the loads (set
+                      aside: pass onToggleCompleted/onAddLoad to bring them back). */}
                   <PlanExerciseRow
                     exercise={exercise}
                     history={historyForExercise(progressSets, exercise.id)}
                     latestWeightKg={latestWeightForExercise(progressSets, exercise.id)}
                     completed={isExerciseCompleted(completedExercises, exercise.id, date)}
-                    onToggleCompleted={() => toggleCompleted(exercise.id, date)}
-                    onAddLoad={(reps, weightKg, rir) => logSet(exercise.id, exercise.name, reps, weightKg, date, rir)}
                   />
                 </View>
               ))}

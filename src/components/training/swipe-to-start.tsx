@@ -26,6 +26,10 @@ export type SwipeToStartProps = {
   accessibilityLabel: string;
   label?: string;
   doneLabel?: string;
+  /** The knob's glyph at rest: the play triangle to start, a tick to mark as done. */
+  icon?: 'play' | 'check';
+  /** What VoiceOver/TalkBack say the gesture does. */
+  accessibilityHint?: string;
   testID?: string;
 };
 
@@ -36,7 +40,7 @@ export type SwipeToStartProps = {
  * The label sits to the knob's right while it waits and moves to its left once
  * the knob has reached the end, so the two never overlap.
  */
-export function SwipeToStart({ onStart, accessibilityLabel, label = 'Scorri per iniziare', doneLabel = 'Allenamento avviato', testID }: SwipeToStartProps) {
+export function SwipeToStart({ onStart, accessibilityLabel, label = 'Scorri per iniziare', doneLabel = 'Allenamento avviato', icon = 'play', accessibilityHint = 'Scorri verso destra per iniziare', testID }: SwipeToStartProps) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const [done, setDone] = useState(false);
@@ -112,7 +116,7 @@ export function SwipeToStart({ onStart, accessibilityLabel, label = 'Scorri per 
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint="Scorri verso destra per iniziare"
+      accessibilityHint={accessibilityHint}
       accessibilityActions={[{ name: 'activate' }, { name: 'increment' }]}
       onAccessibilityAction={() => finish()}
       style={[styles.track, { backgroundColor: theme.accentSoft }]}>
@@ -130,8 +134,8 @@ export function SwipeToStart({ onStart, accessibilityLabel, label = 'Scorri per 
       <Animated.View
         {...pan.panHandlers}
         style={[styles.knob, { backgroundColor: theme.accent, boxShadow: `0px 4px 12px ${Brand.accentShadow}` }, Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'grab' } as object) : null, knobStyle]}>
-        <View style={done ? undefined : styles.playNudge}>
-          <Icon name={done ? 'check' : 'play'} size={done ? 22 : 20} color={OnBrand.text} />
+        <View style={done || icon === 'check' ? undefined : styles.playNudge}>
+          <Icon name={done ? 'check' : icon} size={done || icon === 'check' ? 22 : 20} color={OnBrand.text} />
         </View>
       </Animated.View>
     </View>
