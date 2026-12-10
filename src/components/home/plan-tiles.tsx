@@ -11,10 +11,12 @@ import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { Brand, OnBrand, Radius } from '@/constants/theme';
+import { sessionMinutes } from '@/domain/energy';
 import { supervisionReasons } from '@/domain/nutrition/safety';
 import { buildUserContext } from '@/domain/user-context';
 import { useElapsedHours } from '@/hooks/use-elapsed-hours';
 import { useTheme } from '@/hooks/use-theme';
+import { useUserContext } from '@/hooks/use-user-context';
 import { formatKcal } from '@/lib/format-kcal';
 import { hapticTap } from '@/lib/haptics';
 import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
@@ -40,33 +42,29 @@ const LABEL: Record<Kind, { title: string; plan: string; custom: string; createS
 
 /** What a tile shows, already resolved from the plans. */
 type TileState =
-  | { kind: 'today'; overline: string; title: string; meta: string; done?: boolean }
+  | { kind: 'today'; overline: string; title: string; done?: boolean; sub?: string }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
-
-const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 /** The diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast), or the day's target for a diet of goals only. */
 function dietToday(meal: CalorieWidgetMeal | null, targetKcal: number | undefined): TileState {
   if (meal) {
-    const overline = meal.when === 'domani' ? `Domani · ${meal.label}` : `Prossimo pasto · ${meal.time}`;
-    return {
-      kind: 'today',
-      overline,
-      title: meal.name,
-      meta: meal.when === 'domani' ? `${meal.time} · ${formatKcal(meal.kcal)} kcal` : `${meal.label} · ${formatKcal(meal.kcal)} kcal`,
-    };
+    const when = meal.when === 'domani' ? `Domani · ${meal.label}` : `${meal.label} · ${meal.time}`;
+    return { kind: 'today', overline: `${when} · ${formatKcal(meal.kcal)} kcal`, title: meal.name };
   }
-  return { kind: 'today', overline: 'Obiettivo di oggi', title: targetKcal ? `${formatKcal(targetKcal)} kcal` : 'Nessun menu', meta: 'Traccia i tuoi pasti' };
+  return { kind: 'today', overline: 'Obiettivo di oggi', title: targetKcal ? `${formatKcal(targetKcal)} kcal` : 'Traccia i tuoi pasti' };
 }
 
-/** The training plan's session of today, a rest day, or a cardio day. */
-function trainingToday(w: CalorieWidgetWorkout): TileState {
+/** The training plan's session of today ("Oggi · 4 esercizi · 51 min", the same minutes as the Oggi tile), a cardio day or a rest day. */
+function trainingToday(w: CalorieWidgetWorkout, minutes: number): TileState {
   if (w.kind === 'workout') {
-    return { kind: 'today', overline: 'Allenamento di oggi', title: w.title, meta: w.done ? 'Completato' : w.detail, done: w.done };
+    const count = w.exercises.length + w.more;
+    const meta = w.done ? 'Completato' : `${count} ${count === 1 ? 'esercizio' : 'esercizi'}${minutes > 0 ? ` · ${minutes} min` : ''}`;
+    return { kind: 'today', overline: `Oggi · ${meta}`, title: w.title, done: w.done };
   }
-  if (w.kind === 'cardio') return { kind: 'today', overline: 'Allenamento di oggi', title: w.title, meta: w.detail || 'Sessione cardio' };
-  return { kind: 'today', overline: 'Oggi', title: 'Riposo', meta: capitalize(w.detail.replace(/^Prossimo: /, '')) };
+  if (w.kind === 'cardio') return { kind: 'today', overline: w.detail ? `Oggi · ${w.detail}` : 'Oggi · Cardio', title: w.title };
+  const next = w.detail.startsWith('Prossimo: ') ? w.detail.slice('Prossimo: '.length) : undefined;
+  return { kind: 'today', overline: 'Oggi', title: 'Riposo', sub: next };
 }
 
 /**
@@ -85,6 +83,7 @@ export function PlanTiles() {
   const completed = useTrainingProgressStore((s) => s.completed);
   const entries = useNutritionStore((s) => s.entries);
   const hours = useElapsedHours();
+  const ctx = useUserContext();
   // A frozen diet, or a questionnaire condition that needs a professional: no invitation to make a plan.
   const dietPaused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
 
@@ -116,7 +115,7 @@ export function PlanTiles() {
   });
 
   const diet = stateFor(dietPlan, { generating, neverRequested: dietNever, paused: dietPaused }, () => dietToday(meal, dayDiet(today)?.calorieTarget ?? dietMonth?.calorieTarget));
-  const training = stateFor(trainingPlan, { generating, neverRequested: trainingNever }, () => trainingToday(workout));
+  const training = stateFor(trainingPlan, { generating, neverRequested: trainingNever }, () => trainingToday(workout, sessionMinutes(planDay, ctx)));
 
   // Square at rest, like Assunte/Bruciate and Macro/Oggi: the row's width sets the tiles' minimum height.
   const [side, setSide] = useState(0);
@@ -155,22 +154,24 @@ function PlanTile({ kind, state, index, side }: { kind: Kind; state: TileState; 
   let body: React.ReactNode;
   let a11y: string;
   if (state.kind === 'today') {
-    a11y = `${label.plan}. ${state.overline}: ${state.title}, ${state.meta}. Vedi piano`;
+    a11y = `${label.plan}. ${state.overline}: ${state.title}${state.sub ? `, prossimo: ${state.sub}` : ''}. Vedi piano`;
     body = (
       <>
         <View style={styles.today}>
-          <ThemedText style={styles.overline} themeColor="textTertiary" numberOfLines={1}>
-            {state.overline}
-          </ThemedText>
-          <ThemedText style={styles.todayTitle} numberOfLines={1}>
-            {state.title}
-          </ThemedText>
           <View style={styles.metaRow}>
-            {state.done ? <Icon name="check" size={12} color={theme.brandGreen} /> : null}
-            <ThemedText style={[styles.todayMeta, state.done ? { color: theme.brandGreen } : null]} themeColor="textSecondary" numberOfLines={1}>
-              {state.meta}
+            {state.done ? <Icon name="check" size={11} color={theme.brandGreen} /> : null}
+            <ThemedText style={[styles.overline, state.done ? { color: theme.brandGreen } : null]} themeColor="textTertiary" numberOfLines={1}>
+              {state.overline}
             </ThemedText>
           </View>
+          <ThemedText style={styles.todayTitle} numberOfLines={state.sub ? 1 : 2}>
+            {state.title}
+          </ThemedText>
+          {state.sub ? (
+            <ThemedText style={styles.todayMeta} themeColor="textSecondary" numberOfLines={1}>
+              Prossimo: {state.sub}
+            </ThemedText>
+          ) : null}
         </View>
         <PlanButton gradient={label.gradient} />
       </>
@@ -289,9 +290,9 @@ const styles = StyleSheet.create({
   // As big as Home's "Inizia" workout button.
   planButton: { height: 40, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  today: { flex: 1, justifyContent: 'center' },
-  overline: { fontSize: 11, lineHeight: 13, fontWeight: '700', letterSpacing: 0.2 },
-  todayTitle: { fontSize: 16, lineHeight: 20, fontWeight: '800', letterSpacing: -0.3 },
+  today: { flex: 1, justifyContent: 'center', gap: 2 },
+  overline: { flexShrink: 1, fontSize: 11, lineHeight: 13, fontWeight: '700', letterSpacing: 0.1 },
+  todayTitle: { fontSize: 15, lineHeight: 18, fontWeight: '800', letterSpacing: -0.3 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   todayMeta: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   progressLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
