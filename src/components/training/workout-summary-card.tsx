@@ -43,7 +43,7 @@ export type WorkoutSummaryCardProps = {
   onOpen: () => void;
   /** The exercises unfold under the box (chevron down) instead of opening the sheet. */
   expanded?: boolean;
-  /** Under the title on Allenamento: duration, how many exercises, difficulty, each with its icon. */
+  /** Under the title on Allenamento: duration and how many exercises, each with its icon. */
   meta?: { icon: IconName; label: string }[];
   /** What unfolds under the box while `expanded`: the session's exercises. */
   children?: React.ReactNode;
@@ -144,7 +144,7 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
           </PressableScale>
         ) : null}
       </View>
-      {/* On Allenamento (the box unfolds): duration, exercises and difficulty; the kcal load in once it is done. */}
+      {/* On Allenamento (the box unfolds): duration and exercises; the kcal load in once it is done. */}
       {meta?.length ? (
         <View style={styles.metaRow} pointerEvents="none">
           {meta.map((m) => (
