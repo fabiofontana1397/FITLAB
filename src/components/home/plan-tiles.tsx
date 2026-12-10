@@ -5,6 +5,8 @@ import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'rea
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/motion/pressable-scale';
+import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
+import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -18,11 +20,13 @@ import { useElapsedHours } from '@/hooks/use-elapsed-hours';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserContext } from '@/hooks/use-user-context';
 import { formatKcal } from '@/lib/format-kcal';
+import { openPopup } from '@/lib/open-popup';
+import { dishImage, type MealImage } from '@/lib/planning/fitlab/dish-images';
 import { hapticTap } from '@/lib/haptics';
 import { addDaysISO, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { currentMonthIndex } from '@/lib/planning/plan-progress';
 import { weekOfMonth } from '@/lib/planning/training/week';
-import type { DietPlan, TrainingPlan } from '@/lib/planning/types';
+import type { DietPlan, PlanMeal, TrainingPlan } from '@/lib/planning/types';
 import { useOnboardingStore } from '@/store/onboarding-store';
 import { useNutritionStore } from '@/store/nutrition-store';
 import { usePlanStore } from '@/store/plan-store';
@@ -34,6 +38,8 @@ import { dayWorkout, nextMeal } from '@/widgets/widget-extras';
 type Kind = 'diet' | 'training';
 
 const GAP = 10;
+/** The photo, the dumbbell and the button on the tile's bottom row: as tall as Home's "Inizia". */
+const FOOT = 40;
 
 const LABEL: Record<Kind, { title: string; plan: string; custom: string; createSub: string; gradient: readonly [string, string] }> = {
   diet: { title: 'Nutrizione', plan: 'Piano nutrizionale', custom: 'La tua dieta', createSub: 'Calorie e pasti su misura per il tuo obiettivo', gradient: Brand.successGradient },
@@ -42,29 +48,50 @@ const LABEL: Record<Kind, { title: string; plan: string; custom: string; createS
 
 /** What a tile shows, already resolved from the plans. */
 type TileState =
-  | { kind: 'today'; overline: string; title: string; done?: boolean; sub?: string }
+  | {
+      kind: 'today';
+      overline: string;
+      title: string;
+      done?: boolean;
+      sub?: string;
+      /** Bottom left: the dish photo (null = placeholder), the dumbbell, or nothing. */
+      leading: { kind: 'photo'; image: MealImage | null } | { kind: 'dumbbell' } | { kind: 'none' };
+      /** Bottom right. Absent: "Vedi piano". */
+      action?: { label: string; onPress: () => void };
+    }
   | { kind: 'busy'; text: string }
   | { kind: 'create' };
 
-/** The diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast), or the day's target for a diet of goals only. */
-function dietToday(meal: CalorieWidgetMeal | null, targetKcal: number | undefined): TileState {
+/**
+ * The diet's next meal by the clock (at 11:00 lunch; after dinner, tomorrow's breakfast), with its photo and "Vedi
+ * ricetta"; for a diet of goals only, the day's target.
+ */
+function dietToday(meal: CalorieWidgetMeal | null, planMeal: PlanMeal | undefined, targetKcal: number | undefined, openRecipe: (m: PlanMeal) => void): TileState {
   if (meal) {
     const when = meal.when === 'domani' ? `Domani · ${meal.label}` : `${meal.label} · ${meal.time}`;
-    return { kind: 'today', overline: `${when} · ${formatKcal(meal.kcal)} kcal`, title: meal.name };
+    const image = planMeal && meal.hasRecipe ? dishImage(planMeal.recipe?.dishId, planMeal.items.map((i) => i.name)) : null;
+    return {
+      kind: 'today',
+      overline: `${when} · ${formatKcal(meal.kcal)} kcal`,
+      title: meal.name,
+      leading: { kind: 'photo', image: image ?? null },
+      action: planMeal && meal.hasRecipe ? { label: 'Vedi ricetta', onPress: () => openRecipe(planMeal) } : undefined,
+    };
   }
-  return { kind: 'today', overline: 'Obiettivo di oggi', title: targetKcal ? `${formatKcal(targetKcal)} kcal` : 'Traccia i tuoi pasti' };
+  return { kind: 'today', overline: 'Obiettivo di oggi', title: targetKcal ? `${formatKcal(targetKcal)} kcal` : 'Traccia i tuoi pasti', leading: { kind: 'none' } };
 }
 
 /** The training plan's session of today ("Oggi · 4 esercizi · 51 min", the same minutes as the Oggi tile), a cardio day or a rest day. */
-function trainingToday(w: CalorieWidgetWorkout, minutes: number): TileState {
+function trainingToday(w: CalorieWidgetWorkout, minutes: number, goToWorkout: () => void): TileState {
+  const action = { label: 'Allenati', onPress: goToWorkout };
   if (w.kind === 'workout') {
     const count = w.exercises.length + w.more;
     const meta = w.done ? 'Completato' : `${count} ${count === 1 ? 'esercizio' : 'esercizi'}${minutes > 0 ? ` · ${minutes} min` : ''}`;
-    return { kind: 'today', overline: `Oggi · ${meta}`, title: w.title, done: w.done };
+    return { kind: 'today', overline: `Oggi · ${meta}`, title: w.title, done: w.done, leading: { kind: 'dumbbell' }, action };
   }
-  if (w.kind === 'cardio') return { kind: 'today', overline: w.detail ? `Oggi · ${w.detail}` : 'Oggi · Cardio', title: w.title };
+  if (w.kind === 'cardio') return { kind: 'today', overline: w.detail ? `Oggi · ${w.detail}` : 'Oggi · Cardio', title: w.title, leading: { kind: 'dumbbell' }, action };
   const next = w.detail.startsWith('Prossimo: ') ? w.detail.slice('Prossimo: '.length) : undefined;
-  return { kind: 'today', overline: 'Oggi', title: 'Riposo', sub: next };
+  return { kind: 'today', overline: 'Oggi', title: 'Riposo', sub: next, leading: { kind: 'dumbbell' }, action };
 }
 
 /**
@@ -95,6 +122,8 @@ export function PlanTiles() {
   const dayDiet = (date: string) => dietMonth?.weeklySplit[isoMondayIndex(date)];
   const trackedSlots = [...new Set(entries.filter((e) => e.date === today).map((e) => e.slot as string))];
   const meal = nextMeal({ today: dayDiet(today), tomorrow: dayDiet(tomorrow), hours, trackedSlots });
+  const planMeal = meal ? dayDiet(meal.when === 'domani' ? tomorrow : today)?.meals.find((m) => m.slotId === meal.slot) : undefined;
+  const [recipeMeal, setRecipeMeal] = useState<PlanMeal | null>(null);
 
   const trainingMonth = trainingPlan?.months.find((m) => m.monthIndex === currentMonthIndex(trainingPlan));
   const trainingDayFor = (date: string) => trainingMonth?.weeklySplit[planIndexFor(date, swaps)] ?? null;
@@ -114,8 +143,17 @@ export function PlanTiles() {
     hasPlan: trainingMonth != null,
   });
 
-  const diet = stateFor(dietPlan, { generating, neverRequested: dietNever, paused: dietPaused }, () => dietToday(meal, dayDiet(today)?.calorieTarget ?? dietMonth?.calorieTarget));
-  const training = stateFor(trainingPlan, { generating, neverRequested: trainingNever }, () => trainingToday(workout, sessionMinutes(planDay, ctx)));
+  const diet = stateFor(dietPlan, { generating, neverRequested: dietNever, paused: dietPaused }, () =>
+    dietToday(meal, planMeal, dayDiet(today)?.calorieTarget ?? dietMonth?.calorieTarget, (m) => openPopup(() => setRecipeMeal(m))),
+  );
+  const training = stateFor(trainingPlan, { generating, neverRequested: trainingNever }, () =>
+    trainingToday(workout, sessionMinutes(planDay, ctx), () => {
+      hapticTap();
+      // The day's session (exercises, start), like the Oggi tile; on a rest day, the week on Allenamento.
+      if (planDay?.type === 'workout') router.push({ pathname: '/workout-detail', params: { date: today } } as unknown as Href);
+      else router.navigate('/training' as Href);
+    }),
+  );
 
   // Square at rest, like Assunte/Bruciate and Macro/Oggi: the row's width sets the tiles' minimum height.
   const [side, setSide] = useState(0);
@@ -128,6 +166,7 @@ export function PlanTiles() {
     <View style={styles.row} onLayout={onLayout}>
       <PlanTile kind="diet" state={diet} index={0} side={side} />
       <PlanTile kind="training" state={training} index={1} side={side} />
+      <MealRecipeSheet meal={recipeMeal} onClose={() => setRecipeMeal(null)} />
     </View>
   );
 }
@@ -154,7 +193,7 @@ function PlanTile({ kind, state, index, side }: { kind: Kind; state: TileState; 
   let body: React.ReactNode;
   let a11y: string;
   if (state.kind === 'today') {
-    a11y = `${label.plan}. ${state.overline}: ${state.title}${state.sub ? `, prossimo: ${state.sub}` : ''}. Vedi piano`;
+    a11y = `${label.plan}. ${state.overline}: ${state.title}${state.sub ? `, prossimo: ${state.sub}` : ''}. Apri Piani`;
     body = (
       <>
         <View style={styles.today}>
@@ -173,7 +212,14 @@ function PlanTile({ kind, state, index, side }: { kind: Kind; state: TileState; 
             </ThemedText>
           ) : null}
         </View>
-        <PlanButton gradient={label.gradient} />
+        <View style={styles.footer}>
+          {state.leading.kind === 'photo' ? (
+            state.leading.image ? <DishPhoto image={state.leading.image} size={FOOT} radius={12} /> : <DishPlaceholder size={FOOT} radius={12} />
+          ) : state.leading.kind === 'dumbbell' ? (
+            <Icon name="dumbbellFill" size={28} color={theme.text} />
+          ) : null}
+          <PlanButton gradient={label.gradient} label={state.action?.label ?? 'Vedi piano'} onPress={state.action?.onPress ?? open} />
+        </View>
       </>
     );
   } else {
@@ -198,11 +244,13 @@ function PlanTile({ kind, state, index, side }: { kind: Kind; state: TileState; 
   );
 }
 
-/** The FitLab "F" and the plan's name (two lines, so both tiles line up): the tile's own button does the pointing, so no chevron. */
+/** The FitLab "F" and the plan's name, the same size as the Macro and Oggi tiles' headers. */
 function TileHeader({ title }: { title: string }) {
   return (
     <View style={styles.header}>
-      <BrandMark height={15} style={styles.headerMark} />
+      <View style={styles.headerIcon}>
+        <BrandMark height={12} />
+      </View>
       <ThemedText style={styles.headerTitle} numberOfLines={2}>
         {title}
       </ThemedText>
@@ -210,16 +258,17 @@ function TileHeader({ title }: { title: string }) {
   );
 }
 
-/** "Vedi piano": green for nutrition, orange for training. The whole tile is the target; this shows where it leads. */
-function PlanButton({ gradient }: { gradient: readonly [string, string] }) {
+/** The tile's action ("Vedi ricetta", "Allenati"): green for nutrition, orange for training. */
+function PlanButton({ gradient, label, onPress }: { gradient: readonly [string, string]; label: string; onPress: () => void }) {
   return (
-    <View style={styles.planButton}>
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <ThemedText style={[styles.planButtonText, { color: OnBrand.text }]} numberOfLines={1}>
-        Vedi piano
-      </ThemedText>
-      <Icon name="chevronRight" size={13} color={OnBrand.text} />
-    </View>
+    <PressableScale onPress={onPress} haptic="press" style={styles.planButtonCell} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={styles.planButton}>
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <ThemedText style={[styles.planButtonText, { color: OnBrand.text }]} numberOfLines={1}>
+          {label}
+        </ThemedText>
+      </View>
+    </PressableScale>
   );
 }
 
@@ -284,11 +333,13 @@ const styles = StyleSheet.create({
   cell: { flex: 1 },
   tile: { flex: 1, padding: 14, justifyContent: 'space-between', gap: 8 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  headerMark: { marginTop: 3 },
-  headerTitle: { flex: 1, fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
+  headerIcon: { width: 26, height: 18, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  planButtonCell: { flex: 1 },
   hero: { gap: 2 },
   // As big as Home's "Inizia" workout button.
-  planButton: { height: 40, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
+  planButton: { height: FOOT, borderRadius: FOOT / 2, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   heroMeta: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   today: { flex: 1, justifyContent: 'center', gap: 2 },
   overline: { flexShrink: 1, fontSize: 11, lineHeight: 13, fontWeight: '700', letterSpacing: 0.1 },
@@ -299,7 +350,7 @@ const styles = StyleSheet.create({
   busy: { flex: 1, justifyContent: 'center', gap: 8 },
   createTitle: { fontSize: 17, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3 },
   button: { height: 38, borderRadius: 19, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
-  planButtonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  planButtonText: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
   buttonText: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
   sweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 50 },
 });
