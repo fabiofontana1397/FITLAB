@@ -18,7 +18,7 @@ import { MissedWorkoutsCard, type MissedWorkout } from '@/components/training/mi
 import { SwapSlide } from '@/components/training/swap-slide';
 import { TrainingWeekCard } from '@/components/training/training-week-card';
 import { PlanExerciseRow } from '@/components/training/plan-exercise-row';
-import { WorkoutSummaryCard } from '@/components/training/workout-summary-card';
+import { difficultyLabel, WorkoutSummaryCard } from '@/components/training/workout-summary-card';
 import { hapticTap } from '@/lib/haptics';
 import { useEnsurePlan } from '@/hooks/use-ensure-plan';
 import { useUserContext } from '@/hooks/use-user-context';
@@ -264,6 +264,11 @@ function PlanTraining() {
                     setExpandedDate((d) => (d === date ? null : date));
                   }}
                   expanded={expandedDate === date}
+                  meta={[
+                    { icon: 'clock', label: `${plannedSessionMinutes(day, ctx)} min` },
+                    { icon: 'list', label: `${(day.exercises ?? []).length} ${(day.exercises ?? []).length === 1 ? 'esercizio' : 'esercizi'}` },
+                    { icon: 'barChart', label: difficultyLabel(currentMonth?.phase) },
+                  ]}
                   // Today and the past days: the "Da fare | Fatto" switch. The days ahead can be brought forward instead.
                   doneSwitch={date <= today ? { done, onChange: (next) => next !== done && toggleDayComplete(date) } : undefined}
                   onSwap={date > today && !done ? () => swapWithToday(date) : undefined}
