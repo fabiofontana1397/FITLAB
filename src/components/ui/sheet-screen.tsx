@@ -193,8 +193,14 @@ export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = 
           <View style={styles.header}>
             {leading}
             <View style={styles.headingText}>
+              {/* design-new (orra): the popup title like the page titles — first word in ink, the rest in grey. */}
               <ThemedText type="display" style={styles.title} accessibilityRole="header">
-                {title}
+                {title.indexOf(' ') > 0 ? title.slice(0, title.indexOf(' ')) : title}
+                {title.indexOf(' ') > 0 ? (
+                  <ThemedText type="display" style={styles.title} themeColor="textSecondary">
+                    {title.slice(title.indexOf(' '))}
+                  </ThemedText>
+                ) : null}
               </ThemedText>
               {eyebrow ? (
                 <ThemedText type="small" themeColor="textSecondary">
@@ -302,10 +308,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontSize: 34,
-    lineHeight: 41,
-    fontWeight: '700',
-    letterSpacing: -0.8,
+    fontSize: 36,
+    lineHeight: 40,
+    fontWeight: '500',
+    letterSpacing: -1.4,
   },
   closeButton: {
     position: 'absolute',

@@ -115,17 +115,15 @@ function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<ty
   };
   return (
     <PressableScale onPress={open} scaleTo={0.97} style={styles.squareWrap} accessibilityRole="button" accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal`} testID="home-next-meal">
+      {/* design-new: "Prossimo pasto" with the meal and its time, the dish large, its name under it. */}
       <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
-        <View style={styles.squareHead}>
-          <MonoLabel style={{ fontSize: 9, flex: 1 }} color={theme.textSecondary}>{`${meal.label} · ${when}`}</MonoLabel>
-        </View>
-        <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={74} radius={37} /> : <DishPlaceholder size={74} radius={37} />}</View>
+        <ThemedText style={styles.squareHeading} numberOfLines={1}>
+          Prossimo pasto
+        </ThemedText>
+        <MonoLabel style={{ fontSize: 9 }}>{`${meal.label} · ${when}`}</MonoLabel>
+        <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={112} radius={56} /> : <DishPlaceholder size={96} radius={48} />}</View>
         <ThemedText style={styles.squareTitle} numberOfLines={2}>
           {meal.name}
-        </ThemedText>
-        <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={1}>
-          <ThemedText style={[styles.squareSub, { fontWeight: '600' }]}>{formatKcal(meal.kcal)} kcal</ThemedText>
-          {`  P ${meal.protein} · C ${meal.carbs} · G ${meal.fats}`}
         </ThemedText>
       </View>
     </PressableScale>
@@ -198,10 +196,11 @@ function CreateCard() {
 
 const styles = StyleSheet.create({
   squareWrap: { flex: 1 },
-  square: { aspectRatio: 1, borderRadius: 24, padding: 14, gap: 4 },
+  square: { minHeight: 210, borderRadius: 24, padding: 14, gap: 2 },
   squareHead: { flexDirection: 'row', alignItems: 'center' },
   squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  squareTitle: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
+  squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14 },
   createPill: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   createPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },

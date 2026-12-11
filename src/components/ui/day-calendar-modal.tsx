@@ -4,6 +4,8 @@ import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { WheelColumn, WheelSelectionBand } from '@/components/onboarding/wheel-column';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
+import { MonoLabel } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
 import { SheetScreen } from '@/components/ui/sheet-screen';
 import { Layout } from '@/constants/theme';
 import type { GoalBandState } from '@/domain/calorie-balance';
@@ -160,36 +162,32 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
         <View style={styles.body}>
           <View style={styles.monthRow}>
             <View style={styles.monthTitle}>
+              {/* design-new (orra): the month in ink, the year in grey, one line like the page titles. */}
               <ThemedText style={styles.month} accessibilityRole="header">
                 {monthLabel(viewedYear, viewedMonth0)}
-              </ThemedText>
-              <ThemedText style={styles.year} themeColor="textSecondary">
-                {viewedYear}
+                <ThemedText style={styles.month} themeColor="textSecondary">{` ${viewedYear}`}</ThemedText>
               </ThemedText>
             </View>
             {viewingOtherMonth ? (
-              <Pressable onPress={goToToday} hitSlop={8} accessibilityRole="button" style={[styles.todayPill, { backgroundColor: theme.accentSoft }]}>
-                <ThemedText style={[styles.todayPillLabel, { color: theme.accent }]}>Oggi</ThemedText>
+              <Pressable onPress={goToToday} hitSlop={8} accessibilityRole="button" style={[styles.todayPill, { backgroundColor: Orra.panel }]}>
+                <MonoLabel style={{ fontSize: 10 }} color="#FFFFFF">Oggi</MonoLabel>
               </Pressable>
             ) : null}
-            <Pressable onPress={() => goToMonth(-1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mese precedente" style={styles.arrow}>
-              <Icon name="arrowBack" size={24} color={theme.accent} />
+            <Pressable onPress={() => goToMonth(-1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mese precedente" style={[styles.arrow, { backgroundColor: theme.iconButton }]}>
+              <Icon name="arrowBack" size={18} color={theme.text} />
             </Pressable>
-            <Pressable onPress={() => goToMonth(1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mese successivo" style={styles.arrow}>
-              <Icon name="chevronRight" size={24} color={theme.accent} />
+            <Pressable onPress={() => goToMonth(1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mese successivo" style={[styles.arrow, { backgroundColor: theme.iconButton }]}>
+              <Icon name="chevronRight" size={18} color={theme.text} />
             </Pressable>
           </View>
 
           <View style={styles.weekdayRow}>
             {weekdayLetters().map((letter, i) => (
               <View key={i} style={styles.cell}>
-                <ThemedText style={styles.weekday} themeColor="textTertiary">
-                  {letter}
-                </ThemedText>
+                <MonoLabel style={{ fontSize: 10 }}>{letter}</MonoLabel>
               </View>
             ))}
           </View>
-          <View style={[styles.rule, { backgroundColor: theme.border }]} />
 
           <View {...swipe.panHandlers} style={styles.grid}>
             {weeks.map((week, w) => (
@@ -214,16 +212,13 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
                         accessibilityLabel={`${new Date(date).getDate()} ${monthLabel(viewedYear, viewedMonth0)}${isToday ? ', oggi' : ''}${level === 'reached' ? ', obiettivo raggiunto' : level === 'off' ? ', fuori obiettivo' : ''}`}
                         style={[
                           styles.circle,
-                          color ? { backgroundColor: withAlpha(color, level === 'reached' ? 0.22 : 0.26) } : null,
-                          isSelected ? { borderColor: theme.accent } : { borderColor: 'transparent' },
+                          { borderColor: 'transparent' },
+                          isSelected ? { backgroundColor: theme.text } : isToday ? { backgroundColor: theme.iconButton } : null,
                         ]}>
-                        <ThemedText style={[styles.dayNumber, { color: isToday ? theme.accent : theme.text }, (isToday || isSelected) && styles.dayNumberStrong]}>{new Date(date).getDate()}</ThemedText>
-                        {level === 'reached' ? (
-                          <View style={[styles.check, { backgroundColor: levelColor.reached, borderColor: theme.surfacePopup }]}>
-                            <Icon name="check" size={9} color="#FFFFFF" />
-                          </View>
-                        ) : null}
-                        {marked ? <View style={[styles.dot, { backgroundColor: theme.success }]} /> : null}
+                        {/* design-new (orra): the picked day a filled ink circle, today a white one; the day's goal as a dot under the number. */}
+                        <ThemedText style={[styles.dayNumber, { color: isSelected ? theme.background : theme.text }, (isToday || isSelected) && styles.dayNumberStrong]}>{new Date(date).getDate()}</ThemedText>
+                        {color ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
+                        {marked ? <View style={[styles.dot, { backgroundColor: Orra.dot }]} /> : null}
                       </Pressable>
                     </View>
                   );
@@ -261,19 +256,12 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
 }
 
 /** A small sample drawn like a day of the month (a tinted circle, with the check badge for "reached"), then its name. */
-function LegendRow({ color, label, check = false }: { color: string; label: string; check?: boolean }) {
+function LegendRow({ color, label }: { color: string; label: string; check?: boolean }) {
+  // design-new: the same dot the days carry, then the name in mono.
   return (
     <View style={styles.legendRow}>
-      <View style={[styles.legendSwatch, { backgroundColor: withAlpha(color, check ? 0.22 : 0.26) }]}>
-        {check ? (
-          <View style={[styles.legendCheck, { backgroundColor: color }]}>
-            <Icon name="check" size={9} color="#FFFFFF" />
-          </View>
-        ) : (
-          <View style={[styles.legendDot, { backgroundColor: color }]} />
-        )}
-      </View>
-      <ThemedText style={styles.legendLabel}>{label}</ThemedText>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <MonoLabel style={{ fontSize: 10 }}>{label}</MonoLabel>
     </View>
   );
 }
@@ -293,10 +281,10 @@ const styles = StyleSheet.create({
   confirmLabel: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   monthTitle: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  month: { fontSize: 28, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5 },
+  month: { fontSize: 34, lineHeight: 40, fontWeight: '500', letterSpacing: -1.3 },
   year: { fontSize: 20, lineHeight: 26, fontWeight: '500' },
-  arrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  todayPill: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  todayPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   todayPillLabel: { fontSize: 13, fontWeight: '700' },
   weekdayRow: { flexDirection: 'row' },
   weekday: { fontSize: 13, fontWeight: '700' },
@@ -307,9 +295,9 @@ const styles = StyleSheet.create({
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center' },
   circle: { height: CIRCLE, maxHeight: '100%', aspectRatio: 1, borderRadius: CIRCLE, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontSize: 17, lineHeight: 22, fontWeight: '500' },
-  dayNumberStrong: { fontWeight: '800' },
+  dayNumberStrong: { fontWeight: '600' },
   check: { position: 'absolute', right: -3, bottom: -3, width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 2.5 },
+  dot: { position: 'absolute', bottom: 4, width: 5, height: 5, borderRadius: 2.5 },
   legend: { marginTop: 10, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', columnGap: 16, rowGap: 6 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

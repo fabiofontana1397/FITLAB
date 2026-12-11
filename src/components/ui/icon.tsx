@@ -235,7 +235,11 @@ export type IconProps = {
   strokeWidth?: number;
 };
 
-export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: IconProps) {
+/** design-new: every dumbbell in the app is the filled horizontal one of the training week. */
+const DUMBBELL_ALIASES = new Set<string>(['training', 'barbell', 'barbellLine']);
+
+export function Icon({ name: asked, size = 22, color, strokeWidth = 1.9 }: IconProps) {
+  const name = (DUMBBELL_ALIASES.has(asked) ? 'dumbbellFill' : asked) as IconName;
   if (name in LINE_ICONS) {
     const shapes: readonly LineShape[] = LINE_ICONS[name as keyof typeof LINE_ICONS];
     return (

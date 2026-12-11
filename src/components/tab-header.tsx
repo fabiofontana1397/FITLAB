@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { HeaderScrollContext } from '@/components/screen-scroll';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { LiquidGlassButton } from '@/components/glass/liquid-glass';
@@ -39,10 +41,12 @@ export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack
   const space = title.indexOf(' ');
   const head = space > 0 ? title.slice(0, space) : title;
   const tail = space > 0 ? title.slice(space) : '';
+  const fromPage = useContext(HeaderScrollContext);
+  const foldOn = collapseOn ?? fromPage;
   const titleH = narrow ? 40 : 48;
   const fold = useAnimatedStyle(() => {
-    if (!collapseOn) return {};
-    const y = collapseOn.value;
+    if (!foldOn) return {};
+    const y = Math.max(0, foldOn.value);
     return {
       height: interpolate(y, [0, 70], [titleH, 0], Extrapolation.CLAMP),
       opacity: interpolate(y, [0, 45], [1, 0], Extrapolation.CLAMP),

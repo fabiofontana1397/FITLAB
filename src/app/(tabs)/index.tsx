@@ -254,6 +254,18 @@ export default function HomeScreen() {
 
   // design-new (orra) figures for the top of the page.
   const dayIsOn = viewPlanDay?.type === 'workout' || viewPlanDay?.type === 'cardio';
+  const trackedDays = new Set(nutritionEntries.map((e) => e.date));
+  const streakDays = (() => {
+    let n = 0;
+    const d = new Date(viewDate);
+    // Today still open counts from yesterday when nothing is logged yet, so the streak doesn't drop at breakfast.
+    if (viewDate === today && !trackedDays.has(viewDate)) d.setDate(d.getDate() - 1);
+    while (trackedDays.has(d.toISOString().slice(0, 10))) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  })();
   const shortDate = capitalize(viewDateObj.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }));
   const eatenTarget = calorieTarget > 0 ? calorieTarget : fullDay.total;
   const eatenLeft = Math.max(0, eatenTarget - eatenKcal);
@@ -280,10 +292,8 @@ export default function HomeScreen() {
       <View style={styles.pillsRow}>
         <StatPill icon="scale" label="Peso" value={ctx.weightKg ? ctx.weightKg.toLocaleString(appLocale(), { maximumFractionDigits: 1 }) : '—'} unit="kg" />
         <StatPill icon="flame" label="BMR" value={formatKcal(fullDay.resting)} />
-        <View style={[styles.datePill, { backgroundColor: theme.backgroundElevated }]}>
-          <ThemedText style={styles.datePillTitle} numberOfLines={1}>{shortDate}</ThemedText>
-          <ThemedText style={styles.datePillSub} themeColor="textSecondary" numberOfLines={1}>{dayIsOn ? 'Giorno on' : 'Giorno off'}</ThemedText>
-        </View>
+        {/* The streak: days in a row, up to the day shown, with at least one meal tracked. */}
+        <StatPill icon="checkCircle" label="Serie" value={String(streakDays)} unit={streakDays === 1 ? 'giorno' : 'giorni'} />
       </View>
 
       {/* The day's balance, laid flat: a row of strips from surplus to deficit with a marker where the day stands. */}
@@ -375,9 +385,14 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel={todayWorkout.kind === 'workout' ? `Allenamento: ${todayWorkout.title}` : 'Allenamento'}>
           <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
-            <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Allenamento · oggi' : `Allenamento · ${shortDate}`}</MonoLabel>
+            <ThemedText style={styles.squareHeading} numberOfLines={1}>
+              Allenamento
+            </ThemedText>
+            <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
             <View style={styles.squareIconWrap}>
-              <IconCircle icon={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'barbellLine'} size={56} />
+              <View style={[styles.squareIcon, { backgroundColor: viewWorkoutDone ? theme.success : Orra.panel }]}>
+                <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={40} color="#FFFFFF" />
+              </View>
             </View>
             <ThemedText style={styles.squareTitle} numberOfLines={1}>
               {todayWorkout.kind === 'workout' || todayWorkout.kind === 'cardio' ? todayWorkout.title : todayWorkout.kind === 'rest' ? 'Riposo' : 'Nessun piano'}
@@ -555,10 +570,12 @@ const styles = StyleSheet.create({
   capTrack: { width: '100%', maxWidth: 34, height: 96, borderRadius: 999, justifyContent: 'flex-end', overflow: 'hidden' },
   capFill: { width: '100%', borderRadius: 999 },
   squaresRow: { flexDirection: 'row', gap: 12 },
-  square: { aspectRatio: 1, borderRadius: 24, padding: 14, gap: 4 },
+  square: { minHeight: 210, borderRadius: 24, padding: 14, gap: 2 },
+  squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
+  squareIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  squareTitle: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  squareSub: { fontSize: 11, lineHeight: 14 },
+  squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
+  squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
   squareButton: { marginTop: 8, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },

@@ -35,7 +35,8 @@ export function SegmentedControl<T extends string>({
   scrollable,
   variant,
 }: SegmentedControlProps<T>) {
-  const dark = variant === 'dark';
+  // design-new: every selector is the orra dark capsule unless a caller asks otherwise.
+  const dark = variant !== ('glass' as string);
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
   const [widths, setWidths] = useState<Record<string, number>>({});

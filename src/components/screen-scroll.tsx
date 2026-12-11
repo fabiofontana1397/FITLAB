@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, forwardRef, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps } from 'react-native';
@@ -212,7 +213,9 @@ export const ScreenScroll = forwardRef<ScrollView, ScreenScrollProps>(function S
       ) : null}
       {header ? (
         <View style={[styles.fixedHeader, topSurface ? { backgroundColor: topSurface, zIndex: 2 } : null, { paddingTop: insets.top + Platform.select({ web: Spacing.five, default: Spacing.two }) }]}>
-          <View style={styles.headerInner}>{header}</View>
+          <View style={styles.headerInner}>
+            <HeaderScrollContext.Provider value={scrollY}>{header}</HeaderScrollContext.Provider>
+          </View>
         </View>
       ) : null}
       <View style={[styles.region, topSurface ? styles.regionClipped : null]} onLayout={header ? (e) => setRegionTop(e.nativeEvent.layout.y) : undefined}>
@@ -331,6 +334,9 @@ type ScreenScrollProps = ScrollViewProps & {
   /** False while the page is kept mounted but hidden behind a switch (ModePages): it settles in again when shown. */
   active?: boolean;
 };
+
+/** design-new: the page's scroll offset, handed to its fixed header so the big title folds away as the page scrolls. */
+export const HeaderScrollContext = createContext<SharedValue<number> | null>(null);
 
 const styles = StyleSheet.create({
   root: {
