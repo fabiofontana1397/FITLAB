@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -39,6 +40,7 @@ const GOAL_LABEL: Record<string, string> = {
 const AVATAR_SIZE = 72;
 
 export default function ProfileScreen() {
+  const panel = usePanelColor();
   const theme = useTheme();
   const currentUser = useUserStore();
   const setAvatarUri = useUserStore((s) => s.setAvatarUri);
@@ -148,7 +150,7 @@ export default function ProfileScreen() {
       <FlatCard radius={26} style={styles.identityCard}>
         <View style={styles.identityTop}>
           <Pressable onPress={onAvatarPress} accessibilityRole="button" accessibilityLabel="Cambia foto profilo">
-            <View style={[styles.avatar, { backgroundColor: Orra.panel }]}>
+            <View style={[styles.avatar, { backgroundColor: panel }]}>
               {currentUser.avatarUri ? (
                 <Image source={{ uri: currentUser.avatarUri }} style={styles.avatarImage} contentFit="cover" />
               ) : (

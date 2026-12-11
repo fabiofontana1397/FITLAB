@@ -7,11 +7,13 @@ import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
 import { Orra, Radius, Spacing } from '@/constants/theme';
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 /** The dark capsule behind the orra selector (same content box as the glass track). */
 function DarkTrack({ style, children }: { radius?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
-  return <View style={[{ backgroundColor: Orra.panel, borderRadius: 999, padding: 5 }, style]}><View style={{ flexDirection: 'row', flexGrow: 1 }}>{children}</View></View>;
+  const panel = usePanelColor();
+  return <View style={[{ backgroundColor: panel, borderRadius: 999, padding: 5 }, style]}><View style={{ flexDirection: 'row', flexGrow: 1 }}>{children}</View></View>;
 }
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';

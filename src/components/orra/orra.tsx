@@ -11,6 +11,7 @@
  * - DashedBar: the segmented progress line of the orra cards.
  * - ArrowCircle: the outlined round arrow at the top right of a panel.
  */
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -69,13 +70,15 @@ export function MonoLabel({ children, color, style }: { children: ReactNode; col
 }
 
 export function DarkCapsule({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.darkCapsule, style]}>{children}</View>;
+  const panel = usePanelColor();
+  return <View style={[styles.darkCapsule, { backgroundColor: panel }, style]}>{children}</View>;
 }
 
 /** A selector on a dark capsule: equal segments, the chosen one a white pill. */
 export function DarkSegmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const panel = usePanelColor();
   return (
-    <View style={[styles.darkCapsule, styles.segRow]}>
+    <View style={[styles.darkCapsule, styles.segRow, { backgroundColor: panel }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -114,8 +117,9 @@ export function StatPill({ icon, label, value, unit, style }: { icon?: IconName;
 }
 
 export function IconCircle({ icon, size = 36 }: { icon: IconName; size?: number }) {
+  const panel = usePanelColor();
   return (
-    <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={[styles.iconCircle, { width: size, height: size, borderRadius: size / 2, backgroundColor: panel }]}>
       <Icon name={icon} size={Math.round(size * 0.44)} color="#FFFFFF" />
     </View>
   );

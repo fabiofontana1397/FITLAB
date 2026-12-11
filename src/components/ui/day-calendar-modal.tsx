@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { useMemo, useState } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
@@ -96,6 +97,7 @@ function WithGoalStatus(props: SheetProps) {
 function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onTimeChange, onClose }: SheetProps & { statusOf: ((date: string) => GoalBandState) | null }) {
   const theme = useTheme();
   const withTime = time != null && onTimeChange != null;
+  const panel = usePanelColor();
   const [hour, minute] = (time ?? '00:00').split(':').map(Number);
   const emitTime = (h: number, m: number) => onTimeChange?.(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
   const today = daysAgoISO(0);
@@ -169,7 +171,7 @@ function Calendar({ selectedDate, isDayMarked, statusOf, onSelectDate, time, onT
               </ThemedText>
             </View>
             {viewingOtherMonth ? (
-              <Pressable onPress={goToToday} hitSlop={8} accessibilityRole="button" style={[styles.todayPill, { backgroundColor: Orra.panel }]}>
+              <Pressable onPress={goToToday} hitSlop={8} accessibilityRole="button" style={[styles.todayPill, { backgroundColor: panel }]}>
                 <MonoLabel style={{ fontSize: 10 }} color="#FFFFFF">Oggi</MonoLabel>
               </Pressable>
             ) : null}

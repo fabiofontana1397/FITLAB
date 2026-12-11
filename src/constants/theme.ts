@@ -219,16 +219,16 @@ export const Colors = {
     // Sheets and popups: dark grey between the black page and the cards, so their edges show against the page.
     surfacePopup: '#1C1C1E',
     // Pure black page, dark-grey cards clearly lifted off it (with a faint rim), wells a step above the cards.
-    backgroundElevated: '#161618',
-    backgroundElement: '#232325',
-    backgroundSelected: '#2A2A2C',
+    backgroundElevated: '#1C1C1E',
+    backgroundElement: '#2A2A2C',
+    backgroundSelected: '#3A3A3C',
     surfaceGlass: 'rgba(38,39,44,0.6)',
     surfaceGlassStrong: 'rgba(38,39,44,0.82)',
     border: 'rgba(255,255,255,0.10)',
     borderStrong: 'rgba(255,255,255,0.20)',
     cardEdge: 'rgba(255,255,255,0)',
     boxEdge: 'rgba(255,255,255,0)',
-    iconButton: '#232325',
+    iconButton: '#2A2A2C',
     // Text colours sampled from the dark reference: white titles and values,
     // soft grey for secondary lines, a dimmer grey for hints.
     text: '#F5F5F7',

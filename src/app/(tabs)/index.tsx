@@ -390,8 +390,9 @@ export default function HomeScreen() {
             </ThemedText>
             <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
             <View style={styles.squareIconWrap}>
-              <View style={[styles.squareIcon, { backgroundColor: viewWorkoutDone ? theme.success : Orra.panel }]}>
-                <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={40} color="#FFFFFF" />
+              {/* Black on the light page, white on the black one, with the dumbbell in the opposite colour. */}
+              <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
+                <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={40} color={theme.background} />
               </View>
             </View>
             <ThemedText style={styles.squareTitle} numberOfLines={1}>

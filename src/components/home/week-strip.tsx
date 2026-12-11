@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { G, Line, Path } from 'react-native-svg';
 
@@ -95,9 +96,10 @@ function dayDot(day: WeekStripDay, goalKcal: number, theme: ReturnType<typeof us
  * where the day landed against its goal; the day picked is a white pill.
  */
 export function WeekStrip({ days, selectedDate, goalKcal, onSelect }: { days: WeekStripDay[]; selectedDate: string; /** The daily balance goal (negative = deficit) every day's range is centred on. */ goalKcal: number; onSelect: (date: string) => void }) {
+  const panel = usePanelColor();
   const theme = useTheme();
   return (
-    <View style={styles.capsule} accessibilityRole="tablist">
+    <View style={[styles.capsule, { backgroundColor: panel }]} accessibilityRole="tablist">
       {days.map((d) => {
         const selected = d.date === selectedDate;
         const dot = dayDot(d, goalKcal, theme);

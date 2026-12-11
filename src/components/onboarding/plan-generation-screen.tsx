@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -114,6 +115,7 @@ export function PlanGenerationScreen({ isGenerating, failed = false, onRetry, on
 }
 
 function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' | 'flame' | 'sparkle' | 'barbell' | 'download'; state: 'done' | 'active' | 'pending' | 'failed' }) {
+  const panel = usePanelColor();
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
@@ -138,7 +140,7 @@ function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' |
   const dot = state === 'active' ? Orra.dot : state === 'done' ? theme.text : state === 'failed' ? theme.danger : theme.textTertiary;
   return (
     <Animated.View style={[styles.phaseRow, { backgroundColor: theme.backgroundElement }, rowStyle]} accessibilityRole="text">
-      <View style={styles.phaseIcon}>
+      <View style={[styles.phaseIcon, { backgroundColor: panel }]}>
         {state === 'active' ? (
           <Animated.View style={spinStyle}>
             <Icon name="refresh" size={16} color="#FFFFFF" />

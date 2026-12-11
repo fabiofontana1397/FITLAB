@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import type { Href } from 'expo-router';
 import { Tabs, TabList, TabTrigger, TabSlot, type TabTriggerSlotProps } from 'expo-router/ui';
 import { useEffect, useRef } from 'react';
@@ -128,6 +129,7 @@ function withAlpha(color: string, alpha: number): string {
 /** The bar spans the screen between the same side gutters as the page's
  * cards, so its edges line up with them. */
 function FloatingTabBar({ children }: { children?: React.ReactNode }) {
+  const panel = usePanelColor();
   const insets = useSafeAreaInsets();
 
   return (
@@ -139,7 +141,7 @@ function FloatingTabBar({ children }: { children?: React.ReactNode }) {
       ]}>
       <View style={styles.row}>
         {/* design-new: the orra bar — a solid dark capsule, the active tab a white pill. */}
-        <View style={[styles.bar, styles.darkBar]}>
+        <View style={[styles.bar, styles.darkBar, { backgroundColor: panel }]}>
           <View style={styles.barRow}>{children}</View>
         </View>
       </View>

@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Orra } from '@/constants/theme';
@@ -10,13 +11,14 @@ import { useAppStore } from '@/store/app-store';
 
 /** A small IT / EN pill for the top-right corner of Welcome; the same choice lives in Settings → Lingua. */
 export function LanguageSwitch() {
+  const panel = usePanelColor();
   const theme = useTheme();
   const t = useT();
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('welcome.languageLabel')} style={[styles.pill, { backgroundColor: Orra.panel, borderColor: 'transparent' }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('welcome.languageLabel')} style={[styles.pill, { backgroundColor: panel, borderColor: 'transparent' }]}>
       {LANGUAGES.map((l) => {
         const on = l.value === language;
         return (

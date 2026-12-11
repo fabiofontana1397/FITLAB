@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -27,10 +28,11 @@ export type TrainingWeekCardProps = {
  * when the session is done, full ink when it is today, grey otherwise),
  * on rest days a non-interactive moon. */
 export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayComplete, onToggleDayComplete, dayType }: TrainingWeekCardProps) {
+  const panel = usePanelColor();
   const theme = useTheme();
   return (
     // design-new (orra): the week on a dark capsule, the day picked a white pill.
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: panel }]}>
       <View style={styles.row}>
         {weekDates.map((date) => {
           const selected = date === selectedDate;

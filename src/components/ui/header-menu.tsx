@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -81,6 +82,7 @@ function MenuGlyph({ width, color }: { width: number; color: string }) {
 }
 
 function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visible: boolean; onClose: () => void }) {
+  const panel = usePanelColor();
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
   const reduceMotion = useReducedMotion();
@@ -157,14 +159,14 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
         <GlassSurface
           level="overlay"
           radius={Radius.large}
-          style={[styles.panel, { backgroundColor: isDark ? Orra.panel : '#FFFFFF' }]}>
+          style={[styles.panel, { backgroundColor: isDark ? panel : '#FFFFFF' }]}>
           <Animated.View style={contentStyle}>
             <Pressable
               onPress={() => go('/profile')}
               accessibilityRole="button"
               accessibilityLabel="Profilo"
               style={({ pressed }) => [styles.profileRow, pressed && { backgroundColor: theme.backgroundSelected }]}>
-              <View style={[styles.avatar, { backgroundColor: isDark ? '#FFFFFF' : Orra.panel }]}>
+              <View style={[styles.avatar, { backgroundColor: isDark ? '#FFFFFF' : panel }]}>
                 {avatarUri ? (
                   <Image source={{ uri: avatarUri }} style={styles.avatarImage} contentFit="cover" />
                 ) : (

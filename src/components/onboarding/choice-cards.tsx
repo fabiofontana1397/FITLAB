@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -117,6 +118,7 @@ type ChoiceCardProps = {
 };
 
 function ChoiceCard({ index, label, description, icon, selected, multi, dense, onPress }: ChoiceCardProps) {
+  const panel = usePanelColor();
   const theme = useTheme();
   const scheme = useColorScheme();
   const reduceMotion = useReducedMotion();
@@ -167,10 +169,10 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
           style={[
             styles.card,
             dense && styles.cardDense,
-            { backgroundColor: selected ? Orra.panel : fill },
+            { backgroundColor: selected ? panel : fill },
           ]}>
           {icon ? (
-            <View style={[styles.iconWrap, dense && styles.iconWrapDense, { backgroundColor: selected ? Orra.panelLine : Orra.panel }]}>
+            <View style={[styles.iconWrap, dense && styles.iconWrapDense, { backgroundColor: selected ? Orra.panelLine : panel }]}>
               <Icon name={icon} size={dense ? 17 : 19} color="#FFFFFF" />
             </View>
           ) : null}
