@@ -126,7 +126,6 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
     return () => clearTimeout(t);
   }, [initialOpen]);
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
 
   const line = current ? CURRENT[kind][current] : { title: neverRequested ? 'Nessun piano' : 'Piano in preparazione' };
 
@@ -135,7 +134,9 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
     setMenuOpen(false);
     if (source === 'fitlab') {
       if (current === 'fitlab' || isGenerating || (current == null && !neverRequested)) return;
-      setTimeout(() => (neverRequested ? setCreateOpen(true) : setRestoreOpen(true)), POPUP_SWAP_MS);
+      // Never asked for: FitLab's intro and the questions for this plan. Asked for before: bring it back.
+      if (neverRequested) setTimeout(() => router.push({ pathname: '/plan-intro', params: { kind } }), CLOSE_MS);
+      else setTimeout(() => setRestoreOpen(true), POPUP_SWAP_MS);
       return;
     }
     setTimeout(() => router.push(PLAN_SOURCE_ROUTE[kind][source]), CLOSE_MS);
@@ -220,7 +221,6 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
         <PrimaryButton label="Riprendi il piano FitLab" onPress={restore} />
         <PrimaryButton label="Annulla" variant="outline" onPress={() => setRestoreOpen(false)} />
       </GlassPopup>
-      <CreatePlanPopup kind={kind} visible={createOpen} onClose={() => setCreateOpen(false)} />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useColorScheme } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -51,6 +51,9 @@ function useCountUp(to: number, delay: number, duration = 1100) {
  */
 export default function OnboardingCreatedScreen() {
   const theme = useTheme();
+  // Reached from Piani to add one plan: "Vedi il tuo piano" goes back there, past the first-run roadmap.
+  const { add: addParam } = useLocalSearchParams<{ add?: string }>();
+  const add = addParam === 'diet' || addParam === 'training' ? addParam : null;
   const dark = useColorScheme() === 'dark';
   const answers = useOnboardingStore((s) => s.answers);
   const mode = (answers.mode as OnboardingMode | undefined) ?? 'both';
@@ -93,7 +96,10 @@ export default function OnboardingCreatedScreen() {
         ) : null}
       </View>
       <FadeInView delay={start + 900}>
-        <PrimaryButton label="Continua" onPress={() => router.push('/onboarding-roadmap')} />
+        <PrimaryButton
+          label={add ? 'Vedi il tuo piano' : 'Continua'}
+          onPress={() => (add ? router.replace({ pathname: '/plans', params: { kind: add } }) : router.push('/onboarding-roadmap'))}
+        />
       </FadeInView>
     </ScreenScroll>
   );
