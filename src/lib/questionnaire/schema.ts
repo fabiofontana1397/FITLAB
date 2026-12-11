@@ -180,10 +180,10 @@ export function buildActivityQuestions(activities: string[]): Question[] {
 
 export type OnboardingMode = 'diet' | 'training' | 'both';
 
-const DIET_ONLY_STEP_IDS = new Set(['eatingHabits', 'preferences']);
+export const DIET_ONLY_STEP_IDS = new Set(['eatingHabits', 'preferences']);
 /** Asked of everyone, before the plan choice: who you are, your body, your goal, how much you move. */
 export const BASE_STEP_IDS = new Set(['about', 'physical', 'goal', 'daily']);
-const TRAINING_ONLY_STEP_IDS = new Set(['training', 'availability', 'limitations']);
+export const TRAINING_ONLY_STEP_IDS = new Set(['training', 'availability', 'limitations']);
 
 /** Filters the full step list down to what a given diet/training/both choice should show. */
 export function stepsForMode(mode: OnboardingMode): OnboardingStep[] {

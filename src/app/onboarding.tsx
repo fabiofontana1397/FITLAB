@@ -106,7 +106,7 @@ export default function OnboardingScreen() {
   // left off rather than at the top — see resumeIndex.
   const [cursor, setCursor] = useState(() => {
     const saved = add ? mode : ((answers.mode as OnboardingMode) ?? null);
-    const savedFlow = buildFlow(saved, add && saved ? { ...answers, mode: saved } : answers, { health: useHealthStore.getState().provider == null });
+    const savedFlow = buildFlow(saved, add && saved ? { ...answers, mode: saved } : answers, { health: useHealthStore.getState().provider == null, only: add ?? undefined });
     const start = saved ? resumeIndex(savedFlow, answers) : 0;
     return { id: savedFlow[start].id, index: start };
   });
@@ -121,7 +121,10 @@ export default function OnboardingScreen() {
   useEffect(() => {
     healthProvider.availability().then((a) => setHealthAvailable(a.available)).catch(() => {});
   }, []);
-  const flow = useMemo(() => buildFlow(mode, answers, { health: healthAvailable && healthShown }), [mode, answers, healthAvailable, healthShown]);
+  const flow = useMemo(
+    () => buildFlow(mode, answers, { health: healthAvailable && healthShown, only: add ?? undefined }),
+    [mode, answers, healthAvailable, healthShown, add]
+  );
 
   // Position is held as the *id* of the screen being shown, with its last
   // known index only as a fallback: answering a question can insert or remove
@@ -230,7 +233,7 @@ export default function OnboardingScreen() {
     const before = new Set(flow.filter((x) => isOpen(x, answers)).map((x) => x.id));
     for (const [id, value] of Object.entries(changes)) setAnswer(id, value);
     const next = { ...answers, ...changes };
-    const nextFlow = buildFlow(mode, next, { health: healthAvailable && healthShown });
+    const nextFlow = buildFlow(mode, next, { health: healthAvailable && healthShown, only: add ?? undefined });
     const to = firstNewlyOpen(nextFlow, next, before, 0);
     if (to < 0) return;
     setOpenBefore(before);

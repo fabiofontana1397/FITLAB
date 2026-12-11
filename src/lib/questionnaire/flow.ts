@@ -11,7 +11,7 @@
  * current answers after every change without losing the user's place.
  */
 import { getStepQuestions, isAnswered } from '@/lib/questionnaire/step-questions';
-import { BASE_STEP_IDS, stepsForMode, type OnboardingMode, type OnboardingStep, type Question } from '@/lib/questionnaire/schema';
+import { BASE_STEP_IDS, DIET_ONLY_STEP_IDS, stepsForMode, TRAINING_ONLY_STEP_IDS, type OnboardingMode, type OnboardingStep, type Question } from '@/lib/questionnaire/schema';
 
 export const INTRO_SCREEN_ID = '__intro';
 export const SUMMARY_SCREEN_ID = '__summary';
@@ -58,7 +58,15 @@ export type FlowScreen =
  * conditional questions honest (answering "mi alleno a casa" inserts the
  * equipment screen right after the current one, un-answering removes it).
  */
-export function buildFlow(mode: OnboardingMode | null, answers: Record<string, unknown>, opts: { health?: boolean } = {}): FlowScreen[] {
+/**
+ * `only`: a plan added from Piani. After the base questions, only that plan's own questions: adding the diet asks
+ * nothing about the gym (and the other way round). The answers the other plan already has stay as they are.
+ */
+export function buildFlow(
+  mode: OnboardingMode | null,
+  answers: Record<string, unknown>,
+  opts: { health?: boolean; only?: 'diet' | 'training' } = {}
+): FlowScreen[] {
   // Base questions first (name, body, goal, daily activity), for everyone; then the plan choice ("intro");
   // then the questions of the chosen plan, and the summary.
   const steps = stepsForMode(mode ?? 'both');
@@ -107,8 +115,11 @@ export function buildFlow(mode: OnboardingMode | null, answers: Record<string, u
   screens.push({ id: INTRO_SCREEN_ID, kind: 'intro' });
   if (!mode) return screens;
 
+  const ownSteps = opts.only === 'diet' ? DIET_ONLY_STEP_IDS : opts.only === 'training' ? TRAINING_ONLY_STEP_IDS : null;
   steps.forEach((step, index) => {
-    if (!BASE_STEP_IDS.has(step.id)) pushStep(step, index);
+    if (BASE_STEP_IDS.has(step.id)) return;
+    if (ownSteps && !ownSteps.has(step.id)) return;
+    pushStep(step, index);
   });
   screens.push({ id: PREPARING_SCREEN_ID, kind: 'preparing' });
   screens.push({ id: SUMMARY_SCREEN_ID, kind: 'summary' });
