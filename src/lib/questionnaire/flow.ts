@@ -58,21 +58,26 @@ export type FlowScreen =
  * conditional questions honest (answering "mi alleno a casa" inserts the
  * equipment screen right after the current one, un-answering removes it).
  */
+/** The training answers the diet uses too: which sports, and on which days (the calories of each day). */
+const DIET_ENERGY_IDS = new Set(['activitiesPracticed', 'weekPlan']);
+
 /**
  * `only`: a plan added from Piani. After the base questions, only that plan's own questions: adding the diet asks
- * nothing about the gym (and the other way round). The answers the other plan already has stay as they are.
+ * nothing about the gym but the sports and the week, which set the calories, when not answered yet (`skip`: the
+ * questions already answered when the questionnaire opened). The other way round, nothing about food.
  */
 export function buildFlow(
   mode: OnboardingMode | null,
   answers: Record<string, unknown>,
-  opts: { health?: boolean; only?: 'diet' | 'training' } = {}
+  opts: { health?: boolean; only?: 'diet' | 'training'; skip?: ReadonlySet<string> } = {}
 ): FlowScreen[] {
   // Base questions first (name, body, goal, daily activity), for everyone; then the plan choice ("intro");
   // then the questions of the chosen plan, and the summary.
-  const steps = stepsForMode(mode ?? 'both');
+  // Adding a plan filters the steps itself (`only`), from the full list: the diet still reaches the week of sport.
+  const steps = stepsForMode(opts.only ? 'both' : (mode ?? 'both'));
   const screens: FlowScreen[] = [];
-  const pushStep = (step: OnboardingStep, index: number) => {
-    const questions = getStepQuestions(step, answers);
+  const pushStep = (step: OnboardingStep, index: number, keep?: (q: Question) => boolean) => {
+    const questions = keep ? getStepQuestions(step, answers).filter(keep) : getStepQuestions(step, answers);
     const times = questions.filter((q) => q.type === 'time');
     const usual = questions.filter((q) => q.id.startsWith('usual'));
     const pickers = questions.filter((q) => q.type === 'foodPicker');
@@ -118,7 +123,12 @@ export function buildFlow(
   const ownSteps = opts.only === 'diet' ? DIET_ONLY_STEP_IDS : opts.only === 'training' ? TRAINING_ONLY_STEP_IDS : null;
   steps.forEach((step, index) => {
     if (BASE_STEP_IDS.has(step.id)) return;
-    if (ownSteps && !ownSteps.has(step.id)) return;
+    if (ownSteps && !ownSteps.has(step.id)) {
+      // The diet still needs the person's week of sport: it sets each day's calories (training days burn more).
+      // Asked only if it wasn't answered already (`skip`); nothing else about training.
+      if (opts.only === 'diet' && step.id === 'training') pushStep(step, index, (q) => DIET_ENERGY_IDS.has(q.id) && !opts.skip?.has(q.id));
+      return;
+    }
     pushStep(step, index);
   });
   screens.push({ id: PREPARING_SCREEN_ID, kind: 'preparing' });
