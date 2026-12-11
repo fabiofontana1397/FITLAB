@@ -94,6 +94,7 @@ export default function PlansScreen() {
           {/* Fixed under the title, as in Allenamento and Nutrizione. */}
           <View style={styles.switcher}>
             <SegmentedControl
+              variant="dark"
               options={[
                 { value: 'diet', label: 'Nutrizione' },
                 { value: 'training', label: 'Allenamento' },

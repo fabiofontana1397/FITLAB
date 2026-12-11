@@ -25,7 +25,7 @@ export function useModePageState(): ModePageState | null {
 export function ModeSwitch<T extends string>({ options }: { options: SegmentOption<T>[] }) {
   const ctx = useContext(SwitchContext);
   if (!ctx) return null;
-  return <SegmentedControl options={options} value={ctx.value as T} onChange={(v) => ctx.onChange(v)} />;
+  return <SegmentedControl variant="dark" options={options} value={ctx.value as T} onChange={(v) => ctx.onChange(v)} />;
 }
 
 /**

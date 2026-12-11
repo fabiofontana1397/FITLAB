@@ -180,6 +180,7 @@ export default function ProgressScreen() {
           {/* Fixed under the title, as in Allenamento and Nutrizione. */}
           <View style={styles.tabs}>
             <SegmentedControl
+              variant="dark"
               options={[
                 { value: 'peso', label: 'Peso' },
                 { value: 'misure', label: 'Misure' },

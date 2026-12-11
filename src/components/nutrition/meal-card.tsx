@@ -5,6 +5,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTi
 import { FoodThumb } from '@/components/nutrition/food-thumb';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
+import { IconCircle } from '@/components/orra/orra';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
 import { useTheme } from '@/hooks/use-theme';
@@ -68,33 +69,20 @@ export function MealCard({ label, icon, entries, totals, expanded, onToggle, onE
 
   return (
     <FlatCard radius={24} style={styles.card}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${label}, ${Math.round(totals.kcal)} kcal`} style={styles.header}>
-        <View style={styles.icon}>
-          <Icon name={icon} size={22} color={theme.text} strokeWidth={1.4} />
-        </View>
+      {/* design-new (orra): the meal as a pill row — black icon circle, name, the macros on one grey line, kcal in green. */}
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${label}, ${Math.round(totals.kcal)} kcal`} style={[styles.header, { backgroundColor: theme.backgroundElement }]}>
+        <IconCircle icon={icon} />
         <View style={styles.titleCol}>
           <ThemedText style={styles.name} numberOfLines={1}>
             {label}
           </ThemedText>
+          <ThemedText style={styles.macroLine} themeColor="textSecondary" numberOfLines={1}>
+            {entries.length === 0 ? 'Da tracciare' : MACROS.map((m) => `${m.letter} ${Math.round(totals[m.key])}`).join(' · ')}
+          </ThemedText>
         </View>
-        <View style={styles.kcalCol}>
-          <ThemedText style={[styles.kcal, { color: theme.brandGreen }]}>{Math.round(totals.kcal)} kcal</ThemedText>
-        </View>
+        <ThemedText style={[styles.kcal, { color: theme.success }]}>{Math.round(totals.kcal)}</ThemedText>
+        <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={14} color={theme.textSecondary} />
       </Pressable>
-
-      <View style={styles.macroRow}>
-        {MACROS.map((m) => (
-          <View key={m.key} style={styles.macroItem} accessible accessibilityLabel={`${m.name} ${Math.round(totals[m.key])} grammi`}>
-            <Icon name={m.icon} size={15} color={theme.textSecondary} strokeWidth={1.5} />
-            <ThemedText style={styles.macro} themeColor="textSecondary">
-              {m.letter}
-            </ThemedText>
-            <ThemedText style={styles.macroValue} numberOfLines={1}>
-              {Math.round(totals[m.key])} g
-            </ThemedText>
-          </View>
-        ))}
-      </View>
 
       <Animated.View style={[styles.frame, frameStyle]} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
         <View
@@ -102,7 +90,7 @@ export function MealCard({ label, icon, entries, totals, expanded, onToggle, onE
             const h = e.nativeEvent.layout.height;
             if (h > 0 && h !== contentHeight.value) contentHeight.value = h;
           }}>
-          <View style={[styles.rule, { backgroundColor: theme.borderStrong }]} />
+          <View style={{ height: 6 }} />
           {entries.map((entry, i) => {
             const food = findFood(entry.foodId);
             const m = macrosForEntry(entry);
@@ -139,7 +127,7 @@ export function MealCard({ label, icon, entries, totals, expanded, onToggle, onE
               onAddFood();
             }}
             accessibilityRole="button"
-            style={[styles.addButton, { borderColor: theme.borderStrong }, entries.length > 0 && styles.addButtonAfterRows]}>
+            style={[styles.addButton, { borderColor: 'transparent', backgroundColor: theme.backgroundSelected }, entries.length > 0 && styles.addButtonAfterRows]}>
             <Icon name="plus" size={18} color={theme.textSecondary} />
             <ThemedText style={styles.addLabel} themeColor="textSecondary">
               Aggiungi alimento
@@ -153,15 +141,17 @@ export function MealCard({ label, icon, entries, totals, expanded, onToggle, onE
 
 const styles = StyleSheet.create({
   card: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 16,
+    padding: 8,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    borderRadius: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
+  macroLine: { fontSize: 12, lineHeight: 16 },
   // As tall as the two text lines beside it, so the icon sits centred on them.
   icon: {
     width: 24,
@@ -174,18 +164,18 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   name: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '700',
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '600',
   },
   kcalCol: {
     alignItems: 'flex-end',
     flexShrink: 1,
   },
   kcal: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '700',
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '600',
   },
   // Three equal columns, so P, C and G line up from one meal to the next.
   macroRow: {

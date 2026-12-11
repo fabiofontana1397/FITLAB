@@ -6,7 +6,13 @@ import { TimingQuick } from '@/constants/motion';
 import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Orra, Radius, Spacing } from '@/constants/theme';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+
+/** The dark capsule behind the orra selector (same content box as the glass track). */
+function DarkTrack({ style, children }: { radius?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  return <View style={[{ backgroundColor: Orra.panel, borderRadius: 999, padding: 5 }, style]}><View style={{ flexDirection: 'row', flexGrow: 1 }}>{children}</View></View>;
+}
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
@@ -18,6 +24,8 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   scrollable?: boolean;
+  /** design-new (orra): the page's top selector — a dark capsule with the choice as a white pill. */
+  variant?: 'dark';
 };
 
 export function SegmentedControl<T extends string>({
@@ -25,7 +33,9 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   scrollable,
+  variant,
 }: SegmentedControlProps<T>) {
+  const dark = variant === 'dark';
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
   const [widths, setWidths] = useState<Record<string, number>>({});
@@ -64,10 +74,11 @@ export function SegmentedControl<T extends string>({
     setPositions((prev) => ({ ...prev, [key]: x }));
   };
 
+  const Track = dark ? DarkTrack : LiquidGlass;
   const content = (
-    <LiquidGlass radius={Radius.pill} style={styles.track}>
+    <Track radius={Radius.pill} style={styles.track}>
       {activeWidth != null && (
-        <Animated.View style={[styles.indicator, liquidLensStyle(isDark), indicatorStyle]} />
+        <Animated.View style={[styles.indicator, dark ? { backgroundColor: Orra.pill } : liquidLensStyle(isDark), indicatorStyle]} />
       )}
       {options.map((option) => {
         const active = option.value === value;
@@ -79,17 +90,17 @@ export function SegmentedControl<T extends string>({
               if (option.value !== value) hapticSelection();
               onChange(option.value);
             }}
-            style={styles.item}
+            style={[styles.item, dark && styles.itemDark]}
             hitSlop={4}>
             <ThemedText
               type="smallBold"
-              style={{ color: active ? theme.text : theme.textSecondary }}>
+              style={dark ? { color: active ? Orra.inkOnPill : Orra.inactiveOnDark, fontWeight: active ? '600' : '400' } : { color: active ? theme.text : theme.textSecondary }}>
               {option.label}
             </ThemedText>
           </Pressable>
         );
       })}
-    </LiquidGlass>
+    </Track>
   );
 
   if (scrollable) {
@@ -109,6 +120,7 @@ const styles = StyleSheet.create({
     padding: Spacing.half,
     position: 'relative',
   },
+  itemDark: { paddingVertical: 10 },
   item: {
     flex: 1,
     paddingVertical: Spacing.two,

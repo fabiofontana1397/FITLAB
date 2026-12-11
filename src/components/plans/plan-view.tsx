@@ -7,6 +7,7 @@ import { GlassPopup } from '@/components/glass/glass-popup';
 import { MonthWeeksProgress } from '@/components/plans/month-timeline';
 import { PlanJourneySheet } from '@/components/plans/plan-journey-sheet';
 import { Reveal } from '@/components/motion/reveal';
+import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
 import { ThemedText } from '@/components/themed-text';
 import { CheckinInfoPopup } from '@/components/training/checkin-info-popup';
 import { Collapsible } from '@/components/ui/collapsible';
@@ -15,6 +16,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { OnBrand, Radius, Spacing } from '@/constants/theme';
+import { Orra } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 import { mondayIndex } from '@/lib/mock/dates';
@@ -166,7 +168,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
         </View>
         {unlocked ? (
           <View style={styles.stack}>
-            <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+            <SegmentedControl variant="dark" options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
             <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
               {renderDay(selectedMonth, selectedWeekday)}
             </Animated.View>
@@ -190,7 +192,9 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
       ) : (
         <>
       <Reveal index={0}>
-        <FlatCard radius={Radius.large} style={styles.box}>
+        {/* design-new (orra): the plan box is the dark panel, drawn in the dark scheme whatever the page's. */}
+        <ColorSchemeOverride.Provider value="dark">
+        <FlatCard radius={28} tint={Orra.panel} style={styles.box}>
           {/* The macro plan: its name, and the button that opens the whole plan month by month. */}
           <View style={styles.headRow}>
             <View style={styles.flex}>
@@ -349,7 +353,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
           {unlocked ? (
             <InsetCardContext.Provider value>
               <View style={styles.stack}>
-                <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+                <SegmentedControl variant="dark" options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
                 <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
                   {renderDay(selectedMonth, selectedWeekday)}
                 </Animated.View>
@@ -368,6 +372,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
             </Animated.View>
           )}
         </FlatCard>
+        </ColorSchemeOverride.Provider>
       </Reveal>
 
       {unlocked && footer ? (

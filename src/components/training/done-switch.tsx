@@ -21,6 +21,8 @@ export type DoneSwitchProps = {
   /** Read by VoiceOver/TalkBack: the session's name. */
   title: string;
   testID?: string;
+  /** design-new: drawn on the orange session card — a dark see-through track, a white thumb, white labels. */
+  onBrand?: boolean;
 };
 
 /**
@@ -28,7 +30,7 @@ export type DoneSwitchProps = {
  * over with a spring; on "Fatto" it turns green with white text. The state always reads at a glance, and the same
  * switch takes the mark back.
  */
-export function DoneSwitch({ done, onChange, title, testID }: DoneSwitchProps) {
+export function DoneSwitch({ done, onChange, title, testID, onBrand }: DoneSwitchProps) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const [width, setWidth] = useState(0);
@@ -96,7 +98,7 @@ export function DoneSwitch({ done, onChange, title, testID }: DoneSwitchProps) {
     [onChange]
   );
 
-  const thumbBase = dark ? theme.backgroundSelected : '#FFFFFF';
+  const thumbBase = onBrand ? '#FFFFFF' : dark ? theme.backgroundSelected : '#FFFFFF';
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pos.value * run }],
     backgroundColor: interpolateColor(pos.value, [0.35, 0.65], [thumbBase, GREEN]),
@@ -117,24 +119,24 @@ export function DoneSwitch({ done, onChange, title, testID }: DoneSwitchProps) {
       accessibilityState={{ checked: done }}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={() => commit(!done)}
-      style={[styles.track, { backgroundColor: theme.backgroundElement }]}
+      style={[styles.track, { backgroundColor: onBrand ? 'rgba(0,0,0,0.26)' : theme.backgroundElement }, onBrand && { marginTop: 0, height: 46, borderRadius: 23 }]}
       {...pan.panHandlers}>
       {width > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={[styles.thumb, { width: run, boxShadow: '0px 3px 10px rgba(0,0,0,0.10)' }, Platform.OS === 'web' ? ({ cursor: 'grab' } as object) : null, thumbStyle]}
+          style={[styles.thumb, onBrand && { height: 38, borderRadius: 19 }, { width: run, boxShadow: '0px 3px 10px rgba(0,0,0,0.10)' }, Platform.OS === 'web' ? ({ cursor: 'grab' } as object) : null, thumbStyle]}
         />
       ) : null}
       <View pointerEvents="none" style={styles.side}>
         <Animated.View style={[styles.sideInner, leftStyle]}>
-          <Icon name="dumbbellFill" size={18} color={theme.text} />
-          <ThemedText style={styles.label}>Da fare</ThemedText>
+          <Icon name="dumbbellFill" size={18} color={onBrand ? '#111111' : theme.text} />
+          <ThemedText style={[styles.label, onBrand && { color: '#111111' }]}>Da fare</ThemedText>
         </Animated.View>
       </View>
       <View pointerEvents="none" style={styles.side}>
         <Animated.View style={[styles.sideInner, rightStyle]}>
-          <Icon name="check" size={16} strokeWidth={2.6} color={theme.textSecondary} />
-          <ThemedText style={styles.label} themeColor="textSecondary">
+          <Icon name="check" size={16} strokeWidth={2.6} color={onBrand ? '#FFFFFF' : theme.textSecondary} />
+          <ThemedText style={[styles.label, onBrand && { color: '#FFFFFF' }]} themeColor="textSecondary">
             Fatto
           </ThemedText>
         </Animated.View>

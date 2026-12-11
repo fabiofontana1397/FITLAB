@@ -41,16 +41,17 @@ import { appLocale } from '@/lib/i18n/locale';
 
 const SCREEN_PADDING = Layout.screenGutter;
 /** The hero's top: pure black in both schemes, so the box starts black at the top edge of the screen. */
-const HERO_LIGHT = '#000000';
-const HERO_DARK = '#000000';
+const HERO_LIGHT = '#1D4A4E';
+const HERO_DARK = '#1D4A4E';
 /** "Brace": the hero starts in pure black at the top and glows into FitLab orange at its bottom edge. */
 // Many close stops along an eased curve (black held at the top, orange building toward the bottom), so the ramp
 // has no visible kinks or bands; it runs straight down so the top edge meets the header's black with no seam.
-const HERO_EMBER = ['#050403', '#0E0A07', '#1C1008', '#2E1609', '#46200C', '#662C0F', '#8A3A11', '#B24C15', '#DA6018', '#FF7A1A'] as const;
+// design-new (orra): the green of the "Assunte" card — petrol at the top, through green, to a lime glow at the bottom.
+const HERO_EMBER = ['#1D4A4E', '#215450', '#265F53', '#2C6B57', '#33785C', '#3A8663', '#3E9470', '#4FA06F', '#68AE6E', '#86BF6C'] as const;
 const HERO_EMBER_LOCATIONS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] as const;
 /** Brighter macro colours and a light track, so the rings still read where the hero turns orange. */
-const HERO_RING_TRACK = 'rgba(255,255,255,0.16)';
-const HERO_CALORIE_BAR = '#FF8F2A';
+const HERO_RING_TRACK = 'rgba(255,255,255,0.28)';
+const HERO_CALORIE_BAR = '#FFFFFF';
 const HERO_PADDING_TOP = 6;
 
 /** Italian thousands-separated magnitude ("2.254"), hand-rolled for the
@@ -165,9 +166,10 @@ function CalorieTracking() {
 
   // Macro colours from the dark palette: they sit on the black hero in both schemes.
   const macroRings = [
-    { key: 'protein' as const, label: 'P', color: '#FF9A3D', target: macroTargets.protein },
-    { key: 'carbs' as const, label: 'C', color: '#22D46E', target: macroTargets.carbs },
-    { key: 'fats' as const, label: 'G', color: '#FFC93C', target: macroTargets.fats },
+    // design-new: white rings on the green hero, like the bars of the orra cards.
+    { key: 'protein' as const, label: 'P', color: '#FFFFFF', target: macroTargets.protein },
+    { key: 'carbs' as const, label: 'C', color: '#FFFFFF', target: macroTargets.carbs },
+    { key: 'fats' as const, label: 'G', color: '#FFFFFF', target: macroTargets.fats },
   ];
   const heroColor = useColorScheme() === 'dark' ? HERO_DARK : HERO_LIGHT;
   useHeroStatusBar();
@@ -401,9 +403,9 @@ function CalorieHero({
               trackColor={HERO_RING_TRACK}>
               <ThemedText style={styles.ringValue}>{Math.round(totals[macro.key])} g</ThemedText>
             </ProgressRing>
-            <ThemedText style={styles.ringLabel}>
+            <ThemedText style={[styles.ringLabel, { color: '#FFFFFF' }]}>
               {macro.label}{' '}
-              <ThemedText style={styles.ringTarget} themeColor="textSecondary">
+              <ThemedText style={[styles.ringTarget, { color: 'rgba(255,255,255,0.85)' }]}>
                 / {Math.round(macro.target)} g
               </ThemedText>
             </ThemedText>

@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { FlatCard } from '@/components/ui/flat-card';
+import { MonoLabel } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/hooks/use-theme';
 import { dayOfMonth, isToday, weekdayShort } from '@/lib/mock/dates';
@@ -28,7 +29,8 @@ export type TrainingWeekCardProps = {
 export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayComplete, onToggleDayComplete, dayType }: TrainingWeekCardProps) {
   const theme = useTheme();
   return (
-    <FlatCard radius={20} style={styles.card}>
+    // design-new (orra): the week on a dark capsule, the day picked a white pill.
+    <View style={styles.card}>
       <View style={styles.row}>
         {weekDates.map((date) => {
           const selected = date === selectedDate;
@@ -43,9 +45,9 @@ export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayC
                 if (!selected) hapticSelection();
                 onSelectDate(date);
               }}
-              style={[styles.col, selected && { backgroundColor: theme.accentSoft }]}>
-              <ThemedText style={[styles.weekday, { color: selected ? theme.accent : theme.textTertiary }]}>{weekdayShort(date).charAt(0).toUpperCase() + weekdayShort(date).slice(1)}</ThemedText>
-              <ThemedText style={styles.date}>{dayOfMonth(date)}</ThemedText>
+              style={[styles.col, selected && { backgroundColor: Orra.pill }]}>
+              <MonoLabel style={styles.weekday} color={selected ? Orra.inkOnPill : Orra.inactiveOnDark}>{weekdayShort(date)}</MonoLabel>
+              <ThemedText style={[styles.date, { color: selected ? Orra.inkOnPill : Orra.textOnDark }]}>{dayOfMonth(date)}</ThemedText>
               {type === 'workout' ? (
                 <Pressable
                   onPress={(e) => {
@@ -59,15 +61,15 @@ export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayC
                   accessibilityState={{ checked: complete }}
                   accessibilityLabel={complete ? 'Allenamento fatto' : 'Segna allenamento come fatto'}
                   style={styles.marker}>
-                  <Icon name="dumbbellFill" size={18} color={complete ? theme.accent : today ? theme.text : theme.textTertiary} />
+                  <Icon name="dumbbellFill" size={18} color={complete ? Orra.dot : selected ? Orra.inkOnPill : today ? Orra.textOnDark : '#636366'} />
                 </Pressable>
               ) : type === 'rest' ? (
                 <View style={styles.marker} accessibilityLabel="Giorno di riposo">
-                  <Icon name="moon" size={14} color={theme.textTertiary} />
+                  <Icon name="moon" size={14} color={selected ? Orra.inkOnPill : '#636366'} />
                 </View>
               ) : type === 'cardio' ? (
                 <View style={styles.marker} accessibilityLabel="Cardio">
-                  <Icon name="running" size={15} color={theme.textTertiary} />
+                  <Icon name="running" size={15} color={selected ? Orra.inkOnPill : '#636366'} />
                 </View>
               ) : (
                 <View style={styles.marker} />
@@ -76,14 +78,15 @@ export function TrainingWeekCard({ weekDates, selectedDate, onSelectDate, isDayC
           );
         })}
       </View>
-    </FlatCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: Orra.panel,
+    borderRadius: 26,
+    padding: 6,
   },
   row: {
     flexDirection: 'row',
@@ -91,23 +94,21 @@ const styles = StyleSheet.create({
   col: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 9,
-    borderRadius: 14,
+    paddingTop: 8,
+    paddingBottom: 6,
+    borderRadius: 999,
   },
   weekday: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '600',
+    fontSize: 9,
   },
   date: {
-    marginTop: 5,
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '700',
+    marginTop: 2,
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '500',
   },
   marker: {
-    marginTop: 7,
+    marginTop: 3,
     width: 22,
     height: 22,
     alignItems: 'center',
