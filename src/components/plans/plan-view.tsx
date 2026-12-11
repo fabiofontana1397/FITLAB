@@ -283,7 +283,9 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               })}
           </View>
 
-          <View>
+          {/* Only in the layout while open: a closed one would still add the box's gap. */}
+          {monthInfoOpen ? (
+            <View>
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
                 {/* The month at a glance, shown with its description. */}
               {monthSummary && unlocked ? (
@@ -342,7 +344,8 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 </View>
               ) : null}
             </Collapsible>
-          </View>
+            </View>
+          ) : null}
 
           {/* The month's figures as dark tiles (basal metabolism, calories on training and rest days…). */}
           {summaryItems.length > 0 && unlocked ? (

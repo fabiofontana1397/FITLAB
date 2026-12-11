@@ -97,6 +97,9 @@ export function SegmentedControl<T extends string>({
             hitSlop={4}>
             <ThemedText
               type="smallBold"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
               style={dark ? { color: active ? Orra.inkOnPill : Orra.inactiveOnDark, fontWeight: active ? '600' : '400' } : { color: active ? theme.text : theme.textSecondary }}>
               {option.label}
             </ThemedText>

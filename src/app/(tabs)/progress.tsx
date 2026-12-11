@@ -133,6 +133,8 @@ export default function ProgressScreen() {
   const weekDelta = latest.weightKg - lastWeekBody.weightKg;
 
   const sinceStart = latest.weightKg - startBody.weightKg;
+  // design-new: with no weigh-in yet the figures read "—", never 0,0 kg.
+  const hasWeight = entries.some((e) => e.weightKg > 0);
   // 0 = the person gave no goal weight: nothing about a goal is shown (never an invented one).
   const hasGoal = currentUser.targetWeightKg > 0;
 
@@ -201,8 +203,8 @@ export default function ProgressScreen() {
       {/* design-new (orra): three pills on top — from the start, the last week, the goal — then the weight card with
           the current weight, the range selector and the weight as capsule bars. */}
       <View style={styles.orraPills}>
-        <StatPill label="Da inizio" value={signedKg(sinceStart)} unit="kg" />
-        <StatPill label="Ult. sett." value={signedKg(weekDelta)} unit="kg" />
+        <StatPill label="Da inizio" value={hasWeight ? signedKg(sinceStart) : '—'} unit={hasWeight ? 'kg' : undefined} />
+        <StatPill label="Ult. sett." value={hasWeight ? signedKg(weekDelta) : '—'} unit={hasWeight ? 'kg' : undefined} />
         <StatPill label="Obiettivo" value={hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—'} unit={hasGoal ? 'kg' : undefined} />
       </View>
 
@@ -211,10 +213,12 @@ export default function ProgressScreen() {
           <View style={{ flex: 1 }}>
             <ThemedText style={styles.orraCaption} themeColor="textSecondary">Peso attuale</ThemedText>
             <View style={styles.bigRow}>
-              <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1).replace('.', ',')}</ThemedText>
-              <ThemedText style={styles.bigUnit} themeColor="textSecondary">
-                kg
-              </ThemedText>
+              <ThemedText style={styles.bigNumber}>{hasWeight ? latest.weightKg.toFixed(1).replace('.', ',') : '—'}</ThemedText>
+              {hasWeight ? (
+                <ThemedText style={styles.bigUnit} themeColor="textSecondary">
+                  kg
+                </ThemedText>
+              ) : null}
             </View>
           </View>
           <Pressable
@@ -364,9 +368,10 @@ export default function ProgressScreen() {
       {tab === 'foto' ? (
         <>
       <View style={{ gap: 14 }}>
-        <Pressable onPress={() => setPosePickerOpen(true)} style={[styles.addPhotoRow, { borderColor: theme.boxEdge }]}>
-          <Icon name="camera" size={20} color={theme.accent} />
-          <ThemedText style={[styles.addPhotoLabel, { color: theme.accent }]}>Aggiungi foto</ThemedText>
+        {/* design-new: a real orange pill button, not orange text. */}
+        <Pressable onPress={() => setPosePickerOpen(true)} accessibilityRole="button" style={[styles.addPhotoRow, { borderColor: 'transparent', backgroundColor: theme.accent, borderRadius: 999, minHeight: 50 }]}>
+          <Icon name="camera" size={20} color="#FFFFFF" />
+          <ThemedText style={[styles.addPhotoLabel, { color: '#FFFFFF' }]}>Aggiungi foto</ThemedText>
         </Pressable>
 
         {photosByDay.length === 0 ? (

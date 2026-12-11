@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { GlassSurface } from '@/components/glass/glass-surface';
 import { ThemedText } from '@/components/themed-text';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { type IconName } from '@/components/ui/icon';
+import { IconCircle } from '@/components/orra/orra';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -21,13 +22,14 @@ export function InsightCard({ icon = 'sparkle', tone = 'neutral', headline, body
 
   return (
     <GlassSurface level="card" radius={Radius.large} style={styles.wrapper}>
-      <View style={[styles.accentBar, { backgroundColor: toneColor }]} />
+      {/* design-new (orra): no coloured edge — the icon sits in the black circle, the tone is a small dot by the title. */}
       <View style={styles.body}>
-        <View style={styles.iconBubble}>
-          <Icon name={icon} size={20} color={theme.text} />
-        </View>
+        <IconCircle icon={icon} size={34} />
         <View style={styles.textCol}>
-          <ThemedText type="smallBold">{headline}</ThemedText>
+          <View style={styles.titleRow}>
+            <View style={[styles.toneDot, { backgroundColor: toneColor }]} />
+            <ThemedText type="smallBold" style={{ flexShrink: 1 }}>{headline}</ThemedText>
+          </View>
           <ThemedText type="caption" themeColor="textSecondary" style={styles.bodyText}>
             {body}
           </ThemedText>
@@ -59,6 +61,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toneDot: { width: 6, height: 6, borderRadius: 3 },
   textCol: {
     flex: 1,
     gap: 2,

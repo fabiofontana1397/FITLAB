@@ -195,8 +195,9 @@ export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = 
             <View style={styles.headingText}>
               {/* design-new (orra): the popup title like the page titles — first word in ink, the rest in grey. */}
               <ThemedText type="display" style={styles.title} accessibilityRole="header">
-                {title.indexOf(' ') > 0 ? title.slice(0, title.indexOf(' ')) : title}
-                {title.indexOf(' ') > 0 ? (
+                {/* Long titles (a dish name) stay in one colour. */}
+                {title.indexOf(' ') > 0 && title.split(' ').length <= 3 ? title.slice(0, title.indexOf(' ')) : title}
+                {title.indexOf(' ') > 0 && title.split(' ').length <= 3 ? (
                   <ThemedText type="display" style={styles.title} themeColor="textSecondary">
                     {title.slice(title.indexOf(' '))}
                   </ThemedText>

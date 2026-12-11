@@ -64,9 +64,9 @@ export function OrraBadge({ label }: { label: string }) {
   );
 }
 
-export function MonoLabel({ children, color, style }: { children: ReactNode; color?: string; style?: StyleProp<TextStyle> }) {
+export function MonoLabel({ children, color, style, numberOfLines }: { children: ReactNode; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const theme = useTheme();
-  return <AppText style={[styles.mono, { color: color ?? theme.textSecondary }, style]}>{typeof children === 'string' ? children.toUpperCase() : children}</AppText>;
+  return <AppText numberOfLines={numberOfLines} style={[styles.mono, { color: color ?? theme.textSecondary }, style]}>{typeof children === 'string' ? children.toUpperCase() : children}</AppText>;
 }
 
 export function DarkCapsule({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

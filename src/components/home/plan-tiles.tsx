@@ -108,7 +108,7 @@ function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<type
 /** design-new: the next meal as a square tile — the meal and its time, the dish cut out on the tile, its name, kcal. */
 function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
   const theme = useTheme();
-  const when = meal.when === 'domani' ? `Domani ${meal.time}` : meal.time;
+  const when = meal.time;
   const open = () => {
     hapticTap();
     router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
@@ -118,9 +118,9 @@ function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<ty
       {/* design-new: "Prossimo pasto" with the meal and its time, the dish large, its name under it. */}
       <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
         <ThemedText style={styles.squareHeading} numberOfLines={1}>
-          Prossimo pasto
+          {meal.when === 'domani' ? 'Domani' : 'Prossimo pasto'}
         </ThemedText>
-        <MonoLabel style={{ fontSize: 9 }}>{`${meal.label} · ${when}`}</MonoLabel>
+        <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>{`${meal.label} · ${when}`}</MonoLabel>
         <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={112} radius={56} /> : <DishPlaceholder size={96} radius={48} />}</View>
         <ThemedText style={styles.squareTitle} numberOfLines={2}>
           {meal.name}
