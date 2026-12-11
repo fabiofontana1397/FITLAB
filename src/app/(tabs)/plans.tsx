@@ -5,12 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { DietPlanView, TrainingPlanView } from '@/components/plans/plan-kinds';
 import { NutritionSupervisionCard } from '@/components/plans/nutrition-supervision-card';
 import { TargetsPlanView } from '@/components/plans/targets-plan-view';
-import { CreatePlanPopup, PlanSourceBanner, usePlanNeverRequested } from '@/components/plans/plan-source-banner';
+import { PlanSourceBanner, usePlanNeverRequested } from '@/components/plans/plan-source-banner';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { TabHeader } from '@/components/tab-header';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
-import { PrimaryButton } from '@/components/ui/primary-button';
+import { GeneratePlanCard } from '@/components/plans/generate-plan-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useEnsurePlan } from '@/hooks/use-ensure-plan';
 import { Layout } from '@/constants/theme';
@@ -64,7 +64,6 @@ export default function PlansScreen() {
   useEnsurePlan('training');
   useEnsurePlan('diet');
   const neverRequested = usePlanNeverRequested(kind);
-  const [createOpen, setCreateOpen] = useState(false);
   const answers = useOnboardingStore((s) => s.answers);
   // safety engine: a frozen plan, or a questionnaire condition that needs a professional, replaces the plan view
   const questionnaireSupervision = Object.keys(answers).length > 0 ? supervisionReasons(buildUserContext(answers)) : [];
@@ -134,16 +133,17 @@ export default function PlansScreen() {
           checkinPendingMonth={checkinPendingMonth}
           onCheckin={() => router.push('/monthly-checkin')}
         />
+      ) : neverRequested ? (
+        // No plan of this kind: the invitation to have FitLab build one (intro, questions, then the plan).
+        <GeneratePlanCard kind={kind} />
       ) : (
         <FlatCard radius={28} style={styles.empty}>
           <ThemedText type="smallBold">{kind === 'training' ? 'Nessun programma di allenamento' : 'Nessun piano alimentare'}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {neverRequested ? 'Il tuo percorso non lo prevede. Con “Cambia” puoi crearne uno o caricare il tuo.' : 'Il piano è in preparazione.'}
+            Il piano è in preparazione.
           </ThemedText>
-          {neverRequested ? <PrimaryButton label="Piano creato da FitLab" variant="ghost" dense onPress={() => setCreateOpen(true)} style={styles.emptyAction} /> : null}
         </FlatCard>
       )}
-      <CreatePlanPopup kind={kind} visible={createOpen} onClose={() => setCreateOpen(false)} />
     </ScreenScroll>
   );
 }
@@ -153,5 +153,4 @@ const styles = StyleSheet.create({
   switcher: { marginTop: -4, marginBottom: 10 },
   banner: { marginBottom: 12 },
   empty: { padding: 20, gap: 6 },
-  emptyAction: { marginTop: 8, alignSelf: 'flex-start' },
 });

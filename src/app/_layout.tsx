@@ -206,6 +206,8 @@ export default function RootLayout() {
           <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="onboarding-created" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="onboarding-roadmap" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          <Stack.Screen name="plan-intro" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          <Stack.Screen name="plan-questions" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           {/* Profilo, Promemoria, the two plans and the calorie-chart guide are bottom sheets drawn by SheetScreen
               itself (it owns the slide-up, the backdrop and the drag-down),
               so the route only has to get out of its way: transparent, with

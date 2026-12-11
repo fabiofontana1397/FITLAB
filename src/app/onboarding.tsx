@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { parseWeekPlan } from '@/lib/questionnaire/week-plan';
 import { baselineKcal } from '@/domain/energy';
 import { ProfilePreparing } from '@/components/onboarding/profile-preparing';
@@ -75,7 +75,20 @@ export default function OnboardingScreen() {
   const resetStartingWeight = useBodyStore((s) => s.resetStartingWeight);
   const generatePlans = usePlanStore((s) => s.generatePlans);
 
-  const [mode, setMode] = useState<OnboardingMode | null>((answers.mode as OnboardingMode) ?? null);
+  // From Piani ("Genera il tuo piano"): a plan is added to the ones the person has. The mode grows to include it and
+  // the questionnaire opens at its first unanswered question; the answers already given stay.
+  const { add: addParam } = useLocalSearchParams<{ add?: string }>();
+  const add = addParam === 'diet' || addParam === 'training' ? addParam : null;
+  const [mode, setMode] = useState<OnboardingMode | null>(() => {
+    const saved = (answers.mode as OnboardingMode) ?? null;
+    if (!add) return saved;
+    return saved == null || saved === add ? add : 'both';
+  });
+  useEffect(() => {
+    if (add && mode && answers.mode !== mode) setAnswer('mode', mode);
+    // Once, when the questionnaire opens to add a plan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Apple sign-in already gave us the name: count it as answered so the name screen is skipped.
   useEffect(() => {
@@ -92,8 +105,8 @@ export default function OnboardingScreen() {
   // Answers are saved question by question, so the flow opens where it was
   // left off rather than at the top — see resumeIndex.
   const [cursor, setCursor] = useState(() => {
-    const saved = (answers.mode as OnboardingMode) ?? null;
-    const savedFlow = buildFlow(saved, answers, { health: useHealthStore.getState().provider == null });
+    const saved = add ? mode : ((answers.mode as OnboardingMode) ?? null);
+    const savedFlow = buildFlow(saved, add && saved ? { ...answers, mode: saved } : answers, { health: useHealthStore.getState().provider == null });
     const start = saved ? resumeIndex(savedFlow, answers) : 0;
     return { id: savedFlow[start].id, index: start };
   });
@@ -263,6 +276,12 @@ export default function OnboardingScreen() {
     const firstName = typeof answers.firstName === 'string' ? answers.firstName.trim() : '';
     if (firstName) useUserStore.setState({ name: firstName });
     finalizeOnboarding(profileFromContext(results.ctx, results.targets));
+    if (add) {
+      // Adding one plan to an app already in use: the starting weight and the other plan stay as they are.
+      void generatePlans(cleaned, { only: add });
+      router.replace({ pathname: '/onboarding-created', params: { add } });
+      return;
+    }
     resetStartingWeight(results.ctx.weightKg, daysAgoISO(0));
     // Fire-and-forget: the congratulations/roadmap screens don't need the plan
     // immediately, and the AI strategy call can take a few seconds — onboarding
