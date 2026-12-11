@@ -154,7 +154,7 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
 
   return (
     <View>
-      <FlatCard radius={22} style={styles.dropdown}>
+      <FlatCard radius={26} style={styles.dropdown}>
         <Pressable
           onPress={() => {
             hapticTap();
@@ -167,7 +167,7 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
           accessibilityLabel={`${line.title}. ${kind === 'training' ? 'Cambia il tipo di programma' : 'Cambia il tipo di piano'}`}
           style={({ pressed }) => [styles.head, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <View style={styles.badge}>
+          <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
             {isGenerating ? (
               <ActivityIndicator size="small" color={iconColor} />
             ) : currentOption?.icon === 'brand' || !currentOption ? (
@@ -227,8 +227,8 @@ export function PlanSourceBanner({ kind, initialOpen }: { kind: Kind; /** Opens 
 
 const styles = StyleSheet.create({
   dropdown: { overflow: 'hidden' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6 },
-  badge: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingLeft: 6, paddingRight: 14, paddingVertical: 6 },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
   title: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },

@@ -12,7 +12,7 @@ import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { TabHeader } from '@/components/tab-header';
-import { ArrowCircle, DashedBar, GradientCard, OrraBadge, OrraPanel, orraText } from '@/components/orra/orra';
+import { ArrowCircle, DashedBar, GradientCard, OrraBadge, OrraPanel, StatPill, orraText } from '@/components/orra/orra';
 import { DoneSwitch } from '@/components/training/done-switch';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { LoggedActivitiesCard } from '@/components/training/logged-activities-card';
@@ -165,6 +165,12 @@ function PlanTraining() {
     return mine === undefined || theirs === undefined ? 0 : theirs - mine;
   };
 
+  // design-new: the week's sessions done out of planned, and the kcal of the ones done.
+  const weekWorkoutDates = viewedWeekDates.filter((d) => dayPlanOf(d)?.type === 'workout');
+  const weekPlanned = weekWorkoutDates.length;
+  const weekDone = weekWorkoutDates.filter((d) => isDayComplete(d)).length;
+  const weekKcal = weekWorkoutDates.filter((d) => isDayComplete(d)).reduce((sum, d) => sum + plannedSessionKcal(dayPlanOf(d)!, ctx), 0);
+
   const headingOf = (date: string) =>
     date === today
       ? 'Allenamento di oggi'
@@ -182,7 +188,7 @@ function PlanTraining() {
         contentContainerStyle={styles.list}
         header={
           <>
-            <TabHeader title="Allenamento" onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
+            <TabHeader title="Scheda settimana" breadcrumb="Allenamento" onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
           </>
         }>
         <Reveal index={0}>
@@ -196,20 +202,6 @@ function PlanTraining() {
         />
         </Reveal>
 
-        <Reveal index={1}>
-        <PressableScale
-          onPress={() => openPopup(() => setLogActivityVisible(true))}
-          accessibilityRole="button"
-          haptic="press"
-          scaleTo={0.97}
-          style={[styles.registerButton, { backgroundColor: theme.accent }]}>
-          <View style={styles.registerPlus}>
-            <Icon name="plus" size={24} color={OnBrand.text} />
-          </View>
-          <ThemedText style={styles.registerLabel}>Registra allenamento</ThemedText>
-          <Icon name="chevronRight" size={16} color={OnBrand.text} />
-        </PressableScale>
-        </Reveal>
 
         {showMissed ? (
           <Reveal index={2}>
@@ -264,7 +256,7 @@ function PlanTraining() {
                   <GradientCard tone="burn" style={styles.sessionCard}>
                     <View style={styles.sessionTop}>
                       <ThemedText style={orraText.cardTitle}>{date === today ? 'Seduta di oggi' : headingOf(date)}</ThemedText>
-                      <OrraBadge label={done ? `${plannedSessionKcal(day, ctx)} kcal` : `${(day.exercises ?? []).length} esercizi`} />
+                      <OrraBadge label={`Mese ${monthIndex}`} />
                     </View>
                     <ThemedText style={styles.sessionTitle} numberOfLines={1} adjustsFontSizeToFit>
                       {day.title}
@@ -272,28 +264,50 @@ function PlanTraining() {
                     <ThemedText style={orraText.cardSub}>
                       {plannedSessionMinutes(day, ctx)} min · {(day.exercises ?? []).length} {(day.exercises ?? []).length === 1 ? 'esercizio' : 'esercizi'}
                     </ThemedText>
-                    <View style={styles.sessionBar}>
-                      <DashedBar
-                        progress={(day.exercises ?? []).length ? (day.exercises ?? []).filter((ex) => isExerciseCompleted(completedExercises, ex.id, date)).length / (day.exercises ?? []).length : 0}
-                        segments={Math.max(1, (day.exercises ?? []).length)}
-                      />
+                    <View style={styles.sessionFoot}>
+                      <View style={{ flex: 1 }}>
+                        <DashedBar
+                          progress={(day.exercises ?? []).length ? (day.exercises ?? []).filter((ex) => isExerciseCompleted(completedExercises, ex.id, date)).length / (day.exercises ?? []).length : 0}
+                          segments={Math.max(1, (day.exercises ?? []).length)}
+                        />
+                      </View>
+                      {date <= today ? (
+                        <View style={styles.toggle} accessibilityRole="radiogroup">
+                          {(['todo', 'done'] as const).map((k) => {
+                            const on = (k === 'done') === done;
+                            return (
+                              <Pressable
+                                key={k}
+                                onPress={() => (k === 'done') !== done && toggleDayComplete(date)}
+                                accessibilityRole="radio"
+                                accessibilityState={{ checked: on }}
+                                style={[styles.toggleItem, on && styles.toggleOn]}>
+                                <ThemedText style={[styles.toggleText, { color: on ? '#111111' : '#FFFFFF', fontWeight: on ? '600' : '400' }]}>{k === 'done' ? 'Fatto' : 'Da fare'}</ThemedText>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ) : !done ? (
+                        <Pressable onPress={() => swapWithToday(date)} accessibilityRole="button" accessibilityLabel={`Anticipa a oggi: ${day.title}`} style={styles.swapPill}>
+                          <Icon name="swap" size={14} color="#111111" />
+                          <ThemedText style={styles.swapText}>Anticipa</ThemedText>
+                        </Pressable>
+                      ) : null}
                     </View>
-                    {date <= today ? (
-                      <DoneSwitch onBrand done={done} title={day.title} onChange={(next) => next !== done && toggleDayComplete(date)} />
-                    ) : !done ? (
-                      <Pressable onPress={() => swapWithToday(date)} accessibilityRole="button" accessibilityLabel={`Anticipa a oggi: ${day.title}`} style={styles.swapPill}>
-                        <Icon name="swap" size={16} color="#111111" />
-                        <ThemedText style={styles.swapText}>Anticipa a oggi</ThemedText>
-                      </Pressable>
-                    ) : null}
                   </GradientCard>
+                  <View style={styles.pillsRow}>
+                    <StatPill icon="timerLine" label="Settimana" value={`${weekDone} / ${weekPlanned}`} />
+                    <StatPill icon="flame" label="Kcal sett." value={weekKcal.toLocaleString('it-IT')} />
+                    <Pressable onPress={() => openPopup(() => setLogActivityVisible(true))} accessibilityRole="button" accessibilityLabel="Registra allenamento" style={[styles.plusButton, { backgroundColor: theme.accent }]}>
+                      <Icon name="plus" size={22} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
                   <OrraPanel title="Esercizi" subtitle={day.title} right={<ArrowCircle label="Apri la seduta" onPress={() => router.push({ pathname: '/workout-detail', params: { date } })} />}>
-                    <View style={[styles.exerciseList, { backgroundColor: theme.backgroundElement }]}>
-                      {(day.exercises ?? []).map((exercise, i) => (
+                    <View style={styles.exerciseList}>
+                      {(day.exercises ?? []).map((exercise) => (
                         <PlanExerciseRow
                           key={exercise.id}
-                          compact
-                          divider={i > 0}
+                          orra
                           exercise={exercise}
                           history={[]}
                           latestWeightKg={null}
@@ -367,9 +381,16 @@ const styles = StyleSheet.create({
   sessionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sessionTitle: { marginTop: 10, fontSize: 40, lineHeight: 44, fontWeight: '500', letterSpacing: -1.6, color: '#FFFFFF' },
   sessionBar: { marginTop: 14, marginBottom: 14 },
-  swapPill: { height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  sessionFoot: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggle: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 999, padding: 3 },
+  toggleItem: { paddingHorizontal: 12, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  toggleOn: { backgroundColor: '#FFFFFF' },
+  toggleText: { fontSize: 12 },
+  pillsRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  plusButton: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  swapPill: { height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   swapText: { fontSize: 14, fontWeight: '600', color: '#111111' },
-  exerciseList: { borderRadius: 20, overflow: 'hidden' },
+  exerciseList: { gap: 8 },
   // Tighter than the app's section gap: the week, the button and the days read as one list.
   list: {
     gap: 12,

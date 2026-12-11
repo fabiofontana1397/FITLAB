@@ -4,6 +4,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ExerciseInfoModal } from '@/components/training/exercise-info-modal';
+import { IconCircle, ThinBar } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
 import { NewLoadModal } from '@/components/training/new-load-modal';
 import { FlatCard } from '@/components/ui/flat-card';
 import { ThemedText } from '@/components/themed-text';
@@ -27,6 +29,8 @@ export type PlanExerciseRowProps = {
   /** One slim line (picture, name, sets × reps and rest) for the list that unfolds under a session's box; tapped, the
    * exercise's sheet. */
   compact?: boolean;
+  /** design-new: the orra pill row (Allenamento). */
+  orra?: boolean;
   /** A hairline above the line (every compact line but the first). */
   divider?: boolean;
 };
@@ -40,6 +44,7 @@ export function PlanExerciseRow({
   onAddLoad,
   compact,
   divider,
+  orra,
 }: PlanExerciseRowProps) {
   const theme = useTheme();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -83,6 +88,39 @@ export function PlanExerciseRow({
       onClose={() => setInfoOpen(false)}
     />
   );
+
+  if (orra) {
+    // design-new (orra): a pill row — black circle with a barbell, the name, sets × reps with a status dot, a thin bar
+    // that fills when the exercise is done, RIR and rest underneath. The row opens the exercise's sheet.
+    return (
+      <>
+        <PressableScale
+          onPress={() => setInfoOpen(true)}
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={`${exercise.name}, ${setsLabel}, recupero ${restLabel}${completed ? ', fatto' : ''}. Come si esegue`}
+          style={[styles.orraRow, { backgroundColor: theme.backgroundElement }]}>
+          <IconCircle icon="barbellLine" />
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <View style={styles.orraHead}>
+              <ThemedText style={styles.orraName} numberOfLines={1}>
+                {exercise.name}
+              </ThemedText>
+              <ThemedText style={styles.orraSets} themeColor="textSecondary">
+                <ThemedText style={[styles.orraSets, { color: completed ? Orra.dot : theme.textTertiary }]}>● </ThemedText>
+                {setsLabel}
+              </ThemedText>
+            </View>
+            <ThinBar progress={completed ? 1 : 0} />
+            <ThemedText style={styles.orraSub} themeColor="textSecondary" numberOfLines={1}>
+              {exercise.rir != null ? `RIR ${exercise.rir} · ` : ''}rec {restLabel}
+            </ThemedText>
+          </View>
+        </PressableScale>
+        {sheet}
+      </>
+    );
+  }
 
   if (compact) {
     return (
@@ -282,6 +320,11 @@ function CompletionToggle({ completed, onToggle }: { completed: boolean; onToggl
 }
 
 const styles = StyleSheet.create({
+  orraRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12 },
+  orraHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  orraName: { flexShrink: 1, fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  orraSets: { fontSize: 11, lineHeight: 14 },
+  orraSub: { fontSize: 11, lineHeight: 14 },
   card: {
     padding: Spacing.three,
     gap: Spacing.three,

@@ -179,7 +179,7 @@ function CalorieTracking() {
       reveal
       header={
         <ColorSchemeOverride.Provider value="dark">
-          <TabHeader title="Nutrizione" onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
+          <TabHeader title="Nutrizione" collapseOn={scrollOffset} onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
         </ColorSchemeOverride.Provider>
       }
       topSurface={heroColor}

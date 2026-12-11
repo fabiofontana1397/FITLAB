@@ -1,4 +1,5 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { LiquidGlassButton } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +22,8 @@ export type TabHeaderProps = {
   onCalendarPress?: () => void;
   /** On a page opened from the menu (Profilo, Notifiche, Impostazioni): a back button takes the logo's place. */
   onBack?: () => void;
+  /** design-new: the page's scroll offset; when given, the big title folds away as the page scrolls. */
+  collapseOn?: SharedValue<number>;
 };
 
 /**
@@ -28,7 +31,7 @@ export type TabHeaderProps = {
  * page title (with an optional line under it) on the left; on the right the
  * calendar (when the page has one) and the menu (Profilo, Notifiche, Impostazioni).
  */
-export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack }: TabHeaderProps) {
+export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack, collapseOn }: TabHeaderProps) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < NARROW;
   const size = narrow ? 36 : 40;
@@ -36,6 +39,16 @@ export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack
   const space = title.indexOf(' ');
   const head = space > 0 ? title.slice(0, space) : title;
   const tail = space > 0 ? title.slice(space) : '';
+  const titleH = narrow ? 40 : 48;
+  const fold = useAnimatedStyle(() => {
+    if (!collapseOn) return {};
+    const y = collapseOn.value;
+    return {
+      height: interpolate(y, [0, 70], [titleH, 0], Extrapolation.CLAMP),
+      opacity: interpolate(y, [0, 45], [1, 0], Extrapolation.CLAMP),
+      marginTop: interpolate(y, [0, 70], [0, -8], Extrapolation.CLAMP),
+    };
+  });
   // design-new (orra): a thin top line — the mark and a mono path — with the round buttons, then the page title,
   // big and in two tones (first word in full ink, the rest in grey).
   return (
@@ -60,10 +73,12 @@ export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack
           <HeaderMenu size={size} />
         </View>
       </View>
-      <ThemedText style={[styles.title, narrow && styles.titleNarrow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {head}
-        {tail ? <ThemedText style={[styles.title, narrow && styles.titleNarrow]} themeColor="textSecondary">{tail}</ThemedText> : null}
-      </ThemedText>
+      <Animated.View style={[{ overflow: 'hidden' }, fold]}>
+        <ThemedText style={[styles.title, narrow && styles.titleNarrow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {head}
+          {tail ? <ThemedText style={[styles.title, narrow && styles.titleNarrow]} themeColor="textSecondary">{tail}</ThemedText> : null}
+        </ThemedText>
+      </Animated.View>
     </View>
   );
 }
