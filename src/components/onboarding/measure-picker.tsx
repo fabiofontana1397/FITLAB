@@ -45,7 +45,7 @@ export function HeightPicker({ value, onChange, min, max }: HeightPickerProps) {
   return (
     <View style={styles.root}>
       <View style={styles.toggle}>
-        <SegmentedControl
+        <SegmentedControl variant="dark"
           options={[
             { value: 'cm', label: 'cm' },
             { value: 'ftin', label: 'ft/in' },
@@ -109,7 +109,7 @@ export function WeightPicker({ value, onChange, min, max, fallbackKg = 75 }: Wei
   return (
     <View style={styles.root}>
       <View style={styles.toggle}>
-        <SegmentedControl
+        <SegmentedControl variant="dark"
           options={[
             { value: 'kg', label: 'kg' },
             { value: 'lb', label: 'lb' },
