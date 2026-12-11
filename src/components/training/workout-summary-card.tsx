@@ -87,7 +87,8 @@ export function WorkoutSummaryCard({ title, minutes, kcal, onOpen, onStart, onSw
         accessibilityState={expanded === undefined ? undefined : { expanded }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.row} pointerEvents="box-none">
+      {/* With the switch the row is always as tall as the kcal pill, so the title stays still when the pill loads in. */}
+      <View style={[styles.row, doneSwitch ? styles.rowSteady : null]} pointerEvents="box-none">
         <View style={styles.open} pointerEvents="none">
           <View style={styles.textCol}>
             <ThemedText style={styles.title} numberOfLines={1}>
@@ -219,6 +220,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  rowSteady: {
+    minHeight: 34,
   },
   badge: {
     alignItems: 'center',
