@@ -47,17 +47,18 @@ const easeAt = (t: number) => t * t * (3 - 2 * t);
 const WASH_MAX_ALPHA = 0.78;
 
 /** Height of one tab button; with the bar's 3 pt padding the whole bar is 58 pt. */
-const TAB_HEIGHT = 52;
+const TAB_HEIGHT = 44;
 
 // Tab focus: settles quickly with just a whisper of overshoot on the pill.
 const SpringTab: WithSpringConfig = { damping: 19, mass: 0.7, stiffness: 230 };
 
 const TAB_ITEMS: { name: string; href: Href; label: string; icon: IconName }[] = [
-  { name: 'index', href: '/', label: 'Home', icon: 'home' },
-  { name: 'training', href: '/training', label: 'Allenamento', icon: 'training' },
-  { name: 'nutrition', href: '/nutrition', label: 'Nutrizione', icon: 'nutrition' },
-  { name: 'plans', href: '/plans', label: 'Piani', icon: 'plans' },
-  { name: 'progress', href: '/progress', label: 'Progressi', icon: 'progress' },
+  // design-new: the thin line icons of the orra bar.
+  { name: 'index', href: '/', label: 'Home', icon: 'categoryAll' },
+  { name: 'training', href: '/training', label: 'Allenamento', icon: 'barbellLine' },
+  { name: 'nutrition', href: '/nutrition', label: 'Nutrizione', icon: 'utensils' },
+  { name: 'plans', href: '/plans', label: 'Piani', icon: 'calendar' },
+  { name: 'progress', href: '/progress', label: 'Progressi', icon: 'trendUp' },
 ];
 
 export default function AppTabs() {
@@ -205,7 +206,7 @@ function TabButton({
       <Animated.View style={[styles.focusPill, { backgroundColor: Orra.pill }, pillStyle]} />
       <Animated.View style={[styles.tabContent, contentStyle]}>
         <Animated.View style={iconStyle}>
-          <Icon name={icon} size={22} color={color} />
+          <Icon name={icon} size={isFocused ? 17 : 20} color={color} />
         </Animated.View>
         {isFocused ? (
           <Animated.View entering={FadeIn.duration(220).delay(60)} exiting={FadeOut.duration(90)}>
@@ -248,7 +249,9 @@ const styles = StyleSheet.create({
   },
   barRow: {
     flexDirection: 'row',
-    padding: 6,
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   // 52 pt of button in 3 pt of padding makes a 58 pt bar.
   tabButton: {
@@ -260,7 +263,7 @@ const styles = StyleSheet.create({
   tabContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   focusPill: {
     position: 'absolute',
@@ -272,5 +275,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 13,
+    fontWeight: '600',
   },
 });

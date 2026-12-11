@@ -7,7 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
-import { ArrowCircle, OrraPanel, PillRow } from '@/components/orra/orra';
+import { ArrowCircle, MonoLabel, OrraPanel, PillRow } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -35,7 +35,7 @@ const BUTTON = 40;
  * meal's icon and name on top; the dish photo on the left, the dish with its calories and macros on the right. Tapped,
  * it opens that meal's recipe on Piani → Nutrizione. With no diet made yet, an invitation to create one.
  */
-export function PlanTiles() {
+export function PlanTiles({ square = false }: { /** design-new: a square tile beside the workout one. */ square?: boolean } = {}) {
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const generating = usePlanStore((s) => s.isGenerating);
   const answers = useOnboardingStore((s) => s.answers);
@@ -46,7 +46,7 @@ export function PlanTiles() {
   const paused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
 
   if (paused) return null;
-  if (!dietPlan) return generating || !neverRequested ? null : <CreateCard />;
+  if (!dietPlan) return generating || !neverRequested ? null : square ? <CreateSquare /> : <CreateCard />;
 
   const today = daysAgoISO(0);
   const tomorrow = addDaysISO(today, 1);
@@ -61,7 +61,7 @@ export function PlanTiles() {
   const date = meal.when === 'domani' ? tomorrow : today;
   const planMeal = dayDiet(date)?.meals.find((m) => m.slotId === meal.slot);
   const photo = planMeal && meal.hasRecipe ? dishImage(planMeal.recipe?.dishId, planMeal.items.map((i) => i.name)) : undefined;
-  return <NextMealCard meal={meal} photo={photo} date={date} />;
+  return square ? <NextMealSquare meal={meal} photo={photo} date={date} /> : <NextMealCard meal={meal} photo={photo} date={date} />;
 }
 
 function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
@@ -105,6 +105,55 @@ function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<type
  * No diet yet: the invitation to have one, which opens Piani on Nutrizione with the ways to have it already unfolded.
  * A soft light sweeps the button every few seconds to draw the eye.
  */
+/** design-new: the next meal as a square tile — the meal and its time, the dish cut out on the tile, its name, kcal. */
+function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
+  const theme = useTheme();
+  const when = meal.when === 'domani' ? `Domani ${meal.time}` : meal.time;
+  const open = () => {
+    hapticTap();
+    router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
+  };
+  return (
+    <PressableScale onPress={open} scaleTo={0.97} style={styles.squareWrap} accessibilityRole="button" accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal`} testID="home-next-meal">
+      <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+        <View style={styles.squareHead}>
+          <MonoLabel style={{ fontSize: 9, flex: 1 }} color={theme.textSecondary}>{`${meal.label} · ${when}`}</MonoLabel>
+        </View>
+        <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={74} radius={37} /> : <DishPlaceholder size={74} radius={37} />}</View>
+        <ThemedText style={styles.squareTitle} numberOfLines={2}>
+          {meal.name}
+        </ThemedText>
+        <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText style={[styles.squareSub, { fontWeight: '600' }]}>{formatKcal(meal.kcal)} kcal</ThemedText>
+          {`  P ${meal.protein} · C ${meal.carbs} · G ${meal.fats}`}
+        </ThemedText>
+      </View>
+    </PressableScale>
+  );
+}
+
+function CreateSquare() {
+  const theme = useTheme();
+  const open = () => {
+    hapticTap();
+    router.navigate({ pathname: '/plans', params: { kind: 'diet', choose: '1' } } as unknown as Href);
+  };
+  return (
+    <PressableScale onPress={open} scaleTo={0.97} style={styles.squareWrap} accessibilityRole="button" accessibilityLabel="Piano nutrizionale: crea il tuo piano" testID="home-create-diet-plan">
+      <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+        <MonoLabel style={{ fontSize: 9 }}>Prossimo pasto</MonoLabel>
+        <ThemedText style={[styles.squareTitle, { marginTop: 'auto' }]} numberOfLines={3}>
+          Il tuo piano nutrizionale
+        </ThemedText>
+        <View style={[styles.createPill, { backgroundColor: theme.accent }]}>
+          <BrandMark height={10} color={OnBrand.text} />
+          <ThemedText style={styles.createPillText}>Crea</ThemedText>
+        </View>
+      </View>
+    </PressableScale>
+  );
+}
+
 function CreateCard() {
   const reduceMotion = useReducedMotion();
   const sweep = useSharedValue(0);
@@ -148,6 +197,14 @@ function CreateCard() {
 }
 
 const styles = StyleSheet.create({
+  squareWrap: { flex: 1 },
+  square: { aspectRatio: 1, borderRadius: 24, padding: 14, gap: 4 },
+  squareHead: { flexDirection: 'row', alignItems: 'center' },
+  squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  squareTitle: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  squareSub: { fontSize: 11, lineHeight: 14 },
+  createPill: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  createPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   wrap: {},
   card: { padding: 14, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },

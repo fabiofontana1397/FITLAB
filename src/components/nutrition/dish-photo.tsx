@@ -45,7 +45,8 @@ export function DishPhoto({ image, size = 64, radius = 14, eager = false }: { im
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   if (!FOOD_IMAGES_ENABLED) return <DishPlaceholder size={size} radius={radius} />;
-  const uri = mealImageUri(image, dark);
+  // design-new: always the cut-out photo, so the plate sits straight on the app's colour in both themes.
+  const uri = mealImageUri(image, true);
   const fallback = <Icon name="utensils" size={Math.round(size * 0.38)} color={theme.textTertiary} />;
 
   if (!uri) {
@@ -64,12 +65,12 @@ export function DishPhoto({ image, size = 64, radius = 14, eager = false }: { im
       source={{ uri, width: 512, height: 512 }}
       width={size}
       radius={radius}
-      background={dark ? 'transparent' : PHOTO_BACKGROUND}
+      background="transparent"
       alt={image.alt}
       fallback={fallback}
       fill
       lazy={!eager}
-      recyclingKey={dark ? `${image.id}-cutout` : image.id}
+      recyclingKey={`${image.id}-cutout`}
       transition={eager ? 0 : 150}
     />
   );

@@ -142,7 +142,8 @@ export function PillRow({
   accessibilityLabel?: string;
 }) {
   const theme = useTheme();
-  const bg = white && theme.background !== '#000000' ? '#FFFFFF' : theme.backgroundElement;
+  // Meal photos are cut out now: every row sits on the same light grey.
+  const bg = white ? theme.backgroundElement : theme.backgroundElement;
   const content = (
     <View style={[styles.pillRow, { backgroundColor: bg }]}>
       <View style={styles.pillRowMain}>
