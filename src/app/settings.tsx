@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { GlassPreview } from '@/components/profile/glass-preview';
 import { IntegrationsSection } from '@/components/profile/integrations-section';
 import { WidgetSection } from '@/components/profile/widget-section';
 import { ThemedText } from '@/components/themed-text';
@@ -73,15 +72,15 @@ export default function SettingsScreen() {
     <PageScreen title="Impostazioni" subtitle="Tema, lingua, dispositivi salute, privacy e account">
       <View>
         <SectionHeader title="Tema" />
-        <SegmentedControl options={APPEARANCE_OPTIONS} value={appearance} onChange={setAppearance} />
+        <SegmentedControl variant="dark" options={APPEARANCE_OPTIONS} value={appearance} onChange={setAppearance} />
       </View>
 
       <View>
         <SectionHeader title={t('language.title')} />
-        <SegmentedControl options={LANGUAGE_OPTIONS} value={language} onChange={setLanguage} />
+        <SegmentedControl variant="dark" options={LANGUAGE_OPTIONS} value={language} onChange={setLanguage} />
       </View>
 
-      <GlassPreview />
+      {/* design-new: the Liquid Glass preview is set aside (the new look has no glass). */}
 
       <IntegrationsSection />
 

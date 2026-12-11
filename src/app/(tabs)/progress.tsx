@@ -16,6 +16,9 @@ import { FlatCard } from '@/components/ui/flat-card';
 import { GoalTrendChart } from '@/components/ui/goal-trend-chart';
 import { Icon } from '@/components/ui/icon';
 import { TabHeader } from '@/components/tab-header';
+import { IconCircle, MonoLabel, OrraPanel, StatPill } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
+import type { WeightPoint } from '@/components/ui/goal-trend-chart';
 import { InsightCard } from '@/components/ui/insight-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
@@ -176,7 +179,7 @@ export default function ProgressScreen() {
       contentContainerStyle={styles.page}
       header={
         <>
-          <TabHeader title="Progressi" />
+          <TabHeader title={tab === 'peso' ? 'Peso andamento' : tab === 'misure' ? 'Misure corpo' : 'Foto progressi'} breadcrumb="Progressi" />
           {/* Fixed under the title, as in Allenamento and Nutrizione. */}
           <View style={styles.tabs}>
             <SegmentedControl
@@ -195,9 +198,18 @@ export default function ProgressScreen() {
 
       {tab === 'peso' ? (
         <>
-      <FlatCard radius={CARD_RADIUS} style={styles.weightCard}>
+      {/* design-new (orra): three pills on top — from the start, the last week, the goal — then the weight card with
+          the current weight, the range selector and the weight as capsule bars. */}
+      <View style={styles.orraPills}>
+        <StatPill label="Da inizio" value={signedKg(sinceStart)} unit="kg" />
+        <StatPill label="Ult. sett." value={signedKg(weekDelta)} unit="kg" />
+        <StatPill label="Obiettivo" value={hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—'} unit={hasGoal ? 'kg' : undefined} />
+      </View>
+
+      <View style={[styles.orraWeightCard, { backgroundColor: theme.backgroundElevated }]}>
         <View style={styles.weightTop}>
-          <View>
+          <View style={{ flex: 1 }}>
+            <ThemedText style={styles.orraCaption} themeColor="textSecondary">Peso attuale</ThemedText>
             <View style={styles.bigRow}>
               <ThemedText style={styles.bigNumber}>{latest.weightKg.toFixed(1).replace('.', ',')}</ThemedText>
               <ThemedText style={styles.bigUnit} themeColor="textSecondary">
@@ -216,35 +228,7 @@ export default function ProgressScreen() {
           </Pressable>
         </View>
 
-        {/* Three key figures right under the weight: iOS-style tiles, small label on top, the value large below. */}
-        <View style={styles.statRow}>
-          {[
-            { key: 'start', label: "Dall'inizio", icon: sinceStart <= 0 ? 'trendDown' : 'trendUp', value: signedKg(sinceStart), unit: 'kg', color: deltaColor(sinceStart) },
-            { key: 'week', label: '7 giorni', icon: weekDelta <= 0 ? 'trendDown' : 'trendUp', value: signedKg(weekDelta), unit: 'kg', color: deltaColor(weekDelta) },
-            { key: 'goal', label: 'Obiettivo', icon: 'crosshair', value: hasGoal ? String(currentUser.targetWeightKg).replace('.', ',') : '—', unit: hasGoal ? 'kg' : '', color: theme.text },
-          ].map((stat) => (
-            <View key={stat.key} style={[styles.statTile, { backgroundColor: theme.backgroundElement }]}>
-              <View style={styles.statHead}>
-                <Icon name={stat.icon as 'trendDown' | 'trendUp' | 'crosshair'} size={13} color={theme.textSecondary} />
-                <ThemedText style={styles.statLabel} themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                  {stat.label}
-                </ThemedText>
-              </View>
-              <View style={styles.statValueRow}>
-                <ThemedText style={[styles.statValue, { color: stat.color }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {stat.value}
-                </ThemedText>
-                {stat.unit ? (
-                  <ThemedText style={styles.statUnit} themeColor="textTertiary">
-                    {stat.unit}
-                  </ThemedText>
-                ) : null}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        <View style={[styles.zoomTrack, { backgroundColor: theme.backgroundElement }]}>
+        <View style={[styles.orraZoom, { backgroundColor: theme.backgroundSelected === '#FFFFFF' ? '#E0E0E3' : theme.backgroundSelected }]}>
           {WEIGHT_ZOOMS.map((z) => {
             const active = z === zoom;
             return (
@@ -258,33 +242,17 @@ export default function ProgressScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={ZOOM_LABELS[z]}
-                style={[styles.zoomItem, active && [styles.zoomItemActive, { backgroundColor: theme.surfacePopup }]]}>
-                <ThemedText style={[styles.zoomLabel, { color: active ? theme.text : theme.textSecondary }]}>{z}</ThemedText>
+                style={[styles.orraZoomItem, active && { backgroundColor: theme.background === '#000000' ? '#3A3A3C' : '#FFFFFF' }]}>
+                <MonoLabel style={{ fontSize: 9 }} color={active ? theme.text : theme.textSecondary}>{z}</MonoLabel>
               </Pressable>
             );
           })}
         </View>
 
-        <View style={styles.chartBlock}>
-          <GoalTrendChart
-            points={weightSeries}
-            visibleCount={zoomCount}
-            target={null}
-            dateGranularity={weightZoomGranularity(zoom)}
-            height={188}
-            color={theme.accent}
-            targetColor={theme.brandGreen}
-            axisColor={theme.textTertiary}
-            gridColor={theme.backgroundElement}
-          />
-        </View>
-
-      </FlatCard>
-
-      <View style={styles.logHeader}>
-        <ThemedText style={styles.chartTitle}>Registrazioni</ThemedText>
+        <WeightCapsules points={weightSeries.slice(-zoomCount)} />
       </View>
-      <FlatCard radius={CARD_RADIUS} style={styles.logCard}>
+
+      <OrraPanel title="Registrazioni">
         {[...entries]
           .sort((x, y) => y.date.localeCompare(x.date))
           .slice(0, 8)
@@ -298,19 +266,26 @@ export default function ProgressScreen() {
                 setWeightModalOpen(true);
               }}
               accessibilityLabel={`Peso del ${entry.date}: ${entry.weightKg.toFixed(1)} kg`}>
-            <View
-              style={[
-                styles.logRow,
-                { backgroundColor: theme.backgroundElevated },
-                i === 0 && { backgroundColor: theme.accentSoft },
-                i > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
-              ]}>
-              <View style={[styles.logDot, { backgroundColor: i === 0 ? theme.accent : theme.textTertiary }]} />
-              <ThemedText style={styles.logDate} themeColor="textSecondary">
-                {new Date(entry.date).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}
-              </ThemedText>
-              <ThemedText style={styles.logWeight}>{entry.weightKg.toFixed(1)} kg</ThemedText>
-              <Icon name="chevronRight" size={16} color={theme.textTertiary} />
+            <View style={[styles.orraLogRow, { backgroundColor: theme.backgroundElement }]}>
+              <IconCircle icon="scale" />
+              <View style={{ flex: 1 }}>
+                <ThemedText style={styles.orraLogWeight}>{entry.weightKg.toFixed(1).replace('.', ',')} kg</ThemedText>
+                <ThemedText style={styles.orraLogDate} themeColor="textSecondary">
+                  {new Date(entry.date).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}
+                </ThemedText>
+              </View>
+              {(() => {
+                const sorted = [...entries].sort((x, y) => y.date.localeCompare(x.date));
+                const prev = sorted[i + 1];
+                if (!prev) return null;
+                const d = entry.weightKg - prev.weightKg;
+                return (
+                  <ThemedText style={styles.orraLogDate} themeColor="textSecondary">
+                    <ThemedText style={[styles.orraLogDate, { color: Orra.dot }]}>● </ThemedText>
+                    {`${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1).replace('.', ',')}`}
+                  </ThemedText>
+                );
+              })()}
             </View>
             </SwipeToDelete>
           ))}
@@ -319,7 +294,7 @@ export default function ProgressScreen() {
             Nessuna registrazione: tocca + per aggiungere il tuo peso.
           </ThemedText>
         ) : null}
-      </FlatCard>
+      </OrraPanel>
 
         </>
       ) : null}
@@ -487,7 +462,61 @@ export default function ProgressScreen() {
   );
 }
 
+/** design-new (orra): the weight as capsule bars — up to seven, each the average of its slice of the range; the last
+ * one in ink with its value on top, the others grey. Heights run between the range's lowest and highest weight. */
+function WeightCapsules({ points }: { points: WeightPoint[] }) {
+  const theme = useTheme();
+  const real = points.filter((p) => p.value != null) as (WeightPoint & { value: number })[];
+  if (real.length === 0) {
+    return (
+      <ThemedText style={{ textAlign: 'center', paddingVertical: 40, fontSize: 13 }} themeColor="textTertiary">
+        Nessun peso nel periodo
+      </ThemedText>
+    );
+  }
+  const n = Math.min(7, real.length);
+  const size = real.length / n;
+  const bars = Array.from({ length: n }, (_, i) => {
+    const slice = real.slice(Math.floor(i * size), Math.max(Math.floor((i + 1) * size), Math.floor(i * size) + 1));
+    return { value: slice.reduce((a, p) => a + p.value, 0) / slice.length, label: slice[slice.length - 1].xLabel };
+  });
+  const min = Math.min(...bars.map((b) => b.value));
+  const max = Math.max(...bars.map((b) => b.value));
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={styles.capsRow}>
+        {bars.map((b, i) => {
+          const last = i === bars.length - 1;
+          const h = max > min ? 0.3 + ((b.value - min) / (max - min)) * 0.7 : 0.6;
+          return (
+            <View key={i} style={styles.capCol}>
+              <ThemedText style={[styles.capValue, { color: last ? theme.text : 'transparent' }]}>{b.value.toFixed(1).replace('.', ',')}</ThemedText>
+              <View style={[styles.capTrack, { backgroundColor: theme.backgroundElement }]}>
+                <View style={[styles.capFill, { height: `${Math.round(h * 100)}%`, backgroundColor: last ? theme.text : theme.background === '#000000' ? '#48484A' : '#C7C7CC' }]} />
+              </View>
+              <MonoLabel style={{ fontSize: 8 }} color={last ? theme.text : theme.textSecondary}>{b.label}</MonoLabel>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  orraPills: { flexDirection: 'row', gap: 8 },
+  orraWeightCard: { borderRadius: 26, padding: 16, gap: 14 },
+  orraCaption: { fontSize: 13, lineHeight: 17 },
+  orraZoom: { flexDirection: 'row', borderRadius: 999, padding: 3, alignSelf: 'flex-start' },
+  orraZoomItem: { paddingHorizontal: 12, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  capsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  capCol: { flex: 1, alignItems: 'center', gap: 6 },
+  capValue: { fontSize: 10, lineHeight: 13, fontWeight: '600' },
+  capTrack: { width: '100%', maxWidth: 34, height: 130, borderRadius: 999, justifyContent: 'flex-end', overflow: 'hidden' },
+  capFill: { width: '100%', borderRadius: 999 },
+  orraLogRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 8 },
+  orraLogWeight: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  orraLogDate: { fontSize: 11, lineHeight: 14 },
   page: {
     paddingHorizontal: SCREEN_PADDING,
     gap: 0,

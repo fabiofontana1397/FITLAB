@@ -12,6 +12,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { Orra } from '@/constants/theme';
 import { hapticSoft, hapticTap } from '@/lib/haptics';
 import { useUserStore } from '@/store/user-store';
 
@@ -152,21 +153,22 @@ function MenuPanel({ anchor, visible, onClose }: { anchor: Anchor | null; visibl
           { top: anchor.top, right: anchor.right, transformOrigin: `${originX}px 0px` },
           panelStyle,
         ]}>
+        {/* design-new (orra): a plain white (dark grey) panel, no glass; the avatar a dark circle. */}
         <GlassSurface
           level="overlay"
           radius={Radius.large}
-          style={[styles.panel, !isDark && styles.panelFillLight, isDark && { backgroundColor: theme.surfacePopup }]}>
+          style={[styles.panel, { backgroundColor: isDark ? Orra.panel : '#FFFFFF' }]}>
           <Animated.View style={contentStyle}>
             <Pressable
               onPress={() => go('/profile')}
               accessibilityRole="button"
               accessibilityLabel="Profilo"
               style={({ pressed }) => [styles.profileRow, pressed && { backgroundColor: theme.backgroundSelected }]}>
-              <View style={[styles.avatar, { backgroundColor: theme.accentSoft }]}>
+              <View style={[styles.avatar, { backgroundColor: isDark ? '#FFFFFF' : Orra.panel }]}>
                 {avatarUri ? (
                   <Image source={{ uri: avatarUri }} style={styles.avatarImage} contentFit="cover" />
                 ) : (
-                  <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                  <ThemedText type="smallBold" style={{ color: isDark ? '#111111' : '#FFFFFF' }}>
                     {name.charAt(0).toUpperCase() || '?'}
                   </ThemedText>
                 )}

@@ -364,7 +364,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
           {/* The month's check-in: done, due now, or still to come. */}
           {checkinDone ? (
-            <View style={[styles.checkin, { backgroundColor: theme.backgroundElement }]} accessibilityLabel={`Check-in del Mese ${selectedMonth} completato`}>
+            <View style={[styles.checkin, { backgroundColor: '#2A2A2C' }]} accessibilityLabel={`Check-in del Mese ${selectedMonth} completato`}>
               <Icon name="checkCircle" size={18} color={theme.brandGreen} />
               <ThemedText style={styles.checkinText}>Check-in completato</ThemedText>
             </View>
@@ -383,10 +383,10 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               onPress={() => setCheckinInfoOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Check-in del Mese ${selectedMonth}: disponibile a fine mese`}
-              style={({ pressed }) => [styles.checkin, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.checkin, { backgroundColor: '#2A2A2C', opacity: pressed ? 0.6 : 1 }]}
             >
-              <Icon name="lock" size={16} color={theme.textSecondary} />
-              <ThemedText style={[styles.checkinText, { color: theme.textSecondary }]}>
+              <Icon name="lock" size={16} color={Orra.inactiveOnDark} />
+              <ThemedText style={[styles.checkinText, { color: Orra.inactiveOnDark }]}>
                 Check-in · {timeElapsed && isCurrent ? (daysLeft <= 1 ? 'da domani' : `tra ${daysLeft} giorni`) : `Mese ${selectedMonth}`}
               </ThemedText>
             </Pressable>
