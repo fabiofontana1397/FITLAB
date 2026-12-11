@@ -14,6 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
+import { BrandMark } from '@/components/ui/brand-mark';
+import { DashedBar, GradientCard, OrraBadge, ThinBar, orraText } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
 import { TimingQuick } from '@/constants/motion';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -63,27 +66,33 @@ export function PlanGenerationScreen({ isGenerating, failed = false, onRetry, on
         { paddingTop: insets.top + Spacing.four, paddingBottom: insets.bottom + Spacing.four },
       ]}
       showsVerticalScrollIndicator={false}>
-      <View style={styles.hero}>
-        <OrbitBadge failed={failed} />
-        <View style={styles.heading}>
-          <ThemedText type="display" style={styles.centered}>
-            {failed ? 'Non siamo riusciti a completare il piano' : 'Prepariamo il tuo piano personalizzato'}
-          </ThemedText>
-          <ThemedText type="default" themeColor="textSecondary" style={[styles.centered, styles.subtitle]}>
-            {failed
-              ? 'Le tue risposte sono salvate: puoi riprovare subito oppure entrare e generare il piano più tardi dal tuo profilo.'
-              : 'Stiamo trasformando le tue risposte in calorie, macro e sedute di allenamento.'}
-          </ThemedText>
+      {/* design-new (orra): the two-tone title, the orange card with how far the build is, and one row per step. */}
+      <ThemedText style={styles.orraTitle}>
+        {failed ? 'Piano non' : 'Stiamo creando'}
+        <ThemedText style={styles.orraTitle} themeColor="textSecondary">{failed ? ' completato' : ' il tuo piano'}</ThemedText>
+      </ThemedText>
+      {failed ? (
+        <ThemedText type="default" themeColor="textSecondary">
+          Le tue risposte sono salvate: puoi riprovare subito oppure entrare e generare il piano più tardi dal tuo profilo.
+        </ThemedText>
+      ) : null}
+
+      <GradientCard tone="burn" style={styles.orraCard}>
+        <View style={styles.orraCardTop}>
+          <View style={styles.orraCardBrand}>
+            <BrandMark height={14} color="#FFFFFF" />
+            <ThemedText style={orraText.cardTitle}>Piano FitLab</ThemedText>
+          </View>
+          <OrraBadge label={`${done}/${PHASES.length} fasi`} />
         </View>
-      </View>
+        <ThemedText style={styles.orraPct}>
+          {Math.round((done / PHASES.length) * 100)}
+          <ThemedText style={styles.orraPctUnit}>%</ThemedText>
+        </ThemedText>
+        <DashedBar progress={done / PHASES.length} segments={PHASES.length * 3} />
+      </GradientCard>
 
       <View style={styles.phases}>
-        <View style={[styles.track, { backgroundColor: theme.backgroundElement }]}>
-          <View style={[styles.trackFill, { width: `${(done / PHASES.length) * 100}%`, backgroundColor: failed ? theme.danger : theme.accent }]} />
-        </View>
-        <ThemedText type="caption" themeColor="textSecondary">
-          {done}/{PHASES.length} fasi completate
-        </ThemedText>
         {PHASES.map((phase, index) => (
           <PhaseRow
             key={phase.id}
@@ -125,21 +134,31 @@ function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' |
 
   const color = state === 'failed' ? theme.danger : state === 'pending' ? theme.textTertiary : theme.accent;
 
+  const status = state === 'done' ? 'Completato' : state === 'active' ? 'In corso' : state === 'failed' ? 'Errore' : 'In attesa';
+  const dot = state === 'active' ? Orra.dot : state === 'done' ? theme.text : state === 'failed' ? theme.danger : theme.textTertiary;
   return (
-    <Animated.View style={[styles.phaseRow, rowStyle]} accessibilityRole="text">
-      <View style={[styles.phaseIcon, { backgroundColor: state === 'pending' ? theme.backgroundElement : theme.accentSoft }]}>
+    <Animated.View style={[styles.phaseRow, { backgroundColor: theme.backgroundElement }, rowStyle]} accessibilityRole="text">
+      <View style={styles.phaseIcon}>
         {state === 'active' ? (
           <Animated.View style={spinStyle}>
-            <Icon name="refresh" size={16} color={color} />
+            <Icon name="refresh" size={16} color="#FFFFFF" />
           </Animated.View>
         ) : (
-          <Icon name={state === 'failed' ? 'alert' : icon} size={16} color={color} />
+          <Icon name={state === 'failed' ? 'alert' : state === 'done' ? 'check' : icon} size={16} color="#FFFFFF" />
         )}
       </View>
-      <ThemedText type="small" themeColor={state === 'pending' ? 'textTertiary' : 'text'} style={{ flex: 1 }}>
-        {label}
-      </ThemedText>
-      {state === 'done' ? <Icon name="check" size={14} color={theme.success} /> : null}
+      <View style={{ flex: 1, gap: 6 }}>
+        <View style={styles.phaseHead}>
+          <ThemedText style={styles.phaseLabel} numberOfLines={1}>
+            {label}
+          </ThemedText>
+          <ThemedText style={styles.phaseStatus} themeColor="textSecondary">
+            <ThemedText style={[styles.phaseStatus, { color: dot }]}>● </ThemedText>
+            {status}
+          </ThemedText>
+        </View>
+        <ThinBar progress={state === 'done' ? 1 : state === 'active' ? 0.6 : 0} />
+      </View>
     </Animated.View>
   );
 }
@@ -187,7 +206,16 @@ function OrbitBadge({ failed }: { failed: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flexGrow: 1, paddingHorizontal: Spacing.four, justifyContent: 'center', gap: Spacing.four },
+  orraTitle: { fontSize: 42, lineHeight: 44, fontWeight: '500', letterSpacing: -1.8 },
+  orraCard: { gap: 10 },
+  orraCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  orraCardBrand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  orraPct: { fontSize: 64, lineHeight: 68, fontWeight: '500', letterSpacing: -2.5, color: '#FFFFFF' },
+  orraPctUnit: { fontSize: 22, color: '#FFFFFF' },
+  phaseHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  phaseLabel: { flexShrink: 1, fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  phaseStatus: { fontSize: 11, lineHeight: 14 },
+  root: { flexGrow: 1, paddingHorizontal: 18, justifyContent: 'flex-start', gap: 16 },
   hero: { alignItems: 'center', gap: Spacing.three },
   heading: { gap: Spacing.two, alignItems: 'center' },
   centered: { textAlign: 'center' },
@@ -204,10 +232,10 @@ const styles = StyleSheet.create({
     marginLeft: -5,
     marginTop: -5,
   },
-  phases: { gap: Spacing.two, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  phases: { gap: 8, width: '100%' },
   track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: Radius.pill },
-  phaseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 4 },
-  phaseIcon: { width: 30, height: 30, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  phaseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20 },
+  phaseIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: Orra.panel, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Spacing.two, width: '100%', maxWidth: 420, alignSelf: 'center' },
 });

@@ -13,7 +13,7 @@ import Animated, {
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringPressIn, SpringPressOut, TimingQuick } from '@/constants/motion';
-import { Radius, Spacing } from '@/constants/theme';
+import { Orra, Radius, Spacing } from '@/constants/theme';
 import { hapticSelection } from '@/lib/haptics';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
@@ -149,8 +149,10 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
 
   // No outline and no orange: a card is a plain fill (white on the light page, raised grey on the dark one), and the
   // chosen one turns to ink (black on light, white on dark) with its text reversed.
-  const fill = scheme === 'dark' ? theme.backgroundElement : '#FFFFFF';
-  const ink = selected ? theme.background : theme.text;
+  // design-new (orra): an unchosen card is a light pill row with its icon in a black circle; the chosen one turns
+  // into the dark panel, white text, and a white check.
+  const fill = scheme === 'dark' ? theme.backgroundElement : '#F7F7F8';
+  const ink = selected ? Orra.textOnDark : theme.text;
 
   return (
     <Animated.View style={animatedStyle}>
@@ -165,11 +167,11 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
           style={[
             styles.card,
             dense && styles.cardDense,
-            { backgroundColor: selected ? theme.text : fill },
+            { backgroundColor: selected ? Orra.panel : fill },
           ]}>
           {icon ? (
-            <View style={[styles.iconWrap, dense && styles.iconWrapDense]}>
-              <Icon name={icon} size={dense ? 20 : 24} color={ink} />
+            <View style={[styles.iconWrap, dense && styles.iconWrapDense, { backgroundColor: selected ? Orra.panelLine : Orra.panel }]}>
+              <Icon name={icon} size={dense ? 17 : 19} color="#FFFFFF" />
             </View>
           ) : null}
           <View style={styles.body}>
@@ -187,11 +189,11 @@ function ChoiceCard({ index, label, description, icon, selected, multi, dense, o
               styles.mark,
               multi && styles.markSquare,
               {
-                borderColor: selected ? theme.background : theme.textTertiary,
-                backgroundColor: selected ? theme.background : 'transparent',
+                borderColor: selected ? '#FFFFFF' : theme.textTertiary,
+                backgroundColor: selected ? '#FFFFFF' : 'transparent',
               },
             ]}>
-            {selected ? <Icon name="check" size={14} color={theme.text} /> : null}
+            {selected ? <Icon name="check" size={14} color="#111111" /> : null}
           </View>
         </Animated.View>
       </Pressable>
@@ -207,16 +209,16 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingVertical: 14,
     paddingHorizontal: Spacing.three,
-    borderRadius: Radius.medium,
+    borderRadius: 24,
     minHeight: 64,
   },
   cardDense: { minHeight: 48, paddingVertical: 10, gap: Spacing.two + 4 },
-  iconWrapDense: { width: 32, height: 32 },
+  iconWrapDense: { width: 34, height: 34, borderRadius: 17 },
   labelDense: { fontWeight: '600' },
   gridRow: { flexDirection: 'row', gap: Spacing.two },
   gridCell: { flex: 1 },
-  iconWrap: { minWidth: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 2 },
-  mark: { width: 24, height: 24, borderRadius: Radius.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 28, height: 28, borderRadius: Radius.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   markSquare: { borderRadius: 8 },
 });

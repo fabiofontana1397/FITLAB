@@ -27,7 +27,7 @@ export function titleRevealMs(words: number) {
  * the title fills in like a soft sweep. Opacity and a few points of drift only, animated on the UI thread. With
  * Reduce Motion the title is simply there.
  */
-export function RevealTitle({ text: source, style }: { text: string; style?: StyleProp<TextStyle> }) {
+export function RevealTitle({ text: source, style, align = 'center' }: { text: string; style?: StyleProp<TextStyle>; /** design-new: question titles sit on the left, as in the orra screens. */ align?: 'center' | 'left' }) {
   const reduceMotion = useReducedMotion();
   // translated as a whole sentence before it is split into words (each word is its own Text)
   const text = useTr()(source);
@@ -41,9 +41,9 @@ export function RevealTitle({ text: source, style }: { text: string; style?: Sty
   }, [text, reduceMotion, progress, words.length]);
 
   return (
-    <View accessible accessibilityRole="header" accessibilityLabel={text} style={styles.row}>
+    <View accessible accessibilityRole="header" accessibilityLabel={text} style={[styles.row, align === 'left' && { justifyContent: 'flex-start' }]}>
       {words.map((word, i) => (
-        <Word key={`${i}-${word}`} index={i} count={words.length} progress={progress} style={style}>
+        <Word key={`${i}-${word}`} index={i} count={words.length} progress={progress} style={style} muted={words.length > 1 && i === words.length - 1}>
           {i < words.length - 1 ? `${word} ` : word}
         </Word>
       ))}
@@ -56,8 +56,10 @@ function Word({
   count,
   progress,
   style,
+  muted,
   children,
 }: {
+  muted?: boolean;
   index: number;
   count: number;
   progress: SharedValue<number>;
@@ -75,7 +77,8 @@ function Word({
   });
   return (
     <Animated.View style={animated} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <ThemedText type="display" style={style}>
+      {/* design-new (orra): the last word of the title in grey, like the page titles. */}
+      <ThemedText type="display" style={style} themeColor={muted ? 'textSecondary' : undefined}>
         {children}
       </ThemedText>
     </Animated.View>

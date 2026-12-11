@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Orra } from '@/constants/theme';
+import { MONO_FONT_FAMILY } from '@/constants/fonts';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
@@ -14,7 +16,7 @@ export function LanguageSwitch() {
   const setLanguage = useAppStore((s) => s.setLanguage);
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('welcome.languageLabel')} style={[styles.pill, { borderColor: theme.borderStrong }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('welcome.languageLabel')} style={[styles.pill, { backgroundColor: Orra.panel, borderColor: 'transparent' }]}>
       {LANGUAGES.map((l) => {
         const on = l.value === language;
         return (
@@ -29,9 +31,9 @@ export function LanguageSwitch() {
               hapticSelection();
               setLanguage(l.value);
             }}
-            style={[styles.option, on && { backgroundColor: theme.text }]}
+            style={[styles.option, on && { backgroundColor: Orra.pill }]}
           >
-            <ThemedText style={[styles.label, { color: on ? theme.background : theme.textSecondary }]}>{l.short}</ThemedText>
+            <ThemedText style={[styles.label, { color: on ? Orra.inkOnPill : Orra.inactiveOnDark, fontFamily: MONO_FONT_FAMILY, fontWeight: '400' }]}>{l.short}</ThemedText>
           </Pressable>
         );
       })}
@@ -40,7 +42,7 @@ export function LanguageSwitch() {
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, padding: 3, gap: 2 },
-  option: { minWidth: 40, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  pill: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, padding: 4, gap: 2 },
+  option: { minWidth: 44, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   label: { fontSize: 13, lineHeight: 16, fontWeight: '600', letterSpacing: 0.4 },
 });
