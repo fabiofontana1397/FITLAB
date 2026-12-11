@@ -8,6 +8,7 @@ import { useAncestorsOpaque } from '@/components/motion/fade-chain';
 import { Icon } from '@/components/ui/icon';
 import { PressableScale, type PressableScaleProps } from '@/components/motion/pressable-scale';
 import { GlassMaterial, Radius, type GlassTone } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 // The material's look follows liquid-glass-js (github.com/dashersw/liquid-glass-js):
@@ -232,16 +233,19 @@ export function LiquidGlassButton({
   ...pressable
 }: LiquidGlassButtonProps) {
   const round = size != null ? { width: size, height: size } : null;
+  const theme = useTheme();
+  // design-new: header and close buttons are the orra flat circles — white on the light page, dark grey on black.
   return (
     <PressableScale accessibilityRole="button" {...pressable} style={style}>
-      <LiquidGlass
-        radius={radius ?? (size != null ? size / 2 : Radius.pill)}
-        variant={variant}
-        tintColor={tintColor}
-        interactive
-        style={[styles.center, round, glassStyle]}>
+      <View
+        style={[
+          styles.center,
+          { borderRadius: radius ?? (size != null ? size / 2 : Radius.pill), backgroundColor: tintColor ?? theme.iconButton },
+          round,
+          glassStyle,
+        ]}>
         {children}
-      </LiquidGlass>
+      </View>
     </PressableScale>
   );
 }

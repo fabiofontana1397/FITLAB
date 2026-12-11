@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
+import { ArrowCircle, OrraPanel, PillRow } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -26,8 +27,6 @@ import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { nextMeal } from '@/widgets/widget-extras';
 
-/** The dish photo on the left of the card. */
-const PHOTO = 92;
 /** "Vedi ricetta": as tall as Home's "Inizia". */
 const BUTTON = 40;
 
@@ -67,20 +66,15 @@ export function PlanTiles() {
 
 function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
   const theme = useTheme();
-  const icon = MEAL_SLOTS.find((m) => m.id === meal.slot)?.icon ?? 'utensils';
   const when = meal.when === 'domani' ? `Domani, ${meal.time}` : meal.time;
-  // Same colours as the Macro tile and Nutrizione, so a macro reads the same everywhere.
-  const macros = [
-    { key: 'P', value: meal.protein, color: theme.accent },
-    { key: 'C', value: meal.carbs, color: theme.brandGreen },
-    { key: 'G', value: meal.fats, color: theme.brandYellow },
-  ];
   // The whole card opens Piani → Nutrizione with this very meal's recipe on it.
   const openRecipe = () => {
     hapticTap();
     router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
   };
 
+  // design-new (orra): a grey panel — "Prossimo pasto", the meal and its time, the round arrow — around one white
+  // row with the dish photo, the dish in bold and its calories and macros.
   return (
     <PressableScale
       onPress={openRecipe}
@@ -89,52 +83,20 @@ function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<type
       accessibilityRole="button"
       accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal, proteine ${meal.protein} grammi, carboidrati ${meal.carbs} grammi, grassi ${meal.fats} grammi. ${meal.hasRecipe ? 'Vedi ricetta' : 'Apri il piano'}`}
       testID="home-next-meal">
-      <FlatCard radius={Radius.large} style={styles.card}>
-        {/* Like the Macro and Oggi tiles: the meal's icon and name; its time and a chevron on the right, as on iOS. */}
-        <View style={styles.header}>
-          <View style={styles.headerIcon}>
-            <Icon name={icon} size={16} color={theme.text} />
-          </View>
-          <ThemedText style={styles.headerTitle} numberOfLines={1}>
-            {meal.label}
-          </ThemedText>
-          <ThemedText style={styles.headerTime} themeColor="textTertiary" numberOfLines={1}>
-            {when}
-          </ThemedText>
-          <Icon name="chevronRight" size={13} color={theme.textTertiary} />
-        </View>
-
-        <View style={styles.body}>
-          {photo ? <DishPhoto image={photo} size={PHOTO} radius={18} /> : <DishPlaceholder size={PHOTO} radius={18} />}
-          <View style={styles.right}>
-            <ThemedText style={styles.title} numberOfLines={2}>
-              {meal.name}
+      <OrraPanel title="Prossimo pasto" subtitle={`${meal.label} · ${when}`} right={<ArrowCircle label="Apri il pasto" onPress={openRecipe} icon="chevronRight" />}>
+        <PillRow
+          white
+          leading={photo ? <DishPhoto image={photo} size={56} radius={14} /> : <DishPlaceholder size={56} radius={14} />}
+          title={meal.name}
+          subtitle={
+            <ThemedText style={styles.mealSub} themeColor="textSecondary" numberOfLines={1}>
+              <ThemedText style={styles.mealKcal}>{formatKcal(meal.kcal)} kcal</ThemedText>
+              {`  |  P ${meal.protein} · C ${meal.carbs} · G ${meal.fats}`}
             </ThemedText>
-            <View style={styles.kcalRow}>
-              <ThemedText style={styles.kcal}>{formatKcal(meal.kcal)}</ThemedText>
-              <ThemedText style={styles.kcalUnit} themeColor="textTertiary">
-                kcal
-              </ThemedText>
-            </View>
-            <View style={styles.macros}>
-              {macros.map((m) => (
-                <View key={m.key} style={styles.macro}>
-                  <View style={[styles.dot, { backgroundColor: m.color }]} />
-                  <ThemedText style={styles.macroLetter} themeColor="textSecondary">
-                    {m.key}
-                  </ThemedText>
-                  <ThemedText style={styles.macroValue}>
-                    {m.value}
-                    <ThemedText style={styles.macroUnit} themeColor="textTertiary">
-                      {' g'}
-                    </ThemedText>
-                  </ThemedText>
-                </View>
-              ))}
-            </View>
-          </View>
-        </View>
-      </FlatCard>
+          }
+          trailing={<Icon name="chevronRight" size={14} color={theme.textSecondary} />}
+        />
+      </OrraPanel>
     </PressableScale>
   );
 }
@@ -186,7 +148,7 @@ function CreateCard() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 10 },
+  wrap: {},
   card: { padding: 14, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
@@ -205,6 +167,8 @@ const styles = StyleSheet.create({
   macroLetter: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   macroValue: { fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   macroUnit: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  mealSub: { fontSize: 12, lineHeight: 16 },
+  mealKcal: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   buttonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
   create: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   createSub: { fontSize: 12, lineHeight: 16, fontWeight: '600' },

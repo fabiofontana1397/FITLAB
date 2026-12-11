@@ -16,12 +16,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringIconPop, SpringPressIn, SpringPressOut, TimingTap } from '@/constants/motion';
 import { hapticSelection } from '@/lib/haptics';
-import { BottomTabInset, Layout, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Layout, MaxContentWidth, Orra, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -138,9 +137,10 @@ function FloatingTabBar({ children }: { children?: React.ReactNode }) {
         { pointerEvents: 'box-none' },
       ]}>
       <View style={styles.row}>
-        <LiquidGlass variant="clear" radius={Radius.xlarge} style={styles.bar}>
+        {/* design-new: the orra bar — a solid dark capsule, the active tab a white pill. */}
+        <View style={[styles.bar, styles.darkBar]}>
           <View style={styles.barRow}>{children}</View>
-        </LiquidGlass>
+        </View>
       </View>
     </View>
   );
@@ -156,9 +156,7 @@ function TabButton({
   onPressOut,
   ...props
 }: TabTriggerSlotProps & { label: string; icon: IconName }) {
-  const theme = useTheme();
-  const isDark = useColorScheme() === 'dark';
-  const color = isFocused ? theme.text : theme.textSecondary;
+  const color = isFocused ? Orra.inkOnPill : Orra.inactiveOnDark;
   const focus = useSharedValue(isFocused ? 1 : 0);
   const pressed = useSharedValue(0);
   const iconPop = useSharedValue(1);
@@ -204,7 +202,7 @@ function TabButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
       style={[styles.tabButton, buttonStyle]}>
-      <Animated.View style={[styles.focusPill, liquidLensStyle(isDark), pillStyle]} />
+      <Animated.View style={[styles.focusPill, { backgroundColor: Orra.pill }, pillStyle]} />
       <Animated.View style={[styles.tabContent, contentStyle]}>
         <Animated.View style={iconStyle}>
           <Icon name={icon} size={22} color={color} />
@@ -244,9 +242,13 @@ const styles = StyleSheet.create({
   bar: {
     flex: 1,
   },
+  darkBar: {
+    backgroundColor: Orra.panel,
+    borderRadius: Radius.xlarge,
+  },
   barRow: {
     flexDirection: 'row',
-    padding: 3,
+    padding: 6,
   },
   // 52 pt of button in 3 pt of padding makes a 58 pt bar.
   tabButton: {

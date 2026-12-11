@@ -5,6 +5,8 @@ import { goalStripColors } from '@/components/home/goal-strip-colors';
 import { ThemedText } from '@/components/themed-text';
 import { goalBand, readBalance } from '@/domain/calorie-balance';
 import { useTheme } from '@/hooks/use-theme';
+import { MonoLabel } from '@/components/orra/orra';
+import { Orra } from '@/constants/theme';
 import { hapticSelection } from '@/lib/haptics';
 
 export type WeekStripDay = {
@@ -78,12 +80,27 @@ function MiniGauge({ day, goalKcal, markerRing }: { day: WeekStripDay; goalKcal:
   );
 }
 
+/** The colour of the place a day landed on the goal scale (null: nothing to read yet). */
+function dayDot(day: WeekStripDay, goalKcal: number, theme: ReturnType<typeof useTheme>): string | null {
+  if (!day.hasHappened) return null;
+  const reading = readBalance({ eatenKcal: day.eatenKcal, burnedKcal: day.burnedKcal, goalKcal });
+  const band = goalBand({ reading, eatenKcal: day.eatenKcal, burnedKcal: day.burnedKcal, plannedEatenKcal: day.targetKcal, dayComplete: !day.isToday });
+  if (band.state === 'missing') return null;
+  const colors = goalStripColors(STRIPS, band, theme);
+  return colors[Math.round(((band.position + 1) / 2) * (STRIPS - 1))];
+}
+
+/**
+ * design-new (orra): the week on a dark capsule — mono weekday, the day's number, and under it a dot in the colour of
+ * where the day landed against its goal; the day picked is a white pill.
+ */
 export function WeekStrip({ days, selectedDate, goalKcal, onSelect }: { days: WeekStripDay[]; selectedDate: string; /** The daily balance goal (negative = deficit) every day's range is centred on. */ goalKcal: number; onSelect: (date: string) => void }) {
   const theme = useTheme();
   return (
-    <View style={styles.row} accessibilityRole="tablist">
+    <View style={styles.capsule} accessibilityRole="tablist">
       {days.map((d) => {
         const selected = d.date === selectedDate;
+        const dot = dayDot(d, goalKcal, theme);
         return (
           <Pressable
             key={d.date}
@@ -94,14 +111,12 @@ export function WeekStrip({ days, selectedDate, goalKcal, onSelect }: { days: We
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={`${d.label} ${d.dayOfMonth}${d.isToday ? ', oggi' : ''}${d.hasHappened && (d.eatenKcal > 0 || d.burnedKcal > 0) ? `, assunte ${Math.round(d.eatenKcal)} kcal, bruciate ${Math.round(d.burnedKcal)} kcal` : ''}`}
-            style={[styles.cell, selected && { backgroundColor: theme.backgroundElevated }]}>
-            <ThemedText style={[styles.letter, { color: selected ? theme.text : theme.textTertiary }]}>{d.label}</ThemedText>
-            <View style={styles.ring}>
-              <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
-                <MiniGauge day={d} goalKcal={goalKcal} markerRing={selected ? theme.backgroundElevated : theme.background} />
-              </Svg>
-              <ThemedText style={[styles.num, { color: d.hasHappened || d.isToday ? theme.text : theme.textTertiary }, d.isToday && styles.numToday]}>{d.dayOfMonth}</ThemedText>
-            </View>
+            style={[styles.cell, selected && { backgroundColor: Orra.pill }]}>
+            <MonoLabel style={styles.letter} color={selected ? Orra.inkOnPill : Orra.inactiveOnDark}>
+              {d.label}
+            </MonoLabel>
+            <ThemedText style={[styles.num, { color: selected ? Orra.inkOnPill : d.hasHappened || d.isToday ? Orra.textOnDark : Orra.inactiveOnDark }, (selected || d.isToday) && styles.numStrong]}>{d.dayOfMonth}</ThemedText>
+            <View style={[styles.dot, { backgroundColor: dot ?? 'transparent' }]} />
           </Pressable>
         );
       })}
@@ -110,10 +125,10 @@ export function WeekStrip({ days, selectedDate, goalKcal, onSelect }: { days: We
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  cell: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: 16, borderCurve: 'continuous' },
-  letter: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
-  ring: { width: W, height: H, alignItems: 'center', justifyContent: 'flex-end' },
-  num: { fontSize: 13, lineHeight: 17, fontWeight: '600', marginBottom: 1 },
-  numToday: { fontWeight: '800' },
+  capsule: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: Orra.panel, borderRadius: 26, padding: 6 },
+  cell: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 7, paddingBottom: 5, borderRadius: 999 },
+  letter: { fontSize: 9 },
+  num: { fontSize: 15, lineHeight: 19, fontWeight: '400' },
+  numStrong: { fontWeight: '600' },
+  dot: { width: 5, height: 5, borderRadius: 3 },
 });

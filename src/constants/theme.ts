@@ -118,6 +118,25 @@ export const SessionColors = {
   danger: '#D6402C',
 } as const;
 
+/**
+ * design-new: the fixed pieces of the orra look, the same in both schemes — the dark panels (tab bar, day strip,
+ * selectors, the plan box), the white pill that marks what is active on them, and the two gradient cards.
+ */
+export const Orra = {
+  panel: '#1C1C1E',
+  panelRow: '#2A2A2C',
+  panelLine: '#3A3A3C',
+  pill: '#FFFFFF',
+  inkOnPill: '#111111',
+  inactiveOnDark: '#A1A1A6',
+  textOnDark: '#FFFFFF',
+  dot: '#F05A28',
+  /** The "Bruciate" card: orange base, a peach glow low left, a maroon shade high right. */
+  burn: { base: '#D2471F', glow: '#F59A5B', shade: '#4A1712' },
+  /** The "Assunte" card: green base, a lime glow low left, a petrol shade high right. */
+  eat: { base: '#3E9470', glow: '#B4EA6A', shade: '#1D4A4E' },
+} as const;
+
 export const Colors = {
   light: {
     // Greys sampled from the Liquid Glass reference: soft grey page, milky
