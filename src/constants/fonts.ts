@@ -23,3 +23,24 @@ export function systemFontWeight(weight: unknown): TextStyle['fontWeight'] {
   if (n <= 600) return '600';
   return '700';
 }
+
+/**
+ * design-new: the app's typeface is Inter Tight (titles and body) with JetBrains Mono for small uppercase labels.
+ * Each weight is its own loaded family (see APP_FONT_ASSETS, loaded in the root layout), so a text style picks the
+ * family for its weight instead of asking the platform to synthesise one.
+ */
+export const APP_FONT_FAMILY = {
+  '400': 'InterTight_400Regular',
+  '500': 'InterTight_500Medium',
+  '600': 'InterTight_600SemiBold',
+  '700': 'InterTight_700Bold',
+} as const;
+
+export const MONO_FONT_FAMILY = 'JetBrainsMono_500Medium';
+
+/** The font style for a weight: the matching Inter Tight family (plus the weight itself on the web). */
+export function appFontStyle(weight: unknown): TextStyle {
+  const w = systemFontWeight(weight) as keyof typeof APP_FONT_FAMILY;
+  const fontFamily = APP_FONT_FAMILY[w] ?? APP_FONT_FAMILY['400'];
+  return Platform.OS === 'web' ? { fontFamily, fontWeight: w } : { fontFamily, fontWeight: 'normal' };
+}

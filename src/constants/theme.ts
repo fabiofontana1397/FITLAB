@@ -17,12 +17,13 @@ import { PageBackground } from '@/constants/page-background';
 // #FF7A00 (more green in the mix reads as "glowing" the way the neon
 // success/warning colors below do, without tipping over into amber).
 const orange = {
-  50: '#FFF2E0',
-  100: '#FFDDB0',
-  300: '#FFB166',
-  500: '#FF7A00',
-  600: '#F06A00',
-  700: '#C25A00',
+  // design-new: the warm orange of the orra reference.
+  50: '#FDE6DC',
+  100: '#F9C9B4',
+  300: '#F59A5B',
+  500: '#F05A28',
+  600: '#D2471F',
+  700: '#B9361C',
 };
 
 const neutral = {
@@ -51,21 +52,21 @@ export const Palette = { orange, neutral };
  */
 export const Brand = {
   /** Three-stop accent ramp for large fills (plan summary card). */
-  accentGradient: ['#FF8F2A', '#FF6A13', '#F25A00'] as const,
+  accentGradient: ['#F59A5B', '#E8552B', '#B9361C'] as const,
   /** Two-stop accent ramp for tiles and small CTAs. */
-  accentGradientSoft: ['#FF8A1F', '#FF5E00'] as const,
+  accentGradientSoft: ['#F27A45', '#D2471F'] as const,
   /** Two-stop ramp for small square badges (workout badge). */
-  badgeGradient: ['#FF8F2A', '#FF6A13'] as const,
+  badgeGradient: ['#F27A45', '#E0502A'] as const,
   /** Mid-stop of the ramps above, for glows/shadows cast by an accent fill. */
-  accentGlow: '#FF6A13',
+  accentGlow: '#E0502A',
   /** The same glow as a drop shadow (web `boxShadow` takes a color, not an opacity). */
-  accentShadow: 'rgba(255,106,19,0.28)',
-  successShadow: 'rgba(34,179,94,0.28)',
+  accentShadow: 'rgba(224,80,42,0.28)',
+  successShadow: 'rgba(62,148,112,0.28)',
   /** Pressed/recessed state inside an accent fill (a track behind a bar). */
-  accentWell: 'rgba(242,90,0,0.55)',
-  successGradient: ['#34C77B', '#1FA85B'] as const,
-  successGlow: '#22B35E',
-  green: '#22B35E',
+  accentWell: 'rgba(185,54,28,0.55)',
+  successGradient: ['#7FCB72', '#3E9470'] as const,
+  successGlow: '#3E9470',
+  green: '#3E9470',
   yellow: '#F6B21B',
   /** Blobs that orbit inside the coach orb. */
   orbWarm: ['#D9660F', '#FF7A1A', '#FFB454'] as const,
@@ -124,27 +125,27 @@ export const Colors = {
     // does the separating), recessed wells a shade darker.
     background: PageBackground.light,
     // Sheets and popups: same as the page in light (the dimmed backdrop separates them).
-    surfacePopup: PageBackground.light,
+    surfacePopup: '#EDEDEF',
     // Reference style: a near-white page with plain white cards on it — no
     // glass, no rim — and wells inside the cards a hair darker.
-    backgroundElevated: '#FFFFFF',
-    backgroundElement: '#F1F1F3',
-    backgroundSelected: '#EAEAEC',
+    backgroundElevated: '#EDEDEF',
+    backgroundElement: '#F7F7F8',
+    backgroundSelected: '#FFFFFF',
     surfaceGlass: 'rgba(247,247,247,0.72)',
     surfaceGlassStrong: 'rgba(247,247,247,0.88)',
-    border: 'rgba(14,14,17,0.07)',
+    border: 'rgba(17,17,17,0.08)',
     borderStrong: 'rgba(14,14,17,0.14)',
     cardEdge: 'rgba(255,255,255,0)',
     /** Outline of a box (card, chip, row, input with a fill): the hairline in light mode, none in dark. Dividers keep `border`. */
-    boxEdge: 'rgba(14,14,17,0.07)',
+    boxEdge: 'rgba(17,17,17,0)',
     // Round header buttons (notifications, profile…).
-    iconButton: '#F4F4F4',
+    iconButton: '#FFFFFF',
     // Text colours sampled from the light reference: near-black titles and
     // values, #89898A for labels and secondary lines, a lighter grey for
     // what is not there yet (future days, hints).
-    text: '#0B0B0D',
-    textSecondary: '#89898A',
-    textTertiary: '#ABABAD',
+    text: '#111111',
+    textSecondary: '#6E6E73',
+    textTertiary: '#9A9AA0',
     accent: orange[500],
     accentPressed: orange[600],
     accentSoft: orange[50],
@@ -152,11 +153,11 @@ export const Colors = {
     // Pushed toward the same "highlighter marker" saturation as dark mode's
     // neon green/yellow below, but held back a notch so they still read as
     // text on a white background instead of washing out.
-    success: '#00A651',
+    success: '#2F8A5E',
     // Soft mint tint for "this card is a success/positive-status card" fills
     // (Home's today/result cards) — the flat-card counterpart to accentSoft,
     // same role but for the success color instead of the accent.
-    successSoft: '#E3F7EC',
+    successSoft: '#E1F1E7',
     warning: '#D9A600',
     danger: '#D6402C',
     // Used only for the calorie-delta bars (surplus/deficit) on the weekly
@@ -166,7 +167,7 @@ export const Colors = {
     calorieSurplus: '#0B72E0',
     calorieDeficit: '#C2178E',
     // Fixed brand greens/yellows from the Figma screens — unlike success/warning (neon in dark mode, chosen to read as *text*), these also have to work as solid fills behind white labels (e.g. the green "Registra allenamento" button), so they don't change per scheme.
-    brandGreen: '#22B35E',
+    brandGreen: '#3E9470',
     brandYellow: '#F6B21B',
     tabBarBlur: 'light' as const,
     shadow: 'rgba(20,20,25,0.12)',
@@ -174,8 +175,8 @@ export const Colors = {
     // Page wash: the soft vertical grey gradient painted behind every light
     // screen (ScreenScroll). Dark mode is a flat near-black instead, so both
     // stops collapse onto `background` there.
-    washTop: '#F7F7F7',
-    washBottom: '#F7F7F7',
+    washTop: '#E3E3E5',
+    washBottom: '#E3E3E5',
 
     /** Dimming layer behind a sheet or popup. */
     scrim: 'rgba(0,0,0,0.45)',
@@ -183,7 +184,7 @@ export const Colors = {
     scrimSoft: 'rgba(20,20,30,0.18)',
     /** Ticks notched into a progress bar, over and before the fill. */
     tickOnFill: 'rgba(0,0,0,0.14)',
-    tickOnTrack: 'rgba(255,106,19,0.16)',
+    tickOnTrack: 'rgba(240,90,40,0.16)',
 
     // Calorie-balance scales (Home's semi-ring, components/home/balance-tone.ts).
     // Toward the goal: very faint far from it, then mid, strong, and a full
@@ -197,32 +198,32 @@ export const Colors = {
   dark: {
     background: PageBackground.dark,
     // Sheets and popups: dark grey between the black page and the cards, so their edges show against the page.
-    surfacePopup: '#18191D',
+    surfacePopup: '#1C1C1E',
     // Pure black page, dark-grey cards clearly lifted off it (with a faint rim), wells a step above the cards.
-    backgroundElevated: '#222328',
-    backgroundElement: '#2D2E34',
-    backgroundSelected: '#383940',
+    backgroundElevated: '#161618',
+    backgroundElement: '#232325',
+    backgroundSelected: '#2A2A2C',
     surfaceGlass: 'rgba(38,39,44,0.6)',
     surfaceGlassStrong: 'rgba(38,39,44,0.82)',
     border: 'rgba(255,255,255,0.10)',
     borderStrong: 'rgba(255,255,255,0.20)',
     cardEdge: 'rgba(255,255,255,0)',
     boxEdge: 'rgba(255,255,255,0)',
-    iconButton: '#2D2E34',
+    iconButton: '#232325',
     // Text colours sampled from the dark reference: white titles and values,
     // soft grey for secondary lines, a dimmer grey for hints.
-    text: '#FFFFFF',
-    textSecondary: '#A6A7AD',
-    textTertiary: '#76777D',
+    text: '#F5F5F7',
+    textSecondary: '#98989D',
+    textTertiary: '#6E6E73',
     accent: orange[500],
     accentPressed: orange[300],
-    accentSoft: 'rgba(255,122,0,0.16)',
+    accentSoft: 'rgba(240,90,40,0.16)',
     onAccent: neutral[0],
     // True neon-marker green/yellow — dark is the hero mode, and these read
     // as genuinely bright against near-black the way a highlighter does
     // under UV rather than the previous muted amber/jade.
-    success: '#39FF14',
-    successSoft: 'rgba(57,255,20,0.14)',
+    success: '#6FD39A',
+    successSoft: 'rgba(111,211,154,0.14)',
     warning: '#FFE600',
     danger: '#FF6B57',
     // Used only for the calorie-delta bars (surplus/deficit) on the weekly
@@ -231,7 +232,7 @@ export const Colors = {
     // good/bad framing already carried by color elsewhere on that card.
     calorieSurplus: '#3AA0FF',
     calorieDeficit: '#FF3FD1',
-    brandGreen: '#22B35E',
+    brandGreen: '#3E9470',
     brandYellow: '#F6B21B',
     tabBarBlur: 'dark' as const,
     shadow: 'rgba(0,0,0,0.5)',
@@ -273,22 +274,22 @@ export type ThemeColor = {
 
 export const Fonts = Platform.select({
   ios: {
-    sans: 'system-ui',
+    sans: 'InterTight_400Regular',
     serif: 'ui-serif',
-    rounded: 'ui-rounded',
-    mono: 'ui-monospace',
+    rounded: 'InterTight_400Regular',
+    mono: 'JetBrainsMono_500Medium',
   },
   default: {
-    sans: 'normal',
+    sans: 'InterTight_400Regular',
     serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
+    rounded: 'InterTight_400Regular',
+    mono: 'JetBrainsMono_500Medium',
   },
   web: {
-    sans: 'var(--font-display)',
+    sans: 'InterTight_400Regular',
     serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
+    rounded: 'InterTight_400Regular',
+    mono: 'JetBrainsMono_500Medium',
   },
 });
 
@@ -318,8 +319,8 @@ export const Layout = {
 export const Radius = {
   small: 14,
   medium: 20,
-  large: 24,
-  xlarge: 34,
+  large: 26,
+  xlarge: 28,
   pill: 999,
 } as const;
 

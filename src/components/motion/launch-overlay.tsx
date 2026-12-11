@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { PageBackground } from '@/constants/page-background';
+import { LaunchBackground } from '@/constants/page-background';
 
 /**
  * The launch screen, continued in JS.
@@ -177,7 +177,7 @@ function NativeLaunch({ ready, onReveal }: Props) {
       accessible
       accessibilityLabel="FitLab"
     >
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? PageBackground.dark : PageBackground.light }, backdropStyle]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? LaunchBackground.dark : LaunchBackground.light }, backdropStyle]} />
       <View style={styles.center} pointerEvents="none">
         <Animated.View style={logoStyle}>
           <Image

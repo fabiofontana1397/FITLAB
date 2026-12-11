@@ -8,6 +8,12 @@
  * these, so the three places the page colour appears can never drift.
  */
 export const PageBackground = {
-  light: '#F7F7F7',
+  light: '#E3E3E5',
+  dark: '#000000',
+} as const;
+
+/** The launch screen stays pure white (light) or black (dark) with the logo, whatever the page colour is. */
+export const LaunchBackground = {
+  light: '#FFFFFF',
   dark: '#000000',
 } as const;

@@ -1,6 +1,9 @@
 import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect, useRef, type ComponentProps } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold } from '@expo-google-fonts/inter-tight';
+import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
@@ -46,11 +49,14 @@ const CONSENT_ROUTES = new Set(['/consent', '/legal']);
  * null. Until then the launch overlay keeps the logo on screen, so the user never sees a blank frame.
  */
 function useAppReady(): boolean {
+  // design-new: wait for Inter Tight and JetBrains Mono, so no screen ever shows in the fallback font first.
+  const [fontsLoaded, fontError] = useFonts({ InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold, JetBrainsMono_500Medium });
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const authLoading = useAuthStore((s) => s.isLoading);
   const appHydrated = useStoreHydrated(useAppStore);
   const consentHydrated = useStoreHydrated(useConsentStore);
   const consentStatus = useConsentStore((s) => s.status);
+  if (!fontsLoaded && !fontError) return false;
   if (authLoading || !appHydrated || !consentHydrated) return false;
   if (isAuthenticated && consentStatus === 'unknown') return false;
   return true;

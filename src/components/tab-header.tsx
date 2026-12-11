@@ -30,6 +30,9 @@ export function TabHeader({ title, subtitle, onCalendarPress, onBack }: TabHeade
   const narrow = useWindowDimensions().width < NARROW;
   const size = narrow ? 34 : 40;
   const iconSize = narrow ? 17 : 19;
+  const space = title.indexOf(' ');
+  const head = space > 0 ? title.slice(0, space) : title;
+  const tail = space > 0 ? title.slice(space) : '';
   return (
     <View style={[styles.row, narrow && styles.rowNarrow]}>
       {onBack ? (
@@ -40,8 +43,10 @@ export function TabHeader({ title, subtitle, onCalendarPress, onBack }: TabHeade
         <BrandMark height={narrow ? 20 : 24} />
       )}
       <View style={styles.text}>
+        {/* design-new: the orra title — first word in full ink, the rest in the secondary grey. */}
         <ThemedText style={[styles.title, narrow && styles.titleNarrow]} numberOfLines={1}>
-          {title}
+          {head}
+          {tail ? <ThemedText style={[styles.title, narrow && styles.titleNarrow]} themeColor="textSecondary">{tail}</ThemedText> : null}
         </ThemedText>
         {subtitle ? (
           <ThemedText style={[styles.subtitle, narrow && styles.subtitleNarrow]} themeColor="textSecondary" numberOfLines={1}>
@@ -65,8 +70,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   rowNarrow: { gap: 8 },
   text: { flex: 1, minWidth: 0 },
-  title: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4 },
-  titleNarrow: { fontSize: 16, lineHeight: 21 },
+  title: { fontSize: 28, lineHeight: 32, fontWeight: '500', letterSpacing: -1.1 },
+  titleNarrow: { fontSize: 22, lineHeight: 26, letterSpacing: -0.8 },
   subtitle: { fontSize: 13, lineHeight: 17, fontWeight: '400' },
   subtitleNarrow: { fontSize: 13, lineHeight: 17 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
