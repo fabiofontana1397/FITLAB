@@ -1,135 +1,155 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 
 import { useCountUp } from '@/components/energy-guide/use-play-value';
-import { MonoLabel, OrraPanel } from '@/components/orra/orra';
+import { OrraPanel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { AppText } from '@/components/ui/app-text';
 import { Icon } from '@/components/ui/icon';
 import { MONO_FONT_FAMILY } from '@/constants/fonts';
 import { useTheme } from '@/hooks/use-theme';
+import { addDaysISO } from '@/lib/mock/dates';
 
-export type ConsistencyDay = {
-  date: string;
-  /** active: something done for the plan; idle: a past day with nothing; open: today, nothing yet; future: still to come. */
-  state: 'active' | 'idle' | 'open' | 'future';
-};
+export type ConsistencyState = 'active' | 'idle' | 'open' | 'future';
 
-const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
-/** How strong the text colour is on an idle day and on a day still to come. */
-const IDLE_OPACITY = 0.16;
-const FUTURE_OPACITY = 0.05;
+/** Monday first: only Monday, Wednesday and Friday are labelled, like a contributions grid. */
+const ROW_LABELS = ['L', '', 'M', '', 'V', '', ''];
+const GAP = 3;
+const MAX_CELL = 18;
+const LABEL_W = 12;
+const MONTH_ROW = 14;
+
+function mondayOf(date: string) {
+  const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
+  return addDaysISO(date, -dow);
+}
 
 /**
- * design-new (orra): the month's consistency, on the same light panel as the other Home boxes (title, sizes and
- * corners shared with them), kept compact: the figure on the left, the month's calendar of small squares on the right. The percentage of the month's days so far with
- * something done for the plan, the change against last month, and the month as a calendar of squares (Monday first):
- * orange when active, white when not, faint for the days still to come, today ringed while it is still open. The
- * squares pop in one after the other and the figure counts up.
+ * design-new (orra): consistency on the same light panel as "Obiettivo settimanale" and as tall as it (the Home passes
+ * its height). The month's percentage with the change against last month, then the last weeks as a grid of squares,
+ * one column per week (Monday on top), the current week on the right, filling the width: orange when something was
+ * done for the plan, white when not, today ringed while still open. No legend: the room goes to the squares. The squares size themselves to the room left.
  */
 export function ConsistencyCard({
-  monthLabel,
-  days,
-  leadingBlanks,
+  today,
+  dayState,
   percent,
   deltaPoints,
-  onInfo,
+  height,
 }: {
-  monthLabel: string;
-  days: ConsistencyDay[];
-  /** Empty cells before the 1st, so the 1st sits under its weekday. */
-  leadingBlanks: number;
+  today: string;
+  dayState: (date: string) => ConsistencyState;
   percent: number;
   /** Points against last month; null when last month has nothing to compare. */
   deltaPoints: number | null;
-  onInfo: () => void;
+  /** The height of the weekly goal box, so the two match. */
+  height?: number;
 }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const shown = useCountUp(percent, true, 250);
-  const cells: (ConsistencyDay | null)[] = [...Array.from({ length: leadingBlanks }, () => null), ...days];
-  while (cells.length % 7) cells.push(null);
-  const rows = Array.from({ length: cells.length / 7 }, (_, r) => cells.slice(r * 7, r * 7 + 7));
+  const [area, setArea] = useState<{ w: number; h: number } | null>(null);
   const up = deltaPoints != null && deltaPoints >= 0;
 
-  return (
-    <Pressable onPress={onInfo} accessibilityRole="button" accessibilityLabel={`Costanza di ${monthLabel}: ${percent}%${deltaPoints != null ? `, ${deltaPoints >= 0 ? 'più' : 'meno'} ${Math.abs(deltaPoints)} punti rispetto al mese scorso` : ''}. Cosa significa`}>
-      <OrraPanel title="Costanza" subtitle={monthLabel} right={<Icon name="info" size={18} color={theme.textSecondary} />} style={styles.panel}>
-        <View style={styles.body}>
-          <View style={styles.left}>
-            <View style={styles.figureRow}>
-              <ThemedText style={styles.figure}>{Math.round(shown)}</ThemedText>
-              <ThemedText style={styles.percent} themeColor="textSecondary">%</ThemedText>
-            </View>
-            {deltaPoints != null ? (
-              <View style={styles.delta}>
-                <Icon name={up ? 'trendUp' : 'trendDown'} size={13} color={up ? theme.success : theme.textSecondary} />
-                <ThemedText style={[styles.deltaText, { color: up ? theme.success : theme.textSecondary }]}>{Math.abs(deltaPoints)}% vs mese scorso</ThemedText>
-              </View>
-            ) : null}
-            <View style={styles.legend}>
-              <View style={[styles.legendCell, { backgroundColor: theme.text, opacity: IDLE_OPACITY }]} />
-              <MonoLabel style={styles.legendText}>Inattivo</MonoLabel>
-              <View style={[styles.legendCell, { backgroundColor: theme.accent }]} />
-              <MonoLabel style={styles.legendText}>Attivo</MonoLabel>
-            </View>
-          </View>
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height: h } = e.nativeEvent.layout;
+    if (!area || Math.abs(area.w - width) > 1 || Math.abs(area.h - h) > 1) setArea({ w: width, h });
+  };
 
-          <View style={styles.grid}>
-            <View style={styles.row}>
-              {WEEKDAYS.map((w, i) => (
-                <AppText key={i} style={[styles.weekday, { color: theme.textSecondary }]}>
-                  {w}
+  let cell = 0;
+  let cols = 0;
+  if (area) {
+    cell = Math.min(MAX_CELL, Math.floor((area.h - MONTH_ROW - GAP * 6) / 7));
+    cols = Math.max(1, Math.floor((area.w - LABEL_W - GAP + GAP) / (cell + GAP)));
+  }
+  const lastMonday = mondayOf(today);
+  const weeks = Array.from({ length: cols }, (_, i) => addDaysISO(lastMonday, -7 * (cols - 1 - i)));
+  const monthShort = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('it-IT', { month: 'short' }).replace('.', '');
+
+  return (
+    <OrraPanel
+      title="Costanza"
+      right={<ThemedText style={styles.range} themeColor="textSecondary">{cols ? `Ultime ${cols} settimane` : ' '}</ThemedText>}
+      style={[styles.panel, height ? { height } : null]}>
+      <View style={styles.figureRow}>
+        <View style={styles.figureLeft}>
+          <Icon name="refresh" size={22} color={theme.accent} />
+          <ThemedText style={styles.figure}>{Math.round(shown)}</ThemedText>
+          <ThemedText style={styles.percent} themeColor="textSecondary">%</ThemedText>
+        </View>
+        {deltaPoints != null ? (
+          <View style={[styles.chip, { backgroundColor: up ? 'rgba(62,148,112,0.14)' : theme.backgroundElement }]}>
+            <Icon name={up ? 'chevronUp' : 'chevronDown'} size={12} color={up ? theme.success : theme.textSecondary} />
+            <ThemedText style={[styles.chipText, { color: up ? theme.success : theme.textSecondary }]}>{Math.abs(deltaPoints)}% vs mese scorso</ThemedText>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.gridArea} onLayout={onLayout}>
+        {area && cell > 0 ? (
+          <View style={styles.gridRow}>
+            <View style={{ width: LABEL_W, marginTop: MONTH_ROW, gap: GAP }}>
+              {ROW_LABELS.map((l, r) => (
+                <AppText key={r} style={[styles.rowLabel, { height: cell, lineHeight: cell, color: theme.textSecondary }]}>
+                  {l}
                 </AppText>
               ))}
             </View>
-            {rows.map((row, r) => (
-              <View key={r} style={styles.row}>
-                {row.map((d, c) => {
-                  const i = r * 7 + c;
-                  if (!d) return <View key={i} style={styles.cell} />;
-                  const fill =
-                    d.state === 'active'
-                      ? { backgroundColor: theme.accent }
-                      : d.state === 'idle'
-                        ? { backgroundColor: theme.text, opacity: IDLE_OPACITY }
-                        : d.state === 'future'
-                          ? { backgroundColor: theme.text, opacity: FUTURE_OPACITY }
-                          : { borderWidth: 1.5, borderColor: theme.accent };
-                  return (
-                    <Animated.View
-                      key={d.date}
-                      entering={reduceMotion ? undefined : ZoomIn.delay(150 + i * 12).springify().damping(16).stiffness(220)}
-                      style={[styles.cell, fill]}
-                    />
-                  );
-                })}
-              </View>
-            ))}
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: GAP }}>
+              {weeks.map((monday, c) => {
+                const prev = c > 0 ? weeks[c - 1] : null;
+                const newMonth = prev ? monday.slice(0, 7) !== prev.slice(0, 7) : false;
+                return (
+                  <View key={monday} style={{ width: cell, gap: GAP }}>
+                    <View style={{ height: MONTH_ROW - GAP, overflow: 'visible' }}>
+                      {newMonth ? (
+                        <AppText numberOfLines={1} style={[styles.month, { color: theme.textSecondary }]}>
+                          {monthShort(monday)}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    {Array.from({ length: 7 }, (_, r) => {
+                      const date = addDaysISO(monday, r);
+                      if (date > today) return <View key={date} style={{ width: cell, height: cell }} />;
+                      const state = dayState(date);
+                      const fill =
+                        state === 'active'
+                          ? { backgroundColor: theme.accent }
+                          : state === 'open'
+                            ? { borderWidth: 1.5, borderColor: theme.accent }
+                            : { backgroundColor: theme.backgroundSelected };
+                      return (
+                        <Animated.View
+                          key={date}
+                          entering={reduceMotion ? undefined : ZoomIn.delay(120 + (c * 7 + r) * 4).springify().damping(16).stiffness(220)}
+                          style={[{ width: cell, height: cell, borderRadius: Math.round(cell * 0.28) }, fill]}
+                        />
+                      );
+                    })}
+                  </View>
+                );
+              })}
+            </View>
           </View>
-        </View>
-      </OrraPanel>
-    </Pressable>
+        ) : null}
+      </View>
+
+    </OrraPanel>
   );
 }
 
-const CELL = 15;
-const GAP = 4;
-
 const styles = StyleSheet.create({
-  panel: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
-  body: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
-  left: { flex: 1, minWidth: 0, gap: 6 },
-  figureRow: { flexDirection: 'row', alignItems: 'baseline' },
+  panel: { paddingHorizontal: 14, paddingVertical: 14, gap: 8 },
+  range: { fontSize: 12, lineHeight: 16 },
+  figureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4 },
+  figureLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   figure: { fontSize: 30, lineHeight: 34, fontWeight: '500', letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  percent: { marginLeft: 2, fontSize: 15, lineHeight: 20 },
-  delta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  deltaText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
-  legendText: { fontSize: 9, marginRight: 6 },
-  legendCell: { width: 9, height: 9, borderRadius: 2.5 },
-  grid: { gap: GAP },
-  row: { flexDirection: 'row', gap: GAP },
-  weekday: { width: CELL, textAlign: 'center', fontFamily: MONO_FONT_FAMILY, fontSize: 9, lineHeight: 12 },
-  cell: { width: CELL, height: CELL, borderRadius: 4 },
+  percent: { marginLeft: -4, marginTop: 6, fontSize: 15, lineHeight: 20 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 10, borderRadius: 13 },
+  chipText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  gridArea: { flex: 1, minHeight: 90, paddingHorizontal: 4 },
+  gridRow: { flexDirection: 'row', gap: GAP },
+  rowLabel: { fontFamily: MONO_FONT_FAMILY, fontSize: 9 },
+  month: { position: 'absolute', left: 0, width: 40, fontFamily: MONO_FONT_FAMILY, fontSize: 9, lineHeight: 10, textTransform: 'lowercase' },
 });

@@ -33,7 +33,7 @@ import { useHealthEnergy } from '@/hooks/use-health-energy';
 import { sumActivityKcalForDate, useWeeklyEnergy } from '@/hooks/use-weekly-energy';
 import { useTheme } from '@/hooks/use-theme';
 import { addDaysISO, currentWeekDates, dayOfMonth, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
-import { ConsistencyCard, type ConsistencyDay } from '@/components/home/consistency-card';
+import { ConsistencyCard } from '@/components/home/consistency-card';
 import { balanceCaption as captionFor, calorieBalance, goalBand, readBalance } from '@/domain/calorie-balance';
 import { dayEnergy, sessionMinutes } from '@/domain/energy';
 import { Layout, OnBrand, Orra, Radius } from '@/constants/theme';
@@ -65,7 +65,7 @@ function glow(color: string, alpha: number) {
   });
 }
 
-type InfoTopic = 'burned' | 'eaten' | 'consistency';
+type InfoTopic = 'burned' | 'eaten';
 
 /** "12:34" for the workout time of a session in progress. */
 function sessionClock(ms: number): string {
@@ -241,22 +241,15 @@ export default function HomeScreen() {
   const lastMonth = monthDates(`${addDaysISO(thisMonthFirst, -1).slice(0, 7)}-01`);
   const consistency = consistencyOf(thisMonth);
   const lastConsistency = consistencyOf(lastMonth);
-  const consistencyDays: ConsistencyDay[] = thisMonth.map((date) => ({
-    date,
-    state: date > today ? 'future' : isActiveDay(date) ? 'active' : date === today ? 'open' : 'idle',
-  }));
-  const consistencyMonth = new Date(today).toLocaleDateString(appLocale(), { month: 'long' });
+  const consistencyState = (date: string) => (isActiveDay(date) ? 'active' : date === today ? 'open' : 'idle') as 'active' | 'open' | 'idle';
+  // The consistency box takes the weekly goal box's height, so the two read as a pair.
+  const [weekPanelHeight, setWeekPanelHeight] = useState<number | undefined>(undefined);
 
   const infoContent: Record<InfoTopic, { icon: IconName; title: string; body: string }> = {
     burned: {
       icon: 'flame',
       title: 'Calorie bruciate',
       body: `Una stima delle calorie che il tuo corpo ha bruciato oggi: metabolismo basale (BMR) più attività quotidiana (${formatKcal(basalKcal)} kcal), a cui si aggiungono l'allenamento svolto e le attività registrate (${formatKcal(trainingBurnKcal)} kcal). Basale e attività quotidiana si sommano un po' alla volta dall'ora della tua colazione a quella della cena: a cena trovi il conto della giornata intera. Insieme alle calorie assunte determina il tuo bilancio energetico verso l'obiettivo.`,
-    },
-    consistency: {
-      icon: 'refresh',
-      title: 'Costanza',
-      body: 'La percentuale dei giorni di questo mese in cui hai fatto qualcosa per il tuo piano: registrato almeno un pasto, completato l’allenamento o registrato un’attività. Conta i giorni passati e oggi, appena fai qualcosa. Nel calendario i giorni attivi sono arancioni, quelli senza nulla bianchi; il confronto è con il mese scorso.',
     },
     eaten: {
       icon: 'utensils',
@@ -480,6 +473,7 @@ export default function HomeScreen() {
 
       {/* design-new (orra): the week's balance as capsule bars — each day a light capsule filled in ink from the
           bottom by how far it went, today in orange — under the running total against the week's goal. */}
+      <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h !== weekPanelHeight) setWeekPanelHeight(h); }}>
       <OrraPanel
         title={`Obiettivo ${weeklyGoalKcal >= 0 ? 'surplus' : 'deficit'} settimanale`}
         subtitle={monthLabel}
@@ -511,15 +505,15 @@ export default function HomeScreen() {
           })}
         </View>
       </OrraPanel>
+      </View>
 
-      {/* The month's consistency, at the bottom of the page. */}
+      {/* Consistency: the month's figure and the last weeks' squares, as tall as the weekly goal box. */}
       <ConsistencyCard
-        monthLabel={consistencyMonth}
-        days={consistencyDays}
-        leadingBlanks={isoMondayIndex(thisMonthFirst)}
+        today={today}
+        dayState={consistencyState}
         percent={consistency.percent}
         deltaPoints={lastConsistency.active > 0 ? consistency.percent - lastConsistency.percent : null}
-        onInfo={() => setInfoTopic('consistency')}
+        height={weekPanelHeight}
       />
 
 
