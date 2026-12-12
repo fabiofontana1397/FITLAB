@@ -331,9 +331,9 @@ export default function ProgressScreen() {
                           onPress={() => setAddMeasurementZone(m)}
                           hitSlop={10}
                           accessibilityLabel={`Aggiungi misura: ${m.label}`}
-                          style={[styles.tileAdd, { backgroundColor: theme.accentSoft }]}
+                          style={[styles.tileAdd, { backgroundColor: theme.accent }]}
                         >
-                          <Icon name="plus" size={15} color={theme.accent} />
+                          <Icon name="plus" size={18} color="#FFFFFF" />
                         </Pressable>
                       </View>
                       <View style={styles.tileBottom}>
@@ -695,10 +695,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
+  // Same button as Allenamento's "+": solid accent, white plus.
   tileAdd: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
