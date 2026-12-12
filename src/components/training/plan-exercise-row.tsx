@@ -4,9 +4,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ExerciseInfoModal } from '@/components/training/exercise-info-modal';
+import { Orra } from '@/constants/theme';
 import { NewLoadModal } from '@/components/training/new-load-modal';
 import { FlatCard } from '@/components/ui/flat-card';
 import { ThemedText } from '@/components/themed-text';
+import { AppText } from '@/components/ui/app-text';
+import { MONO_FONT_FAMILY } from '@/constants/fonts';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { TrendChart } from '@/components/ui/trend-chart';
 import { SpringSnappy, TimingTap } from '@/constants/motion';
@@ -27,6 +30,10 @@ export type PlanExerciseRowProps = {
   /** One slim line (picture, name, sets × reps and rest) for the list that unfolds under a session's box; tapped, the
    * exercise's sheet. */
   compact?: boolean;
+  /** design-new: the orra exercise card (Allenamento). */
+  orra?: boolean;
+  /** Its place in the session (0-based), shown as 01, 02… on the orra card. */
+  index?: number;
   /** A hairline above the line (every compact line but the first). */
   divider?: boolean;
 };
@@ -40,6 +47,8 @@ export function PlanExerciseRow({
   onAddLoad,
   compact,
   divider,
+  orra,
+  index,
 }: PlanExerciseRowProps) {
   const theme = useTheme();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -83,6 +92,55 @@ export function PlanExerciseRow({
       onClose={() => setInfoOpen(false)}
     />
   );
+
+  if (orra) {
+    // design-new (orra): the exercise card. Its number in the session (mono), the name and the muscle it works, a
+    // chevron; under them four columns — Serie, Rep, RIR, Recupero — read at a glance. The number turns orange once
+    // the exercise is done. The whole card opens the exercise's sheet.
+    const split = exercise.reps.match(/^\s*(\d+)\s*[x×]\s*(.+)$/i);
+    const specs = [
+      { label: 'Serie', value: split ? split[1] : String(exercise.sets) },
+      { label: 'Rep', value: split ? split[2].replace(/(\d)\s*x\s*(\d)/gi, '$1×$2') : exercise.reps },
+      { label: 'RIR', value: exercise.rir != null ? String(exercise.rir) : '–' },
+      { label: 'Recupero', value: restLabel.replace(' min', '') },
+    ];
+    return (
+      <>
+        <PressableScale
+          onPress={() => setInfoOpen(true)}
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={`${exercise.name}, ${setsLabel}, recupero ${restLabel}${completed ? ', fatto' : ''}. Come si esegue`}
+          style={[styles.orraCard, { backgroundColor: theme.backgroundElement }]}>
+          <View style={styles.orraHead}>
+            <AppText style={[styles.orraIndex, { color: completed ? Orra.dot : theme.textTertiary }]}>{String((index ?? 0) + 1).padStart(2, '0')}</AppText>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <ThemedText style={styles.orraName} numberOfLines={1}>
+                {exercise.name}
+              </ThemedText>
+              {exercise.primaryMuscle ? (
+                <ThemedText style={styles.orraSub} themeColor="textSecondary" numberOfLines={1}>
+                  {exercise.primaryMuscle}
+                </ThemedText>
+              ) : null}
+            </View>
+            <Icon name="chevronRight" size={16} color={theme.textTertiary} />
+          </View>
+          <View style={styles.orraSpecs}>
+            {specs.map((s) => (
+              <View key={s.label} style={styles.orraSpec}>
+                <AppText style={[styles.orraSpecLabel, { color: theme.textSecondary }]}>{s.label.toUpperCase()}</AppText>
+                <ThemedText style={styles.orraSpecValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {s.value}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        </PressableScale>
+        {sheet}
+      </>
+    );
+  }
 
   if (compact) {
     return (
@@ -282,6 +340,15 @@ function CompletionToggle({ completed, onToggle }: { completed: boolean; onToggl
 }
 
 const styles = StyleSheet.create({
+  orraCard: { borderRadius: 24, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 16, gap: 14 },
+  orraHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  orraIndex: { width: 18, paddingTop: 3, fontFamily: MONO_FONT_FAMILY, fontSize: 11, letterSpacing: 1 },
+  orraName: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.3 },
+  orraSub: { fontSize: 12, lineHeight: 16 },
+  orraSpecs: { flexDirection: 'row', gap: 6, paddingLeft: 30 },
+  orraSpec: { flex: 1, minWidth: 0, gap: 3 },
+  orraSpecLabel: { fontFamily: MONO_FONT_FAMILY, fontSize: 8.5, letterSpacing: 1.1 },
+  orraSpecValue: { fontSize: 15, lineHeight: 19, fontWeight: '500', fontVariant: ['tabular-nums'] },
   card: {
     padding: Spacing.three,
     gap: Spacing.three,

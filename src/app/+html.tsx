@@ -1,7 +1,7 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
-import { PageBackground } from '@/constants/page-background';
+import { LaunchBackground, PageBackground } from '@/constants/page-background';
 
 // Root HTML of the static web export — the page iPhones open from Safari or
 // the Home Screen icon. This file renders in a bare Node pass and cannot
@@ -23,7 +23,7 @@ if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){
 const PAGE_BACKGROUND_CSS = `
 html,body{background-color:${PageBackground.light}}
 @media (prefers-color-scheme:dark){html,body{background-color:${PageBackground.dark}}}
-#launch{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background-color:${PageBackground.light};transition:opacity .48s cubic-bezier(.22,1,.36,1) .22s;will-change:opacity}
+#launch{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background-color:${LaunchBackground.light};transition:opacity .48s cubic-bezier(.22,1,.36,1) .22s;will-change:opacity}
 @media (prefers-color-scheme:dark){#launch{background-color:${PageBackground.dark}}}
 #launch img{width:180px;height:auto;display:block;will-change:transform,opacity;animation:launch-breathe 1.8s cubic-bezier(.45,0,.55,1) 1.1s infinite}
 #launch.out{opacity:0;pointer-events:none}

@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { EnergyDetailsPopup } from '@/components/home/energy-details-popup';
-import { EnergyBars } from '@/components/home/energy-bars';
 import { goalBandCopy } from '@/components/home/goal-band-copy';
 import { GoalRing } from '@/components/home/goal-ring';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
@@ -16,9 +15,11 @@ import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { TodayTiles, type TodayWorkout } from '@/components/home/today-tiles';
+import { type TodayWorkout } from '@/components/home/today-tiles';
 import { PlanTiles } from '@/components/home/plan-tiles';
 import { WeekStrip, type WeekStripDay } from '@/components/home/week-strip';
+import { BalanceStrip } from '@/components/home/balance-strip';
+import { ArrowCircle, DashedBar, GradientCard, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
 import { TabHeader } from '@/components/tab-header';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { WorkoutSessionModal } from '@/components/training/workout-session-modal';
@@ -33,7 +34,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { currentWeekDates, dayOfMonth, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { balanceCaption as captionFor, calorieBalance, goalBand, readBalance } from '@/domain/calorie-balance';
 import { dayEnergy, sessionMinutes } from '@/domain/energy';
-import { Brand, Layout, OnBrand, Radius } from '@/constants/theme';
+import { Layout, OnBrand, Orra, Radius } from '@/constants/theme';
 import { useUserContext } from '@/hooks/use-user-context';
 import { formatKcal, formatSignedKcal } from '@/lib/format-kcal';
 import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
@@ -251,148 +252,215 @@ export default function HomeScreen() {
       ? `Nessun pasto registrato. Bruciate ${formatKcal(burnedKcal)} kcal. Obiettivo ${formatSignedKcal(dailyGoalKcal)} kcal.`
       : `Bilancio ${formatSignedKcal(balanceKcal)} kcal, ${balanceCaption}. Obiettivo ${formatSignedKcal(dailyGoalKcal)} kcal. Bruciate ${formatKcal(burnedKcal)}, assunte ${formatKcal(eatenKcal)} kcal.`;
 
+  // design-new (orra) figures for the top of the page.
+  const dayIsOn = viewPlanDay?.type === 'workout' || viewPlanDay?.type === 'cardio';
+  const trackedDays = new Set(nutritionEntries.map((e) => e.date));
+  const streakDays = (() => {
+    let n = 0;
+    const d = new Date(viewDate);
+    // Today still open counts from yesterday when nothing is logged yet, so the streak doesn't drop at breakfast.
+    if (viewDate === today && !trackedDays.has(viewDate)) d.setDate(d.getDate() - 1);
+    while (trackedDays.has(d.toISOString().slice(0, 10))) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  })();
+  const shortDate = capitalize(viewDateObj.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }));
+  const eatenTarget = calorieTarget > 0 ? calorieTarget : fullDay.total;
+  const eatenLeft = Math.max(0, eatenTarget - eatenKcal);
+  const eatenBadge = isFutureDay ? '—' : eatenKcal === 0 ? 'Da iniziare' : eatenKcal <= eatenTarget * 1.05 ? 'In linea' : 'Oltre';
+  const openWorkout = () =>
+    todayWorkout.kind === 'none'
+      ? router.navigate('/plans')
+      : todayWorkout.kind === 'rest'
+        ? router.navigate('/training')
+        : router.push({ pathname: '/workout-detail', params: { date: viewDate } });
+  const workoutButtonLabel =
+    todayWorkout.kind === 'workout'
+      ? todayWorkout.onStart
+        ? (todayWorkout.resumeLabel ? `Riprendi · ${todayWorkout.resumeLabel}` : 'Inizia allenamento')
+        : 'Vedi allenamento'
+      : todayWorkout.kind === 'cardio'
+        ? 'Vedi seduta'
+        : todayWorkout.kind === 'rest'
+          ? 'Vedi settimana'
+          : 'Crea piano';
+  const burnBadge = todayWorkout.kind === 'workout' ? (viewWorkoutDone ? 'Fatto' : 'Attivo') : todayWorkout.kind === 'cardio' ? 'Cardio' : 'Riposo';
+  const burnFoot =
+    todayWorkout.kind === 'workout'
+      ? `${todayWorkout.title} · ${todayWorkout.minutes} min`
+      : todayWorkout.kind === 'cardio'
+        ? todayWorkout.title
+        : todayWorkout.kind === 'rest'
+          ? 'Giorno di riposo'
+          : 'Metabolismo e attività';
+  const macroCols = [
+    { key: 'protein' as const, label: 'Proteine', eaten: todaysTotals.protein, target: macroTargets.protein },
+    { key: 'carbs' as const, label: 'Carbo', eaten: todaysTotals.carbs, target: macroTargets.carbs },
+    { key: 'fats' as const, label: 'Grassi', eaten: todaysTotals.fats, target: macroTargets.fats },
+  ];
+
   return (
-    <ScreenScroll reveal header={<TabHeader title={`Ciao ${currentUser.name}`} subtitle={viewDateLabel} onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />} contentContainerStyle={styles.page}>
-      <View style={styles.weekStrip}>
-        <WeekStrip days={stripDays} selectedDate={viewDate} goalKcal={dailyGoalKcal} onSelect={setViewDate} />
+    <ScreenScroll reveal header={<TabHeader title={`Ciao ${currentUser.name}`} breadcrumb={viewDateLabel} onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />} contentContainerStyle={styles.page}>
+      <WeekStrip days={stripDays} selectedDate={viewDate} goalKcal={dailyGoalKcal} onSelect={setViewDate} />
+
+      <View style={styles.pillsRow}>
+        <StatPill icon="scale" label="Peso" value={ctx.weightKg ? ctx.weightKg.toLocaleString(appLocale(), { maximumFractionDigits: 1 }) : '—'} unit="kg" />
+        <StatPill icon="flame" label="BMR" value={formatKcal(fullDay.resting)} />
+        {/* The streak: days in a row, up to the day shown, with at least one meal tracked. */}
+        <StatPill icon="checkCircle" label="Serie" value={String(streakDays)} unit={streakDays === 1 ? 'giorno' : 'giorni'} />
       </View>
 
-      <FlatCard radius={CARD_RADIUS} style={styles.oggiCard}>
-        <View style={styles.cardTitleRow}>
-          <ThemedText style={styles.cardTitle}>
-            {viewDate === today ? 'Calorie di oggi' : `Calorie del ${viewDateObj.getDate()} ${viewDateObj.toLocaleDateString(appLocale(), { month: 'long' })}`}
+      {/* The day's balance, laid flat: a row of strips from surplus to deficit with a marker where the day stands. */}
+      <BalanceStrip
+        title={viewDate === today ? 'Bilancio di oggi' : `Bilancio del ${viewDateObj.getDate()} ${viewDateObj.toLocaleDateString(appLocale(), { month: 'long' })}`}
+        band={band}
+        copy={bandCopy}
+        inactive={isFutureDay}
+        value={isFutureDay ? '—' : formatSignedKcal(balanceKcal)}
+        goalText={isFutureDay ? '—' : `${formatSignedKcal(dailyGoalKcal)} kcal`}
+        onPress={openGuide}
+        onGoalPress={() => setDetailsFocus('day')}
+        accessibilityLabel={balanceA11y}
+      />
+
+      <View style={styles.cardsRow}>
+        <GradientCard tone="eat" style={styles.energyCard} onPress={() => setInfoTopic('eaten')} accessibilityLabel={`Assunte ${formatKcal(eatenKcal)} su ${formatKcal(eatenTarget)} kcal`}>
+          <View style={styles.cardTop}>
+            <ThemedText style={orraText.cardTitle}>Assunte</ThemedText>
+            <OrraBadge label={eatenBadge} />
+          </View>
+          <ThemedText style={[orraText.cardFigure, styles.cardFigure]} numberOfLines={1} adjustsFontSizeToFit>
+            {isFutureDay ? '—' : formatKcal(eatenKcal)}
           </ThemedText>
-          <Pressable onPress={openGuide} hitSlop={8} style={styles.linkRow} accessibilityRole="button" accessibilityLabel="Dettagli: come leggere il grafico">
-            <ThemedText style={[styles.linkText, { color: theme.accent }]}>Dettagli</ThemedText>
-            <Icon name="chevronRight" size={13} color={theme.accent} />
-          </Pressable>
-        </View>
+          <ThemedText style={orraText.cardSub}>/ {formatKcal(eatenTarget)} kcal</ThemedText>
+          <View style={styles.cardFootRow}>
+            <ThemedText style={[orraText.cardFoot, { flex: 1 }]} numberOfLines={1}>
+              {isFutureDay ? 'Giorno non iniziato' : `${formatKcal(eatenLeft)} kcal rimanenti`}
+            </ThemedText>
+            <Pressable onPress={() => openPopup(() => setRegisterMealOpen(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Registra pasto" style={styles.cardPlus}>
+              <Icon name="plus" size={16} color={Orra.eat.base} />
+            </Pressable>
+          </View>
+          <View style={styles.cardTrack}>
+            <View style={[styles.cardFill, { width: `${Math.round(clamp01(isFutureDay ? 0 : eatenKcal / Math.max(1, eatenTarget)) * 100)}%` }]} />
+          </View>
+        </GradientCard>
 
-        <GoalRing
-          compact
-          band={band}
-          copy={bandCopy}
-          inactive={isFutureDay}
-          value={isFutureDay ? '—' : formatSignedKcal(balanceKcal)}
-          goalText={isFutureDay ? '—' : `${formatSignedKcal(dailyGoalKcal)} kcal`}
-          onPress={openGuide}
-          onGoalPress={() => setDetailsFocus('day')}
-          accessibilityLabel={balanceA11y}
-        />
-
-      </FlatCard>
-
-      <View style={styles.actionsRow}>
-        <ActionTile
-          colors={Brand.successGradient}
-          glowColor={Brand.successGlow}
-          icon="utensils"
-          label={'Registra\npasto'}
-          onPress={() => openPopup(() => setRegisterMealOpen(true))}
-        />
-        <ActionTile
-          colors={Brand.accentGradientSoft}
-          glowColor={Brand.accentGlow}
-          icon="barbell"
-          label={'Registra\nallenamento'}
-          onPress={() => openPopup(() => setLogActivityOpen(true))}
-        />
+        <GradientCard tone="burn" style={styles.energyCard} onPress={() => setInfoTopic('burned')} accessibilityLabel={`Bruciate ${formatKcal(burnedKcal)} kcal`}>
+          <View style={styles.cardTop}>
+            <ThemedText style={orraText.cardTitle}>Bruciate</ThemedText>
+            <OrraBadge label={burnBadge} />
+          </View>
+          <ThemedText style={[orraText.cardFigure, styles.cardFigure]} numberOfLines={1} adjustsFontSizeToFit>
+            {isFutureDay ? '—' : formatKcal(burnedKcal)}
+          </ThemedText>
+          <ThemedText style={orraText.cardSub}>kcal {viewDate === today ? 'oggi' : 'nel giorno'}</ThemedText>
+          <View style={styles.cardFootRow}>
+            <ThemedText style={[orraText.cardFoot, { flex: 1 }]} numberOfLines={1}>
+              {burnFoot}
+            </ThemedText>
+            <Pressable onPress={() => openPopup(() => setLogActivityOpen(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Registra allenamento" style={styles.cardPlus}>
+              <Icon name="plus" size={16} color={Orra.burn.base} />
+            </Pressable>
+          </View>
+          <DashedBar progress={isFutureDay ? 0 : burnedKcal / Math.max(1, fullDay.total)} segments={12} />
+        </GradientCard>
       </View>
 
-      {/* Assunte and bruciate: two tiles side by side, below the two register buttons, like the ones under them. */}
-      <EnergyBars
-        eatenKcal={isFutureDay ? 0 : eatenKcal}
-        eatenTargetKcal={calorieTarget > 0 ? calorieTarget : fullDay.total}
-        basalKcal={isFutureDay ? 0 : basalKcal}
-        basalDayKcal={fullDay.resting + fullDay.everyday}
-        exerciseKcal={isFutureDay ? 0 : trainingBurnKcal}
-        exerciseDayKcal={fullDay.exercise}
-        inactive={isFutureDay}
-        running={viewDate === today}
-        onEatenPress={() => setInfoTopic('eaten')}
-        onBurnedPress={() => setInfoTopic('burned')}
-      />
-
-      {/* The day's progress, side by side: macros against the plan, and the plan's session with its start. */}
-      <TodayTiles
-        isToday={viewDate === today}
-        inactive={isFutureDay}
-        macros={{
-          protein: { eaten: todaysTotals.protein, target: macroTargets.protein },
-          carbs: { eaten: todaysTotals.carbs, target: macroTargets.carbs },
-          fats: { eaten: todaysTotals.fats, target: macroTargets.fats },
-        }}
-        onMacrosPress={() => router.navigate('/nutrition')}
-        workout={todayWorkout}
-        onWorkoutPress={() =>
-          todayWorkout.kind === 'none'
-            ? router.navigate('/plans')
-            : todayWorkout.kind === 'rest'
-              ? router.navigate('/training')
-              : router.push({ pathname: '/workout-detail', params: { date: viewDate } })
-        }
-      />
-
-      {/* The two plans and where they stand; a plan never made becomes an invitation to create it. */}
-      <PlanTiles />
-
-      <FlatCard radius={CARD_RADIUS} style={styles.weekCard}>
-        <View style={styles.weekTitleRow}>
-          <View style={styles.weekTitleLeft}>
-            <View style={styles.weekIcon}>
-              <Icon name="crosshair" size={17} color={theme.text} />
-            </View>
-            <ThemedText style={styles.weekTitle}>Obiettivo {weeklyGoalKcal >= 0 ? 'surplus' : 'deficit'} settimanale</ThemedText>
+      <Pressable onPress={() => router.navigate('/nutrition')} accessibilityRole="button" accessibilityLabel="Macro di oggi, apri Nutrizione">
+        <OrraPanel title="Macro" style={styles.macroPanel}>
+          <View style={styles.macroGrid}>
+            {macroCols.map((m) => (
+              <View key={m.key} style={styles.macroCol}>
+                <MonoLabel style={{ fontSize: 9 }}>{m.label}</MonoLabel>
+                <ThemedText style={styles.macroValue}>
+                  {isFutureDay ? '—' : Math.round(m.eaten)}
+                  <ThemedText style={styles.macroUnit} themeColor="textSecondary">{` / ${Math.round(m.target)} g`}</ThemedText>
+                </ThemedText>
+                <ThinBar progress={isFutureDay ? 0 : m.eaten / Math.max(1, m.target)} />
+              </View>
+            ))}
           </View>
-          <Pressable onPress={() => router.push('/weekly-guide' as Href)} hitSlop={8} style={styles.linkRow} accessibilityRole="button" accessibilityLabel="Dettagli: come leggere il grafico della settimana">
-            <ThemedText style={[styles.linkText, { color: theme.accent }]}>Dettagli</ThemedText>
-            <Icon name="chevronRight" size={13} color={theme.accent} />
+        </OrraPanel>
+      </Pressable>
+
+      {/* Next meal and today's session, side by side as two squares. */}
+      <View style={styles.squaresRow}>
+        <PlanTiles square />
+        <View style={styles.squareCol}>
+          <Pressable
+            onPress={openWorkout}
+            accessibilityRole="button"
+            accessibilityLabel={todayWorkout.kind === 'workout' ? `Allenamento: ${todayWorkout.title}` : 'Allenamento'}
+            style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}>
+            <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+              <ThemedText style={styles.squareHeading} numberOfLines={1}>
+                Allenamento
+              </ThemedText>
+              <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
+              <View style={styles.squareIconWrap}>
+                {/* Black on the light page, white on the black one, with the glyph in the opposite colour. */}
+                <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
+                  <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={24} color={theme.background} />
+                </View>
+              </View>
+              <ThemedText style={styles.squareTitle} numberOfLines={1}>
+                {todayWorkout.kind === 'workout' || todayWorkout.kind === 'cardio' ? todayWorkout.title : todayWorkout.kind === 'rest' ? 'Riposo' : 'Nessun piano'}
+              </ThemedText>
+              {todayWorkout.kind === 'workout' ? (
+                <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={1}>
+                  {todayWorkout.minutes} min · {todayWorkout.exercisesDone}/{todayWorkout.exercisesTotal} esercizi
+                </ThemedText>
+              ) : null}
+              <Pressable
+                onPress={todayWorkout.kind === 'workout' && todayWorkout.onStart ? todayWorkout.onStart : openWorkout}
+                accessibilityRole="button"
+                accessibilityLabel={workoutButtonLabel}
+                style={({ pressed }) => [styles.squareButton, { backgroundColor: theme.text, opacity: pressed ? 0.85 : 1 }]}>
+                <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
+                  <Icon name="chevronRight" size={12} color={theme.background} />
+              </Pressable>
+            </View>
           </Pressable>
         </View>
-        {/* This week's balance so far against the week's goal, read like Assunte: the figure and "/ goal kcal". */}
-        <View style={styles.weekHero}>
-          <View style={styles.weekGoalRow}>
-            <ThemedText style={styles.weekGoalValue}>{formatSignedKcal(weeklySoFarKcal)}</ThemedText>
-            <ThemedText style={styles.weekGoalUnit} themeColor="textTertiary">
-              / {formatSignedKcal(weeklyGoalKcal)} kcal
-            </ThemedText>
-          </View>
-        </View>
+      </View>
 
-        <View style={styles.chartRow}>
+
+      {/* design-new (orra): the week's balance as capsule bars — each day a light capsule filled in ink from the
+          bottom by how far it went, today in orange — under the running total against the week's goal. */}
+      <OrraPanel
+        title={`Obiettivo ${weeklyGoalKcal >= 0 ? 'surplus' : 'deficit'} settimanale`}
+        subtitle={monthLabel}
+        right={<ArrowCircle label="Dettagli: come leggere il grafico della settimana" onPress={() => router.push('/weekly-guide' as Href)} />}
+        style={styles.weekPanel}>
+        <View style={styles.weekGoalRow}>
+          <ThemedText style={styles.weekFigure}>{formatSignedKcal(weeklySoFarKcal)}</ThemedText>
+          <ThemedText style={styles.weekGoalUnit} themeColor="textSecondary">
+            / {formatSignedKcal(weeklyGoalKcal)} kcal
+          </ThemedText>
+        </View>
+        <View style={styles.capsRow}>
           {dayBalances.map((d, i) => {
             const tracked = d.balance != null;
-            const barHeight = tracked ? Math.max(14, (Math.abs(d.balance as number) / maxAbsBalance) * 62) : 14;
+            const fill = tracked ? Math.max(0.12, Math.abs(d.balance as number) / maxAbsBalance) : 0;
             return (
-              <View key={d.date} style={styles.chartCol}>
-                {tracked ? (
-                  <ThemedText style={[styles.barValue, { color: theme.accent }]}>{formatSignedKcal(d.balance as number)}</ThemedText>
-                ) : null}
-                <GrowBar
-                  height={barHeight}
-                  delay={200 + i * 45}
-                  style={[
-                    styles.bar,
-                    {
-                      backgroundColor: !tracked ? theme.backgroundElement : d.isToday ? theme.accent : withAlpha(theme.accent, 0.22),
-                    },
-                  ]}
-                />
+              <View key={d.date} style={styles.capCol}>
+                <ThemedText style={[styles.capValue, { color: tracked ? theme.text : 'transparent' }]} numberOfLines={1}>
+                  {tracked ? formatSignedKcal(d.balance as number) : '·'}
+                </ThemedText>
+                <View style={[styles.capTrack, { backgroundColor: theme.backgroundElement }]}>
+                  <GrowBar height={Math.round(fill * 96)} delay={200 + i * 45} style={[styles.capFill, { backgroundColor: d.isToday ? theme.accent : theme.text }]} />
+                </View>
+                <MonoLabel style={{ fontSize: 9 }} color={d.isToday ? theme.text : theme.textSecondary}>
+                  {`${WEEKDAY_LABELS[i]}`}
+                </MonoLabel>
               </View>
             );
           })}
         </View>
-        <View style={styles.dayLabelsRow}>
-          {weekDates.map((date, i) => (
-            <ThemedText key={date} style={styles.dayLabel} themeColor="textTertiary" numberOfLines={1}>
-              {WEEKDAY_LABELS[i]} {String(dayOfMonth(date)).padStart(2, '0')}
-            </ThemedText>
-          ))}
-        </View>
-        <ThemedText style={styles.chartMonth} themeColor="textTertiary">
-          {monthLabel}
-        </ThemedText>
-      </FlatCard>
+      </OrraPanel>
 
 
       {sessionOpen && viewPlanDay?.type === 'workout' ? (
@@ -499,9 +567,46 @@ function ActionTile({
  * with the plan's daily target at its centre and a marker for where the
  * actual average sits relative to it. */
 const styles = StyleSheet.create({
+  pillsRow: { flexDirection: 'row', gap: 8 },
+  weekPanel: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
+  weekFigure: { fontSize: 30, lineHeight: 34, fontWeight: '500', letterSpacing: -1 },
+  capsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  capCol: { flex: 1, alignItems: 'center', gap: 6 },
+  capValue: { fontSize: 9, lineHeight: 12 },
+  capTrack: { width: '100%', maxWidth: 34, height: 96, borderRadius: 999, justifyContent: 'flex-end', overflow: 'hidden' },
+  capFill: { width: '100%', borderRadius: 999 },
+  squaresRow: { flexDirection: 'row', gap: 12 },
+  // Same size as the Assunte / Bruciate cards above.
+  squareCol: { flex: 1 },
+  square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
+  squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
+  squareIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
+  squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
+  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
+  datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
+  datePillSub: { fontSize: 11, lineHeight: 14 },
+  cardsRow: { flexDirection: 'row', gap: 12 },
+  energyCard: { flex: 1, minHeight: 188 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  cardFigure: { marginTop: 14 },
+  cardFootRow: { marginTop: 'auto', paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  cardPlus: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  cardTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  cardFill: { height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' },
+  macroPanel: { paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  macroGrid: { flexDirection: 'row', gap: 14 },
+  macroCol: { flex: 1, gap: 6 },
+  macroValue: { fontSize: 16, lineHeight: 20, fontWeight: '500' },
+  macroUnit: { fontSize: 11, fontWeight: '400' },
+  startButton: { height: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  startText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   page: {
     paddingHorizontal: SCREEN_PADDING,
-    gap: 0,
+    gap: 12,
   },
   headerRow: {
     flexDirection: 'row',
@@ -607,7 +712,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   weekCard: {
-    marginTop: 10,
+    marginTop: 0,
     paddingHorizontal: 14,
     paddingTop: 14,
     paddingBottom: 12,

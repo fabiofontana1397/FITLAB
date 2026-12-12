@@ -61,7 +61,8 @@ export function OnboardingShell({ screenKey, direction, header, footer, children
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-      {isLight ? (
+      {/* design-new (orra): a flat page, no wash. */}
+      {isLight && false ? (
         <LinearGradient
           colors={[LIGHT_WASH_TOP, theme.background, '#DEDEDD']}
           locations={[0, 0.45, 1]}

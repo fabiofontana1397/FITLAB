@@ -367,7 +367,7 @@ export default function OnboardingScreen() {
         <EnergyReveal answers={answers} />
       ) : screen.kind === 'yesNoText' ? (
         <View style={styles.questionScreen}>
-          <RevealTitle text={screenTitle(screen.question)} style={styles.questionTitle} />
+          <RevealTitle align="left" text={screenTitle(screen.question)} style={styles.questionTitle} />
           <FadeInView delay={titleRevealMs(screenTitle(screen.question).split(/\s+/).length) - 120} style={styles.answers}>
             <YesNoText
               has={answers[screen.question.id]}
@@ -381,21 +381,21 @@ export default function OnboardingScreen() {
         </View>
       ) : screen.kind === 'foodPrefs' ? (
         <View style={styles.questionScreen}>
-          <RevealTitle text={FOOD_PREFS_TITLE} style={styles.questionTitle} />
+          <RevealTitle align="left" text={FOOD_PREFS_TITLE} style={styles.questionTitle} />
           <FadeInView delay={titleRevealMs(FOOD_PREFS_TITLE.split(/\s+/).length) - 120}>
             <FoodPrefs questions={screen.questions} answers={answers} onChange={setAnswer} />
           </FadeInView>
         </View>
       ) : screen.kind === 'usualMeals' ? (
         <View style={styles.questionScreen}>
-          <RevealTitle text={USUAL_MEALS_TITLE} style={styles.questionTitle} />
+          <RevealTitle align="left" text={USUAL_MEALS_TITLE} style={styles.questionTitle} />
           <FadeInView delay={titleRevealMs(USUAL_MEALS_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
             <UsualMeals questions={screen.questions} answers={answers} onChange={setAnswer} />
           </FadeInView>
         </View>
       ) : screen.kind === 'mealTimes' ? (
         <View style={styles.questionScreen}>
-          <RevealTitle text={MEAL_TIMES_TITLE} style={styles.questionTitle} />
+          <RevealTitle align="left" text={MEAL_TIMES_TITLE} style={styles.questionTitle} />
           <FadeInView delay={titleRevealMs(MEAL_TIMES_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
             <MealTimes questions={screen.questions} answers={answers} onChange={setAnswer} />
           </FadeInView>
@@ -432,7 +432,7 @@ function IntroScreen({ mode, onSelect }: { mode: OnboardingMode | null; onSelect
   }, []);
   return (
     <View style={styles.questionScreen}>
-      <RevealTitle text={INTRO_TITLE} style={styles.questionTitle} />
+      <RevealTitle align="left" text={INTRO_TITLE} style={styles.questionTitle} />
       <FadeInView delay={titleRevealMs(INTRO_TITLE.split(/\s+/).length) - 120} style={styles.answers}>
         <ChoiceCards questionId="mode" options={MODE_OPTIONS} multi={false} value={mode ?? undefined} onChange={(value) => onSelect(value as string)} />
       </FadeInView>
@@ -470,7 +470,7 @@ function QuestionScreenBody({
 
       {/* First the title, appearing left to right; then, as it lands, everything below it. */}
       <View style={{ gap: Spacing.one }}>
-        <RevealTitle text={title} style={styles.questionTitle} />
+        <RevealTitle align="left" text={title} style={styles.questionTitle} />
         {subtitle ? (
           <ThemedText type="default" themeColor="textSecondary" style={{ textAlign: 'center' }}>
             {subtitle}
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
   weekStrip: { flexDirection: 'row', gap: 4 },
   weekDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   // A notch below the Large Title: two-line questions plus their answers fit one phone screen without scrolling.
-  questionTitle: { textAlign: 'center', fontSize: 28, lineHeight: 34, letterSpacing: 0 },
+  questionTitle: { textAlign: 'left', fontSize: 40, lineHeight: 44, fontWeight: '500', letterSpacing: -1.6 },
   questionScreen: { flex: 1, gap: Spacing.three, paddingTop: Spacing.four },
   answers: { flex: 1, justifyContent: 'center' },
   banner: {

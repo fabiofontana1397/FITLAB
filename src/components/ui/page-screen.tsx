@@ -93,7 +93,7 @@ export function PageScreen({ title, subtitle, children, overlays, fallbackHref =
       <Animated.View style={[styles.page, { backgroundColor: theme.background }, pageStyle]}>
         <ScreenScroll
           reveal
-          header={<TabHeader title={title} subtitle={subtitle} onBack={back} />}
+          header={<TabHeader title={title} breadcrumb="Menu" onBack={back} />}
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Spacing.six }]}>
           {Children.toArray(children).map((child, i) => (
             <View key={i} style={i === 0 ? styles.first : styles.section}>

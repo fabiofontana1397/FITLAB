@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, ZoomIn } from 'react-native-reanimated';
@@ -7,6 +8,8 @@ import { GlassPopup } from '@/components/glass/glass-popup';
 import { MonthWeeksProgress } from '@/components/plans/month-timeline';
 import { PlanJourneySheet } from '@/components/plans/plan-journey-sheet';
 import { Reveal } from '@/components/motion/reveal';
+import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
+import { ArrowCircle, MonoLabel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { CheckinInfoPopup } from '@/components/training/checkin-info-popup';
 import { Collapsible } from '@/components/ui/collapsible';
@@ -15,11 +18,12 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { OnBrand, Radius, Spacing } from '@/constants/theme';
+import { Orra } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 import { mondayIndex } from '@/lib/mock/dates';
 import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
-import { currentMonthIndex, monthEndInfo, monthProgress } from '@/lib/planning/plan-progress';
+import { currentMonthIndex, monthEndInfo, monthProgress, planMonthCalendar } from '@/lib/planning/plan-progress';
 import type { PlanPhaseKind } from '@/lib/planning/types';
 import { checkinUnlockedThroughMonth, useMonthlyCheckinStore } from '@/store/monthly-checkin-store';
 import { appLocale } from '@/lib/i18n/locale';
@@ -78,6 +82,9 @@ export type PlanViewProps = {
  * open by growing in place. Right under it comes the week of workouts or meals, which is what the page is for.
  */
 export function PlanView({ kind, plan, title, description, objective, phaseDetail, monthStats, monthObjective, monthSummary, renderDay, exportPdf, notice, footer, checkinPendingMonth, onCheckin, custom }: PlanViewProps) {
+  const panel = usePanelColor();
+  // Tiles inside the dark box: a step lighter than the box itself.
+  const tileBg = panel === '#1C1C1E' ? '#2A2A2C' : '#3A3A3C';
   const theme = useTheme();
   const completedMonths = useMonthlyCheckinStore((s) => s.completedMonths);
 
@@ -166,7 +173,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
         </View>
         {unlocked ? (
           <View style={styles.stack}>
-            <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+            <SegmentedControl variant="dark" options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
             <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
               {renderDay(selectedMonth, selectedWeekday)}
             </Animated.View>
@@ -190,69 +197,95 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
       ) : (
         <>
       <Reveal index={0}>
-        <FlatCard radius={Radius.large} style={styles.box}>
-          {/* The macro plan: its name, and the button that opens the whole plan month by month. */}
+        {/* design-new (orra): the plan box is the dark panel, drawn in the dark scheme whatever the page's. */}
+        <ColorSchemeOverride.Provider value="dark">
+        <FlatCard radius={28} tint={panel} style={styles.box}>
+          {/* design-new (orra): mono kicker and the plan's name; on the right the month's PDF and the whole plan. */}
           <View style={styles.headRow}>
             <View style={styles.flex}>
+              <MonoLabel style={{ fontSize: 9 }} color={Orra.inactiveOnDark}>Il tuo piano</MonoLabel>
               <ThemedText style={styles.planTitle} numberOfLines={1} accessibilityRole="header">
                 {title}
               </ThemedText>
-              <ThemedText style={styles.planMeta} themeColor="textSecondary" numberOfLines={1}>
-                {`Piano di ${total} ${total === 1 ? 'mese' : 'mesi'}`}
-              </ThemedText>
             </View>
-            <Pressable
+            {unlocked ? (
+              <Pressable
+                onPress={() => setDownloadOpen(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
+                style={({ pressed }) => [styles.orraRound, { backgroundColor: tileBg, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+              >
+                <Icon name="download" size={15} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+            <ArrowCircle
+              light
+              label="Panoramica del piano: tutti i mesi"
               onPress={() => {
                 hapticSelection();
                 setJourneyOpen(true);
               }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Panoramica del piano: tutti i mesi"
-              style={({ pressed }) => [styles.roundButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
-            >
-              <Icon name="folder" size={18} color={theme.text} />
-            </Pressable>
+            />
           </View>
 
-          <View style={[styles.rule, { backgroundColor: theme.border }]} />
+          {/* The months as dots: the one picked in white, its four weeks as orange bars, the next months locked. */}
+          <View style={styles.monthsRow}>
+            {plan.months
+              .filter((m) => m.monthIndex >= selectedMonth && m.monthIndex <= selectedMonth + 2)
+              .map((m, i) => {
+                const active = m.monthIndex === selectedMonth;
+                const open = custom != null || (m.monthIndex <= currentMonth && m.monthIndex <= unlockedThrough);
+                const label = planMonthCalendar(plan.generatedAt, m.monthIndex).toLocaleDateString(appLocale(), { month: 'short' });
+                const dot = (
+                  <Pressable
+                    key={`dot-${m.monthIndex}`}
+                    onPress={() => {
+                      hapticSelection();
+                      if (active) {
+                        if (monthInfoOpen) setSummaryTip(null);
+                        setMonthInfoOpen((v) => !v);
+                      } else {
+                        setSummaryTip(null);
+                        setMonthInfoOpen(false);
+                        setSelectedMonth(m.monthIndex);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mese ${m.monthIndex}${active ? ': dettagli' : ''}`}
+                    style={[styles.monthDotCol, i === 2 && { opacity: 0.5 }]}
+                  >
+                    <View style={[styles.monthDot, active ? { backgroundColor: '#FFFFFF' } : { borderWidth: 1, borderColor: '#58585C' }]}>
+                      {active ? <ThemedText style={styles.monthDotNum}>{m.monthIndex}</ThemedText> : open ? <ThemedText style={[styles.monthDotNum, { color: '#FFFFFF' }]}>{m.monthIndex}</ThemedText> : <Icon name="lock" size={11} color={Orra.inactiveOnDark} />}
+                    </View>
+                    <ThemedText style={[styles.monthDotLabel, { color: active ? '#FFFFFF' : Orra.inactiveOnDark }]}>{label.charAt(0).toUpperCase() + label.slice(1).replace('.', '')}</ThemedText>
+                  </Pressable>
+                );
+                if (!active) return dot;
+                const weekFrac = Math.min(4, monthProgress(plan, selectedMonth).fraction * 4);
+                return [
+                  dot,
+                  <View key="weeks" style={styles.weeksCol}>
+                    <View style={styles.weekBars}>
+                      {[0, 1, 2, 3].map((w) => (
+                        <View key={w} style={styles.weekTrack}>
+                          <View style={[styles.weekFill, { width: `${Math.round(Math.max(0, Math.min(1, weekFrac - w)) * 100)}%` }]} />
+                        </View>
+                      ))}
+                    </View>
+                    <View style={styles.weekLabels}>
+                      {[1, 2, 3, 4].map((w) => (
+                        <MonoLabel key={w} style={{ fontSize: 8 }} color={Math.ceil(weekFrac) === w ? '#FFFFFF' : Orra.inactiveOnDark}>{`Sett ${w}`}</MonoLabel>
+                      ))}
+                    </View>
+                  </View>,
+                ];
+              })}
+          </View>
 
-          {/* The month being lived: "Piano del mese", its PDF on the right; tapping the title opens what the month is. */}
-          <View>
-            <Animated.View key={`month-${selectedMonth}`} entering={FadeInDown.duration(320)} style={styles.headRow}>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  if (monthInfoOpen) setSummaryTip(null);
-                  setMonthInfoOpen((v) => !v);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: monthInfoOpen }}
-                accessibilityLabel={`Piano del mese: ${month.title}. Dettagli`}
-                style={({ pressed }) => [styles.flex, styles.titleLine, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <ThemedText style={[styles.monthTitle, styles.shrink]} numberOfLines={1}>
-                  {isCurrent ? 'Piano del mese' : month.title.replace(/^Mese \d+ · /, '')}
-                </ThemedText>
-                <View style={{ transform: [{ rotate: monthInfoOpen ? '180deg' : '0deg' }] }}>
-                  <Icon name="chevronDown" size={16} color={theme.textTertiary} />
-                </View>
-              </Pressable>
-              {unlocked ? (
-                <Pressable
-                  onPress={() => setDownloadOpen(true)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
-                  style={({ pressed }) => [styles.roundButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
-                >
-                  <Icon name="download" size={18} color={theme.text} />
-                </Pressable>
-              ) : null}
-            </Animated.View>
-            <View style={styles.weeksBar}>
-              <MonthWeeksProgress daysElapsed={Math.round(monthProgress(plan, selectedMonth).fraction * 30)} />
-            </View>
+          {/* Only in the layout while open: a closed one would still add the box's gap. */}
+          {monthInfoOpen ? (
+            <View>
             <Collapsible open={monthInfoOpen} contentStyle={styles.info}>
                 {/* The month at a glance, shown with its description. */}
               {monthSummary && unlocked ? (
@@ -311,11 +344,34 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 </View>
               ) : null}
             </Collapsible>
-          </View>
+            </View>
+          ) : null}
+
+          {/* The month's figures as dark tiles (basal metabolism, calories on training and rest days…). */}
+          {summaryItems.length > 0 && unlocked ? (
+            <View style={styles.tilesRow}>
+              {summaryItems.slice(0, 3).map((item, i) => (
+                <Pressable
+                  key={item.label}
+                  onPress={() => {
+                    hapticSelection();
+                    setMonthInfoOpen(true);
+                    setSummaryTip(i);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.label}: ${item.value} ${item.caption}`}
+                  style={[styles.tile, { backgroundColor: tileBg }]}
+                >
+                  <MonoLabel style={{ fontSize: 8 }} color={Orra.inactiveOnDark}>{item.label}</MonoLabel>
+                  <ThemedText style={styles.tileValue}>{Math.round(item.value).toLocaleString(appLocale())}</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
 
           {/* The month's check-in: done, due now, or still to come. */}
           {checkinDone ? (
-            <View style={[styles.checkin, { backgroundColor: theme.backgroundElement }]} accessibilityLabel={`Check-in del Mese ${selectedMonth} completato`}>
+            <View style={[styles.checkin, { backgroundColor: tileBg }]} accessibilityLabel={`Check-in del Mese ${selectedMonth} completato`}>
               <Icon name="checkCircle" size={18} color={theme.brandGreen} />
               <ThemedText style={styles.checkinText}>Check-in completato</ThemedText>
             </View>
@@ -334,10 +390,10 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               onPress={() => setCheckinInfoOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Check-in del Mese ${selectedMonth}: disponibile a fine mese`}
-              style={({ pressed }) => [styles.checkin, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.checkin, { backgroundColor: tileBg, opacity: pressed ? 0.6 : 1 }]}
             >
-              <Icon name="lock" size={16} color={theme.textSecondary} />
-              <ThemedText style={[styles.checkinText, { color: theme.textSecondary }]}>
+              <Icon name="lock" size={16} color={Orra.inactiveOnDark} />
+              <ThemedText style={[styles.checkinText, { color: Orra.inactiveOnDark }]}>
                 Check-in · {timeElapsed && isCurrent ? (daysLeft <= 1 ? 'da domani' : `tra ${daysLeft} giorni`) : `Mese ${selectedMonth}`}
               </ThemedText>
             </Pressable>
@@ -345,11 +401,33 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
 
           {notice}
 
-          {/* The week, inside the same box: the day selector, then that day's meals or workouts. */}
+        </FlatCard>
+        </ColorSchemeOverride.Provider>
+        <View style={styles.weekOut}>
+          {/* The week, under the box: the days as circles, then that day's meals or workouts. */}
           {unlocked ? (
             <InsetCardContext.Provider value>
               <View style={styles.stack}>
-                <SegmentedControl options={WEEKDAY_OPTIONS} value={selectedWeekday} onChange={setSelectedWeekday} />
+                <View style={styles.dayCircles} accessibilityRole="tablist">
+                  {WEEKDAY_OPTIONS.map((o) => {
+                    const on = o.value === selectedWeekday;
+                    return (
+                      <Pressable
+                        key={o.value}
+                        onPress={() => {
+                          if (!on) hapticSelection();
+                          setSelectedWeekday(o.value);
+                        }}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={o.label}
+                        style={[styles.dayCircle, on && { backgroundColor: theme.text }]}
+                      >
+                        <ThemedText style={[styles.dayCircleText, { color: on ? theme.background : theme.textSecondary, fontWeight: on ? '600' : '400' }]}>{o.label.charAt(0)}</ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 <Animated.View key={`day-${selectedMonth}-${selectedWeekday}`} entering={FadeInDown.duration(340)} style={styles.stack}>
                   {renderDay(selectedMonth, selectedWeekday)}
                 </Animated.View>
@@ -367,7 +445,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
               {needsCheckin ? <PrimaryButton label="Fai il check-in" onPress={onCheckin} style={{ marginTop: Spacing.two }} /> : null}
             </Animated.View>
           )}
-        </FlatCard>
+        </View>
       </Reveal>
 
       {unlocked && footer ? (
@@ -468,6 +546,24 @@ function CustomPlanSummary({ kind, own, startedAt, now, onUpdate }: { kind: 'tra
 }
 
 const styles = StyleSheet.create({
+  orraRound: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#2A2A2C', alignItems: 'center', justifyContent: 'center' },
+  monthsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  monthDotCol: { alignItems: 'center', gap: 6, width: 40 },
+  monthDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  monthDotNum: { fontSize: 12, fontWeight: '600', color: '#111111' },
+  monthDotLabel: { fontSize: 11 },
+  weeksCol: { flex: 1, gap: 6, paddingTop: 12 },
+  weekBars: { flexDirection: 'row', gap: 4 },
+  weekTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#3A3A3C', overflow: 'hidden' },
+  weekFill: { height: 5, borderRadius: 3, backgroundColor: '#F05A28' },
+  weekLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+  tilesRow: { flexDirection: 'row', gap: 8 },
+  tile: { flex: 1, backgroundColor: '#2A2A2C', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  tileValue: { fontSize: 18, lineHeight: 22, fontWeight: '500', color: '#FFFFFF' },
+  weekOut: { marginTop: 14 },
+  dayCircles: { flexDirection: 'row', justifyContent: 'space-between' },
+  dayCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  dayCircleText: { fontSize: 13 },
   flex: { flex: 1, minWidth: 0 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 16 },
   summaryTitle: { fontSize: 21, lineHeight: 26, fontWeight: '600', letterSpacing: -0.5 },

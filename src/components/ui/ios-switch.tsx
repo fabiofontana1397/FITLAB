@@ -31,7 +31,8 @@ export type IosSwitchProps = {
 export function IosSwitch({ value, onValueChange, disabled }: IosSwitchProps) {
   const dark = useColorScheme() === 'dark';
   // The "on" track is the app's orange, like every other active control.
-  const onColor = useTheme().accent;
+  // design-new (orra): on is the dark panel with the white thumb, like the active items of the app.
+  const onColor = dark ? '#3E9470' : '#1C1C1E';
   const progress = useSharedValue(value ? 1 : 0);
   useEffect(() => {
     progress.value = withTiming(value ? 1 : 0, { duration: 180 });

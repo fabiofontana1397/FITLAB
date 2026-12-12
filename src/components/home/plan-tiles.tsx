@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
+import { ArrowCircle, MonoLabel, OrraPanel, PillRow } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -26,8 +27,6 @@ import { useOnboardingStore } from '@/store/onboarding-store';
 import { usePlanStore } from '@/store/plan-store';
 import { nextMeal } from '@/widgets/widget-extras';
 
-/** The dish photo on the left of the card. */
-const PHOTO = 92;
 /** "Vedi ricetta": as tall as Home's "Inizia". */
 const BUTTON = 40;
 
@@ -36,7 +35,7 @@ const BUTTON = 40;
  * meal's icon and name on top; the dish photo on the left, the dish with its calories and macros on the right. Tapped,
  * it opens that meal's recipe on Piani → Nutrizione. With no diet made yet, an invitation to create one.
  */
-export function PlanTiles() {
+export function PlanTiles({ square = false }: { /** design-new: a square tile beside the workout one. */ square?: boolean } = {}) {
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const generating = usePlanStore((s) => s.isGenerating);
   const answers = useOnboardingStore((s) => s.answers);
@@ -47,7 +46,7 @@ export function PlanTiles() {
   const paused = dietPlan?.supervision != null || (Object.keys(answers).length > 0 && supervisionReasons(buildUserContext(answers)).length > 0);
 
   if (paused) return null;
-  if (!dietPlan) return generating || !neverRequested ? null : <CreateCard />;
+  if (!dietPlan) return generating || !neverRequested ? null : square ? <CreateSquare /> : <CreateCard />;
 
   const today = daysAgoISO(0);
   const tomorrow = addDaysISO(today, 1);
@@ -62,25 +61,20 @@ export function PlanTiles() {
   const date = meal.when === 'domani' ? tomorrow : today;
   const planMeal = dayDiet(date)?.meals.find((m) => m.slotId === meal.slot);
   const photo = planMeal && meal.hasRecipe ? dishImage(planMeal.recipe?.dishId, planMeal.items.map((i) => i.name)) : undefined;
-  return <NextMealCard meal={meal} photo={photo} date={date} />;
+  return square ? <NextMealSquare meal={meal} photo={photo} date={date} /> : <NextMealCard meal={meal} photo={photo} date={date} />;
 }
 
 function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
   const theme = useTheme();
-  const icon = MEAL_SLOTS.find((m) => m.id === meal.slot)?.icon ?? 'utensils';
   const when = meal.when === 'domani' ? `Domani, ${meal.time}` : meal.time;
-  // Same colours as the Macro tile and Nutrizione, so a macro reads the same everywhere.
-  const macros = [
-    { key: 'P', value: meal.protein, color: theme.accent },
-    { key: 'C', value: meal.carbs, color: theme.brandGreen },
-    { key: 'G', value: meal.fats, color: theme.brandYellow },
-  ];
   // The whole card opens Piani → Nutrizione with this very meal's recipe on it.
   const openRecipe = () => {
     hapticTap();
     router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
   };
 
+  // design-new (orra): a grey panel — "Prossimo pasto", the meal and its time, the round arrow — around one white
+  // row with the dish photo, the dish in bold and its calories and macros.
   return (
     <PressableScale
       onPress={openRecipe}
@@ -89,52 +83,20 @@ function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<type
       accessibilityRole="button"
       accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal, proteine ${meal.protein} grammi, carboidrati ${meal.carbs} grammi, grassi ${meal.fats} grammi. ${meal.hasRecipe ? 'Vedi ricetta' : 'Apri il piano'}`}
       testID="home-next-meal">
-      <FlatCard radius={Radius.large} style={styles.card}>
-        {/* Like the Macro and Oggi tiles: the meal's icon and name; its time and a chevron on the right, as on iOS. */}
-        <View style={styles.header}>
-          <View style={styles.headerIcon}>
-            <Icon name={icon} size={16} color={theme.text} />
-          </View>
-          <ThemedText style={styles.headerTitle} numberOfLines={1}>
-            {meal.label}
-          </ThemedText>
-          <ThemedText style={styles.headerTime} themeColor="textTertiary" numberOfLines={1}>
-            {when}
-          </ThemedText>
-          <Icon name="chevronRight" size={13} color={theme.textTertiary} />
-        </View>
-
-        <View style={styles.body}>
-          {photo ? <DishPhoto image={photo} size={PHOTO} radius={18} /> : <DishPlaceholder size={PHOTO} radius={18} />}
-          <View style={styles.right}>
-            <ThemedText style={styles.title} numberOfLines={2}>
-              {meal.name}
+      <OrraPanel title="Prossimo pasto" subtitle={`${meal.label} · ${when}`} right={<ArrowCircle label="Apri il pasto" onPress={openRecipe} icon="chevronRight" />}>
+        <PillRow
+          white
+          leading={photo ? <DishPhoto image={photo} size={56} radius={14} /> : <DishPlaceholder size={56} radius={14} />}
+          title={meal.name}
+          subtitle={
+            <ThemedText style={styles.mealSub} themeColor="textSecondary" numberOfLines={1}>
+              <ThemedText style={styles.mealKcal}>{formatKcal(meal.kcal)} kcal</ThemedText>
+              {`  |  P ${meal.protein} · C ${meal.carbs} · G ${meal.fats}`}
             </ThemedText>
-            <View style={styles.kcalRow}>
-              <ThemedText style={styles.kcal}>{formatKcal(meal.kcal)}</ThemedText>
-              <ThemedText style={styles.kcalUnit} themeColor="textTertiary">
-                kcal
-              </ThemedText>
-            </View>
-            <View style={styles.macros}>
-              {macros.map((m) => (
-                <View key={m.key} style={styles.macro}>
-                  <View style={[styles.dot, { backgroundColor: m.color }]} />
-                  <ThemedText style={styles.macroLetter} themeColor="textSecondary">
-                    {m.key}
-                  </ThemedText>
-                  <ThemedText style={styles.macroValue}>
-                    {m.value}
-                    <ThemedText style={styles.macroUnit} themeColor="textTertiary">
-                      {' g'}
-                    </ThemedText>
-                  </ThemedText>
-                </View>
-              ))}
-            </View>
-          </View>
-        </View>
-      </FlatCard>
+          }
+          trailing={<Icon name="chevronRight" size={14} color={theme.textSecondary} />}
+        />
+      </OrraPanel>
     </PressableScale>
   );
 }
@@ -143,6 +105,85 @@ function NextMealCard({ meal, photo, date }: { meal: NonNullable<ReturnType<type
  * No diet yet: the invitation to have one, which opens Piani on Nutrizione with the ways to have it already unfolded.
  * A soft light sweeps the button every few seconds to draw the eye.
  */
+/** design-new: the next meal as a square tile — the meal and its time, the dish cut out on the tile, its name, kcal. */
+function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<typeof nextMeal>>; photo: ReturnType<typeof dishImage>; date: string }) {
+  const theme = useTheme();
+  const when = meal.time;
+  const open = () => {
+    hapticTap();
+    router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
+  };
+  return (
+    <View style={styles.squareWrap}>
+      <PressableScale onPress={open} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`${meal.label}, ${when}: ${meal.name}`} testID="home-next-meal">
+        {/* design-new: "Prossimo pasto" with the meal and its time, the dish, its name under it. */}
+        <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+          <ThemedText style={styles.squareHeading} numberOfLines={1}>
+            {meal.when === 'domani' ? 'Domani' : 'Prossimo pasto'}
+          </ThemedText>
+          <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>{`${meal.label.length > 14 ? meal.label.split(' ')[0] : meal.label} · ${when}`}</MonoLabel>
+          <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={62} radius={31} /> : <MealCircle />}</View>
+          <ThemedText style={styles.squareTitle} numberOfLines={1}>
+            {meal.name}
+          </ThemedText>
+          <SquareButton label={meal.hasRecipe ? 'Vedi ricetta' : 'Vedi piano'} onPress={open} />
+        </View>
+      </PressableScale>
+    </View>
+  );
+}
+
+/** No dish photo: the same black (white on the dark theme) circle as the workout square, with the cutlery. */
+function MealCircle() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.mealCircle, { backgroundColor: theme.text }]}>
+      <Icon name="utensils" size={22} color={theme.background} />
+    </View>
+  );
+}
+
+/** The ink pill at the foot of a Home square (white on the dark theme), like the icon circle. */
+function SquareButton({ label, onPress, mark = false }: { label: string; onPress: () => void; mark?: boolean }) {
+  const theme = useTheme();
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, { backgroundColor: theme.text }]}>
+      {mark ? <BrandMark height={9} color={theme.background} /> : null}
+      <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>
+        {label}
+      </ThemedText>
+      {mark ? null : <Icon name="chevronRight" size={12} color={theme.background} />}
+    </PressableScale>
+  );
+}
+
+function CreateSquare() {
+  const theme = useTheme();
+  const open = () => {
+    hapticTap();
+    router.navigate({ pathname: '/plans', params: { kind: 'diet', choose: '1' } } as unknown as Href);
+  };
+  return (
+    <View style={styles.squareWrap}>
+      <PressableScale onPress={open} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Piano nutrizionale: crea il tuo piano" testID="home-create-diet-plan">
+        <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+          <ThemedText style={styles.squareHeading} numberOfLines={1}>
+            Prossimo pasto
+          </ThemedText>
+          <MonoLabel style={{ fontSize: 9 }}>Nessun piano</MonoLabel>
+          <View style={styles.squarePhoto}>
+            <MealCircle />
+          </View>
+          <ThemedText style={styles.squareTitle} numberOfLines={1}>
+            Il tuo piano nutrizionale
+          </ThemedText>
+          <SquareButton label="Crea piano" onPress={open} mark />
+        </View>
+      </PressableScale>
+    </View>
+  );
+}
+
 function CreateCard() {
   const reduceMotion = useReducedMotion();
   const sweep = useSharedValue(0);
@@ -186,7 +227,20 @@ function CreateCard() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 10 },
+  squareWrap: { flex: 1 },
+  // Same size as the Assunte / Bruciate cards above.
+  square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
+  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  squareHead: { flexDirection: 'row', alignItems: 'center' },
+  squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  mealCircle: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
+  squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
+  squareSub: { fontSize: 11, lineHeight: 14 },
+  createPill: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  createPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  wrap: {},
   card: { padding: 14, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
@@ -205,6 +259,8 @@ const styles = StyleSheet.create({
   macroLetter: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   macroValue: { fontSize: 13, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   macroUnit: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  mealSub: { fontSize: 12, lineHeight: 16 },
+  mealKcal: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   buttonText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
   create: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   createSub: { fontSize: 12, lineHeight: 16, fontWeight: '600' },

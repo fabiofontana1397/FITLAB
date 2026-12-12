@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import type { Href } from 'expo-router';
 import { Tabs, TabList, TabTrigger, TabSlot, type TabTriggerSlotProps } from 'expo-router/ui';
 import { useEffect, useRef } from 'react';
@@ -16,12 +17,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LiquidGlass, liquidLensStyle } from '@/components/glass/liquid-glass';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringIconPop, SpringPressIn, SpringPressOut, TimingTap } from '@/constants/motion';
 import { hapticSelection } from '@/lib/haptics';
-import { BottomTabInset, Layout, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Layout, MaxContentWidth, Orra, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -48,17 +48,18 @@ const easeAt = (t: number) => t * t * (3 - 2 * t);
 const WASH_MAX_ALPHA = 0.78;
 
 /** Height of one tab button; with the bar's 3 pt padding the whole bar is 58 pt. */
-const TAB_HEIGHT = 52;
+const TAB_HEIGHT = 44;
 
 // Tab focus: settles quickly with just a whisper of overshoot on the pill.
 const SpringTab: WithSpringConfig = { damping: 19, mass: 0.7, stiffness: 230 };
 
 const TAB_ITEMS: { name: string; href: Href; label: string; icon: IconName }[] = [
-  { name: 'index', href: '/', label: 'Home', icon: 'home' },
-  { name: 'training', href: '/training', label: 'Allenamento', icon: 'training' },
-  { name: 'nutrition', href: '/nutrition', label: 'Nutrizione', icon: 'nutrition' },
-  { name: 'plans', href: '/plans', label: 'Piani', icon: 'plans' },
-  { name: 'progress', href: '/progress', label: 'Progressi', icon: 'progress' },
+  // design-new: the thin line icons of the orra bar.
+  { name: 'index', href: '/', label: 'Home', icon: 'categoryAll' },
+  { name: 'training', href: '/training', label: 'Allenamento', icon: 'barbellLine' },
+  { name: 'nutrition', href: '/nutrition', label: 'Nutrizione', icon: 'utensils' },
+  { name: 'plans', href: '/plans', label: 'Piani', icon: 'calendar' },
+  { name: 'progress', href: '/progress', label: 'Progressi', icon: 'trendUp' },
 ];
 
 export default function AppTabs() {
@@ -128,6 +129,7 @@ function withAlpha(color: string, alpha: number): string {
 /** The bar spans the screen between the same side gutters as the page's
  * cards, so its edges line up with them. */
 function FloatingTabBar({ children }: { children?: React.ReactNode }) {
+  const panel = usePanelColor();
   const insets = useSafeAreaInsets();
 
   return (
@@ -138,9 +140,10 @@ function FloatingTabBar({ children }: { children?: React.ReactNode }) {
         { pointerEvents: 'box-none' },
       ]}>
       <View style={styles.row}>
-        <LiquidGlass variant="clear" radius={Radius.xlarge} style={styles.bar}>
+        {/* design-new: the orra bar — a solid dark capsule, the active tab a white pill. */}
+        <View style={[styles.bar, styles.darkBar, { backgroundColor: panel }]}>
           <View style={styles.barRow}>{children}</View>
-        </LiquidGlass>
+        </View>
       </View>
     </View>
   );
@@ -156,9 +159,7 @@ function TabButton({
   onPressOut,
   ...props
 }: TabTriggerSlotProps & { label: string; icon: IconName }) {
-  const theme = useTheme();
-  const isDark = useColorScheme() === 'dark';
-  const color = isFocused ? theme.text : theme.textSecondary;
+  const color = isFocused ? Orra.inkOnPill : Orra.inactiveOnDark;
   const focus = useSharedValue(isFocused ? 1 : 0);
   const pressed = useSharedValue(0);
   const iconPop = useSharedValue(1);
@@ -204,10 +205,10 @@ function TabButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
       style={[styles.tabButton, buttonStyle]}>
-      <Animated.View style={[styles.focusPill, liquidLensStyle(isDark), pillStyle]} />
+      <Animated.View style={[styles.focusPill, { backgroundColor: Orra.pill }, pillStyle]} />
       <Animated.View style={[styles.tabContent, contentStyle]}>
         <Animated.View style={iconStyle}>
-          <Icon name={icon} size={22} color={color} />
+          <Icon name={icon} size={isFocused ? 17 : 20} color={color} />
         </Animated.View>
         {isFocused ? (
           <Animated.View entering={FadeIn.duration(220).delay(60)} exiting={FadeOut.duration(90)}>
@@ -244,9 +245,15 @@ const styles = StyleSheet.create({
   bar: {
     flex: 1,
   },
+  darkBar: {
+    backgroundColor: Orra.panel,
+    borderRadius: Radius.xlarge,
+  },
   barRow: {
     flexDirection: 'row',
-    padding: 3,
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   // 52 pt of button in 3 pt of padding makes a 58 pt bar.
   tabButton: {
@@ -258,7 +265,7 @@ const styles = StyleSheet.create({
   tabContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   focusPill: {
     position: 'absolute',
@@ -270,5 +277,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 13,
+    fontWeight: '600',
   },
 });

@@ -1,3 +1,4 @@
+import { usePanelColor } from '@/hooks/use-panel-color';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -13,6 +14,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { PageScreen } from '@/components/ui/page-screen';
 import { Layout, Radius, Spacing } from '@/constants/theme';
+import { Orra } from '@/constants/theme';
 import { useAnswersEditor, type SaveOutcome } from '@/hooks/use-answers-editor';
 import { useTheme } from '@/hooks/use-theme';
 import { latestSnapshot } from '@/lib/mock/body';
@@ -38,6 +40,7 @@ const GOAL_LABEL: Record<string, string> = {
 const AVATAR_SIZE = 72;
 
 export default function ProfileScreen() {
+  const panel = usePanelColor();
   const theme = useTheme();
   const currentUser = useUserStore();
   const setAvatarUri = useUserStore((s) => s.setAvatarUri);
@@ -147,11 +150,11 @@ export default function ProfileScreen() {
       <FlatCard radius={26} style={styles.identityCard}>
         <View style={styles.identityTop}>
           <Pressable onPress={onAvatarPress} accessibilityRole="button" accessibilityLabel="Cambia foto profilo">
-            <View style={[styles.avatar, { backgroundColor: theme.accentSoft }]}>
+            <View style={[styles.avatar, { backgroundColor: panel }]}>
               {currentUser.avatarUri ? (
                 <Image source={{ uri: currentUser.avatarUri }} style={styles.avatarImage} contentFit="cover" />
               ) : (
-                <ThemedText type="display" style={{ color: theme.accent }}>
+                <ThemedText type="display" style={{ color: '#FFFFFF' }}>
                   {currentUser.name.charAt(0).toUpperCase() || '?'}
                 </ThemedText>
               )}
@@ -254,7 +257,7 @@ export default function ProfileScreen() {
           </ThemedText>
           <PrimaryButton label="Vedi e modifica il questionario" icon="edit" onPress={() => setQuestionnaireOpen(true)} />
           <Pressable onPress={restartOnboarding} accessibilityRole="button" style={styles.textButton}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+            <ThemedText type="smallBold" style={{ color: theme.text, textDecorationLine: 'underline' }}>
               Rifai il questionario da capo
             </ThemedText>
           </Pressable>

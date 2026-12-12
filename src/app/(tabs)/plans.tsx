@@ -90,10 +90,11 @@ export default function PlansScreen() {
       contentContainerStyle={styles.page}
       header={
         <>
-          <TabHeader title="Piani" />
+          <TabHeader title={plan ? `Piano mese ${currentMonthIndex(plan)}` : "Piani"} breadcrumb="Piani" />
           {/* Fixed under the title, as in Allenamento and Nutrizione. */}
           <View style={styles.switcher}>
             <SegmentedControl
+              variant="dark"
               options={[
                 { value: 'diet', label: 'Nutrizione' },
                 { value: 'training', label: 'Allenamento' },

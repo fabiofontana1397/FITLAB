@@ -40,7 +40,7 @@ export function TipsCard({ sections, eyebrow = 'Consigli' }: { sections: TipSect
             <View style={styles.points}>
               {section.points.map((point) => (
                 <View key={point} style={styles.pointRow}>
-                  <View style={[styles.dot, { backgroundColor: theme.accent }]} />
+                  <View style={[styles.dot, { backgroundColor: theme.text }]} />
                   <ThemedText style={styles.pointText} themeColor="textSecondary">
                     {point}
                   </ThemedText>

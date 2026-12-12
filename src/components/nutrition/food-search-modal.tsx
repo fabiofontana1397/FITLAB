@@ -299,7 +299,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
       { label: 'Grassi', value: `${fmt(selected.fats100)} g` },
     ];
     const macros: { label: string; value: number; icon: IconName; color: string }[] = [
-      { label: 'Proteine', value: selected.protein100 * ratio, icon: 'protein', color: theme.accent },
+      { label: 'Proteine', value: selected.protein100 * ratio, icon: 'protein', color: theme.success },
       { label: 'Carboidrati', value: selected.carbs100 * ratio, icon: 'carbs', color: theme.brandGreen },
       { label: 'Grassi', value: selected.fats100 * ratio, icon: 'fats', color: theme.brandYellow },
     ];
@@ -337,8 +337,8 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 disabled={!validGrams}
                 accessibilityRole="button"
                 accessibilityLabel={`Meno ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.accentSoft }, !validGrams && styles.disabled]}>
-                <Icon name="minusSign" size={22} color={theme.accent} />
+                style={[styles.stepButton, { backgroundColor: theme.successSoft }, !validGrams && styles.disabled]}>
+                <Icon name="minusSign" size={22} color={theme.success} />
               </Pressable>
               <View style={styles.gramsWrap}>
                 <AppTextInput
@@ -355,21 +355,21 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 onPress={() => bump(GRAMS_STEP)}
                 accessibilityRole="button"
                 accessibilityLabel={`Più ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.accentSoft }]}>
-                <Icon name="plus" size={22} color={theme.accent} />
+                style={[styles.stepButton, { backgroundColor: theme.successSoft }]}>
+                <Icon name="plus" size={22} color={theme.success} />
               </Pressable>
             </View>
           </FlatCard>
 
-          <View style={[styles.summary, { backgroundColor: theme.accentSoft }]}>
+          <View style={[styles.summary, { backgroundColor: theme.successSoft }]}>
             <View style={styles.summaryKcal}>
               <View style={styles.summaryLabelRow}>
-                <Icon name="flame" size={16} color={theme.accent} />
+                <Icon name="flame" size={16} color={theme.success} />
                 <ThemedText style={styles.summaryLabel} themeColor="textSecondary">
                   Calorie
                 </ThemedText>
               </View>
-              <ThemedText style={[styles.summaryKcalValue, { color: theme.accent }]}>{Math.round(selected.kcal100 * ratio)} kcal</ThemedText>
+              <ThemedText style={[styles.summaryKcalValue, { color: theme.success }]}>{Math.round(selected.kcal100 * ratio)} kcal</ThemedText>
             </View>
             <View style={[styles.summaryRule, { backgroundColor: theme.borderStrong }]} />
             {macros.map((macro) => (
@@ -495,7 +495,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                   }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  style={[styles.tab, active && { backgroundColor: theme.accent }]}>
+                  style={[styles.tab, active && { backgroundColor: theme.success }]}>
                   <Icon name={t.icon} size={15} color={active ? theme.onAccent : theme.textSecondary} />
                   <ThemedText style={[styles.tabLabel, { color: active ? theme.onAccent : theme.textSecondary }]}>{t.label}</ThemedText>
                 </Pressable>
@@ -515,9 +515,9 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  style={[styles.chip, active ? { backgroundColor: theme.accentSoft } : { backgroundColor: theme.backgroundElevated, borderColor: theme.boxEdge, borderWidth: StyleSheet.hairlineWidth }]}>
-                  <Icon name={c.icon} size={24} color={active ? theme.accent : theme.textSecondary} />
-                  <ThemedText style={[styles.chipLabel, { color: active ? theme.accent : theme.text }, active && styles.chipLabelActive]} numberOfLines={1}>
+                  style={[styles.chip, active ? { backgroundColor: theme.successSoft } : { backgroundColor: theme.backgroundElevated, borderColor: theme.boxEdge, borderWidth: StyleSheet.hairlineWidth }]}>
+                  <Icon name={c.icon} size={24} color={active ? theme.success : theme.textSecondary} />
+                  <ThemedText style={[styles.chipLabel, { color: active ? theme.success : theme.text }, active && styles.chipLabelActive]} numberOfLines={1}>
                     {c.label}
                   </ThemedText>
                 </Pressable>
@@ -595,8 +595,8 @@ function FoodRow({ food, favorite, onOpen, onToggleFavorite }: { food: FoodItem;
           </ThemedText>
         </View>
         <FavoriteStar active={favorite} name={food.name} onPress={onToggleFavorite} />
-        <View style={[styles.plusCircle, { borderColor: theme.accent }]}>
-          <Icon name="plus" size={20} color={theme.accent} />
+        <View style={[styles.plusCircle, { borderColor: theme.success }]}>
+          <Icon name="plus" size={20} color={theme.success} />
         </View>
       </FlatCard>
     </Pressable>

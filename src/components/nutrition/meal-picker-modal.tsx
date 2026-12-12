@@ -21,7 +21,7 @@ type Theme = ReturnType<typeof useTheme>;
 export function mealSlotColor(theme: Theme, slot: MealSlot): string {
   if (slot === 'pranzo') return theme.brandGreen;
   if (slot === 'cena') return theme.calorieSurplus;
-  return theme.accent;
+  return theme.success;
 }
 
 function withAlpha(hex: string, alpha: number): string {
@@ -69,7 +69,7 @@ function MealPickerForm({ date, onClose, onPick }: Omit<MealPickerModalProps, 'v
   const eaten = sumMacros(dayEntries);
   const fraction = dayTarget > 0 ? Math.min(1, eaten.kcal / dayTarget) : 0;
   const over = dayTarget > 0 && eaten.kcal > dayTarget;
-  const barColor = over ? theme.danger : theme.accent;
+  const barColor = over ? theme.danger : theme.success;
 
   return (
     <SheetScreen title="Registra pasto" eyebrow="Scegli a quale pasto aggiungere un alimento" onClose={onClose}>

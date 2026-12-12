@@ -1,7 +1,7 @@
 import { dayForWeek, weekOfMonth } from '@/lib/planning/training/week';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { openPopup } from '@/lib/open-popup';
 import { PressableScale } from '@/components/motion/pressable-scale';
@@ -12,6 +12,10 @@ import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { TabHeader } from '@/components/tab-header';
+import { MonoLabel, StatPill } from '@/components/orra/orra';
+import { useCountUp } from '@/components/energy-guide/use-play-value';
+import { OrraSessionCard } from '@/components/training/orra-session-card';
+import { DoneSwitch } from '@/components/training/done-switch';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { LoggedActivitiesCard } from '@/components/training/logged-activities-card';
 import { MissedWorkoutsCard, type MissedWorkout } from '@/components/training/missed-workouts-card';
@@ -163,6 +167,14 @@ function PlanTraining() {
     return mine === undefined || theirs === undefined ? 0 : theirs - mine;
   };
 
+  // design-new: the week's sessions done out of planned, and the kcal of the ones done.
+  const weekWorkoutDates = viewedWeekDates.filter((d) => dayPlanOf(d)?.type === 'workout');
+  const weekPlanned = weekWorkoutDates.length;
+  const weekDone = weekWorkoutDates.filter((d) => isDayComplete(d)).length;
+  const weekKcal = weekWorkoutDates.filter((d) => isDayComplete(d)).reduce((sum, d) => sum + plannedSessionKcal(dayPlanOf(d)!, ctx), 0);
+  // Glides to the new total when a session is marked done, together with the kcal loading in on the card.
+  const weekKcalShown = useCountUp(weekKcal, true);
+
   const headingOf = (date: string) =>
     date === today
       ? 'Allenamento di oggi'
@@ -180,7 +192,7 @@ function PlanTraining() {
         contentContainerStyle={styles.list}
         header={
           <>
-            <TabHeader title="Allenamento" onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
+            <TabHeader title="Scheda settimana" breadcrumb="Allenamento" onCalendarPress={() => openPopup(() => setCalendarOpen(true))} />
           </>
         }>
         <Reveal index={0}>
@@ -194,20 +206,17 @@ function PlanTraining() {
         />
         </Reveal>
 
+        {/* The week's sessions done and kcal, right under the days: on rest days too. */}
         <Reveal index={1}>
-        <PressableScale
-          onPress={() => openPopup(() => setLogActivityVisible(true))}
-          accessibilityRole="button"
-          haptic="press"
-          scaleTo={0.97}
-          style={[styles.registerButton, { backgroundColor: theme.accent }]}>
-          <View style={styles.registerPlus}>
-            <Icon name="plus" size={24} color={OnBrand.text} />
+          <View style={styles.pillsRow}>
+            <StatPill icon="timerLine" label="Settimana" value={`${weekDone} / ${weekPlanned}`} />
+            <StatPill icon="flame" label="Kcal sett." value={Math.round(weekKcalShown).toLocaleString('it-IT')} />
+            <Pressable onPress={() => openPopup(() => setLogActivityVisible(true))} accessibilityRole="button" accessibilityLabel="Registra allenamento" style={[styles.plusButton, { backgroundColor: theme.accent }]}>
+              <Icon name="plus" size={22} color="#FFFFFF" />
+            </Pressable>
           </View>
-          <ThemedText style={styles.registerLabel}>Registra allenamento</ThemedText>
-          <Icon name="chevronRight" size={16} color={OnBrand.text} />
-        </PressableScale>
         </Reveal>
+
 
         {showMissed ? (
           <Reveal index={2}>
@@ -234,11 +243,13 @@ function PlanTraining() {
                 setSectionY((m) => (m[date] === y ? m : { ...m, [date]: y }));
               }}>
             <View testID={`training-day-${date}`} style={styles.daySection}>
-              <View style={styles.dayHeadingRow}>
-                <ThemedText style={styles.sectionTitle} accessibilityRole="header">
-                  {headingOf(date)}
-                </ThemedText>
-              </View>
+              {day?.type === 'workout' && trainingPlan ? null : (
+                <View style={styles.dayHeadingRow}>
+                  <ThemedText style={styles.sectionTitle} accessibilityRole="header">
+                    {headingOf(date)}
+                  </ThemedText>
+                </View>
+              )}
 
               {/* What was logged that day sits in the day's own section: before the planned session while that is still to do, after it once it is done. */}
               <SwapSlide nonce={slide.dates?.includes(date) ? slide.nonce : 0} from={slideFrom(date)}>
@@ -254,36 +265,41 @@ function PlanTraining() {
                   </ThemedText>
                 </FlatCard>
               ) : day?.type === 'workout' ? (
-                <WorkoutSummaryCard
-                  title={day.title}
-                  minutes={plannedSessionMinutes(day, ctx)}
-                  kcal={plannedSessionKcal(day, ctx)}
-                  // A tap unfolds the session's exercises under the box; a tap on one opens its sheet.
-                  onOpen={() => {
-                    hapticTap();
-                    setExpandedDate((d) => (d === date ? null : date));
-                  }}
-                  expanded={expandedDate === date}
-                  meta={[
-                    { icon: 'clock', label: `${plannedSessionMinutes(day, ctx)} min` },
-                    { icon: 'dumbbellFill', label: `${(day.exercises ?? []).length} ${(day.exercises ?? []).length === 1 ? 'esercizio' : 'esercizi'}` },
-                  ]}
-                  // Today and the past days: the "Da fare | Fatto" switch. The days ahead can be brought forward instead.
-                  doneSwitch={date <= today ? { done, onChange: (next) => next !== done && toggleDayComplete(date) } : undefined}
-                  onSwap={date > today && !done ? () => swapWithToday(date) : undefined}
-                  status={done ? 'done' : undefined}>
-                  {(day.exercises ?? []).map((exercise, i) => (
-                    <PlanExerciseRow
-                      key={exercise.id}
-                      compact
-                      divider={i > 0}
-                      exercise={exercise}
-                      history={[]}
-                      latestWeightKg={null}
-                      completed={isExerciseCompleted(completedExercises, exercise.id, date)}
-                    />
-                  ))}
-                </WorkoutSummaryCard>
+                // design-new (orra): the session is the orange card — its day, its name, duration and exercises, the
+                // segmented progress and the "Da fare | Fatto" switch — with its exercises in a panel under it.
+                <View style={styles.orraSession}>
+                  <OrraSessionCard
+                    heading={date === today ? 'Seduta di oggi' : headingOf(date)}
+                    monthIndex={monthIndex}
+                    title={day.title}
+                    minutes={plannedSessionMinutes(day, ctx)}
+                    exerciseCount={(day.exercises ?? []).length}
+                    progress={(day.exercises ?? []).length ? (day.exercises ?? []).filter((ex) => isExerciseCompleted(completedExercises, ex.id, date)).length / (day.exercises ?? []).length : 0}
+                    done={done}
+                    kcal={plannedSessionKcal(day, ctx)}
+                    onToggle={date <= today ? (next) => next !== done && toggleDayComplete(date) : undefined}
+                    onSwap={date > today ? () => swapWithToday(date) : undefined}
+                  />
+                  <View style={styles.exercisesHead}>
+                    <ThemedText style={styles.exercisesTitle} accessibilityRole="header">
+                      Esercizi
+                    </ThemedText>
+                    <MonoLabel>{`${(day.exercises ?? []).length} · ${day.title}`}</MonoLabel>
+                  </View>
+                  <View style={styles.exerciseList}>
+                    {(day.exercises ?? []).map((exercise, i) => (
+                      <PlanExerciseRow
+                        key={exercise.id}
+                        orra
+                        index={i}
+                        exercise={exercise}
+                        history={[]}
+                        latestWeightKg={null}
+                        completed={isExerciseCompleted(completedExercises, exercise.id, date)}
+                      />
+                    ))}
+                  </View>
+                </View>
               ) : day?.type === 'cardio' ? (
                 <PressableScale
                   onPress={() => router.push({ pathname: '/workout-detail', params: { date } })}
@@ -343,6 +359,23 @@ function PlanTraining() {
 }
 
 const styles = StyleSheet.create({
+  orraSession: { gap: 12 },
+  sessionCard: { gap: 4 },
+  sessionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sessionTitle: { marginTop: 10, fontSize: 40, lineHeight: 44, fontWeight: '500', letterSpacing: -1.6, color: '#FFFFFF' },
+  sessionBar: { marginTop: 14, marginBottom: 14 },
+  sessionFoot: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggle: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 999, padding: 3 },
+  toggleItem: { paddingHorizontal: 12, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  toggleOn: { backgroundColor: '#FFFFFF' },
+  toggleText: { fontSize: 12 },
+  pillsRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  plusButton: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  swapPill: { height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  swapText: { fontSize: 14, fontWeight: '600', color: '#111111' },
+  exerciseList: { gap: 8 },
+  exercisesHead: { marginTop: 10, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  exercisesTitle: { fontSize: 24, lineHeight: 30, fontWeight: '600', letterSpacing: -0.7 },
   // Tighter than the app's section gap: the week, the button and the days read as one list.
   list: {
     gap: 12,
