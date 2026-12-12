@@ -156,9 +156,9 @@ function LogActivityForm({ weightKg, onClose, onSave }: Omit<LogActivityModalPro
                   hitSlop={6}
                   accessibilityRole="button"
                   accessibilityLabel="Riduci la durata"
-                  style={({ pressed }) => [styles.stepButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+                  style={({ pressed }) => [styles.stepButton, { opacity: pressed ? 0.5 : 1 }]}
                 >
-                  <Icon name="minus" size={20} color={theme.text} />
+                  <Icon name="minusSign" size={24} color={theme.text} />
                 </Pressable>
                 <View style={styles.durationField}>
                   <AppTextInput
@@ -180,9 +180,9 @@ function LogActivityForm({ weightKg, onClose, onSave }: Omit<LogActivityModalPro
                   hitSlop={6}
                   accessibilityRole="button"
                   accessibilityLabel="Aumenta la durata"
-                  style={({ pressed }) => [styles.stepButton, { backgroundColor: theme.backgroundElement, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+                  style={({ pressed }) => [styles.stepButton, { opacity: pressed ? 0.5 : 1 }]}
                 >
-                  <Icon name="plus" size={20} color={theme.text} />
+                  <Icon name="plus" size={24} color={theme.text} />
                 </Pressable>
               </View>
               <View style={styles.presets}>

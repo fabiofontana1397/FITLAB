@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { useTheme } from '@/hooks/use-theme';
 import { SUGGESTED_PROMPTS } from '@/lib/assistant/local-coach';
 import { goBackOr } from '@/lib/navigation/go-back';
@@ -34,6 +35,7 @@ const GENIE_ORIGIN_OFFSET = { right: 40, bottom: 46 };
 
 export default function ChatScreen() {
   const theme = useTheme();
+  const keyboardOpen = useKeyboardOpen();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { messages, isTyping, error, loadHistory, send } = useChatStore();
@@ -131,7 +133,7 @@ export default function ChatScreen() {
             </ScrollView>
           ) : null}
 
-          <View style={[styles.inputBar, { paddingBottom: insets.bottom + Spacing.two, borderTopColor: theme.border }]}>
+          <View style={[styles.inputBar, { paddingBottom: keyboardOpen ? Spacing.two : insets.bottom + Spacing.two, borderTopColor: theme.border }]}>
             <AppTextInput
               value={draft}
               onChangeText={setDraft}

@@ -20,8 +20,38 @@ if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){
 }
 `;
 
+// The on-screen keyboard (iPhone, from Safari or the Home Screen). Safari doesn't shrink the page for the keyboard: it
+// slides the whole page up instead, so the question's title and the progress bar leave the screen. Here the page is
+// pinned in place and the app is sized to the visible area above the keyboard, following it as it opens and closes:
+// the top stays still, the content in between gets shorter, and the bottom button rides just above the keys.
+const KEYBOARD_SCRIPT = `
+(function(){
+  var vv=window.visualViewport;if(!vv)return;
+  var d=document.documentElement;
+  function sync(){
+    if(window.scrollY||document.body.scrollTop){window.scrollTo(0,0);document.body.scrollTop=0;}
+    d.style.setProperty('--app-h',Math.round(vv.height)+'px');
+    d.style.setProperty('--app-top',Math.round(vv.offsetTop)+'px');
+    d.classList.toggle('kb-open',window.innerHeight-vv.height>120);
+  }
+  vv.addEventListener('resize',sync);
+  vv.addEventListener('scroll',sync);
+  window.addEventListener('scroll',function(){if(window.scrollY)sync();},{passive:true});
+  document.addEventListener('focusin',function(e){
+    var t=e.target;if(!t||!(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+    requestAnimationFrame(sync);setTimeout(sync,120);setTimeout(sync,350);
+  });
+  document.addEventListener('focusout',function(){setTimeout(sync,60);setTimeout(sync,350);});
+  sync();
+})();
+`;
+
 const PAGE_BACKGROUND_CSS = `
 html,body{background-color:${PageBackground.light}}
+html,body{overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%;overflow:hidden}
+#root{position:fixed!important;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100%)!important;transition:height .22s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){#root{transition:none}}
 @media (prefers-color-scheme:dark){html,body{background-color:${PageBackground.dark}}}
 #launch{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background-color:${LaunchBackground.light};transition:opacity .48s cubic-bezier(.22,1,.36,1) .22s;will-change:opacity}
 @media (prefers-color-scheme:dark){#launch{background-color:${PageBackground.dark}}}
@@ -59,6 +89,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content={PageBackground.dark} media="(prefers-color-scheme: dark)" />
         <ScrollViewStyleReset />
         <style id="page-background" dangerouslySetInnerHTML={{ __html: PAGE_BACKGROUND_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: KEYBOARD_SCRIPT }} />
       </head>
       <body>
         {/* The logo from the very first frame, before any JS has loaded: the Home Screen web app has no native

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TimingQuick } from '@/constants/motion';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { useTheme } from '@/hooks/use-theme';
 
 const LIGHT_WASH_TOP = '#F2F2F1';
@@ -43,6 +44,8 @@ export function OnboardingShell({ screenKey, direction, header, footer, children
   const reduceMotion = useReducedMotion();
   const enter = useSharedValue(1);
   const isLight = theme.tabBarBlur === 'light';
+  // With the keyboard up the button sits right on the keys: no home-indicator gap under it.
+  const keyboardOpen = useKeyboardOpen();
 
   useEffect(() => {
     if (reduceMotion) {
@@ -86,7 +89,7 @@ export function OnboardingShell({ screenKey, direction, header, footer, children
           </ScrollView>
         </Animated.View>
 
-        <View style={[styles.column, styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>{footer}</View>
+        <View style={[styles.column, styles.footer, { paddingBottom: keyboardOpen ? Spacing.three : insets.bottom + Spacing.three }]}>{footer}</View>
       </KeyboardAvoidingView>
     </View>
   );
