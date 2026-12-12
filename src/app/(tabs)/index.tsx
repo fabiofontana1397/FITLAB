@@ -403,7 +403,7 @@ export default function HomeScreen() {
               <View style={styles.squareIconWrap}>
                 {/* Black on the light page, white on the black one, with the glyph in the opposite colour. */}
                 <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
-                  <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={30} color={theme.background} />
+                  <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={24} color={theme.background} />
                 </View>
               </View>
               <ThemedText style={styles.squareTitle} numberOfLines={1}>
@@ -414,14 +414,15 @@ export default function HomeScreen() {
                   {todayWorkout.minutes} min · {todayWorkout.exercisesDone}/{todayWorkout.exercisesTotal} esercizi
                 </ThemedText>
               ) : null}
+              <Pressable
+                onPress={todayWorkout.kind === 'workout' && todayWorkout.onStart ? todayWorkout.onStart : openWorkout}
+                accessibilityRole="button"
+                accessibilityLabel={workoutButtonLabel}
+                style={({ pressed }) => [styles.squareButton, { backgroundColor: theme.text, opacity: pressed ? 0.85 : 1 }]}>
+                <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
+                  <Icon name="chevronRight" size={12} color={theme.background} />
+              </Pressable>
             </View>
-          </Pressable>
-          <Pressable
-            onPress={todayWorkout.kind === 'workout' && todayWorkout.onStart ? todayWorkout.onStart : openWorkout}
-            accessibilityRole="button"
-            accessibilityLabel={workoutButtonLabel}
-            style={({ pressed }) => [styles.squareButton, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
-            <ThemedText style={styles.startText} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
           </Pressable>
         </View>
       </View>
@@ -576,14 +577,15 @@ const styles = StyleSheet.create({
   capFill: { width: '100%', borderRadius: 999 },
   squaresRow: { flexDirection: 'row', gap: 12 },
   // Same size as the Assunte / Bruciate cards above.
-  squareCol: { flex: 1, gap: 8 },
+  squareCol: { flex: 1 },
   square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
   squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
-  squareIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
+  squareIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  squareButton: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   datePillSub: { fontSize: 11, lineHeight: 14 },

@@ -122,13 +122,13 @@ function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<ty
             {meal.when === 'domani' ? 'Domani' : 'Prossimo pasto'}
           </ThemedText>
           <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>{`${meal.label.length > 14 ? meal.label.split(' ')[0] : meal.label} · ${when}`}</MonoLabel>
-          <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={84} radius={42} /> : <MealCircle />}</View>
-          <ThemedText style={styles.squareTitle} numberOfLines={2}>
+          <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={62} radius={31} /> : <MealCircle />}</View>
+          <ThemedText style={styles.squareTitle} numberOfLines={1}>
             {meal.name}
           </ThemedText>
+          <SquareButton label={meal.hasRecipe ? 'Vedi ricetta' : 'Vedi piano'} onPress={open} />
         </View>
       </PressableScale>
-      <SquareButton label={meal.hasRecipe ? 'Vedi ricetta' : 'Vedi piano'} onPress={open} />
     </View>
   );
 }
@@ -138,20 +138,21 @@ function MealCircle() {
   const theme = useTheme();
   return (
     <View style={[styles.mealCircle, { backgroundColor: theme.text }]}>
-      <Icon name="utensils" size={28} color={theme.background} />
+      <Icon name="utensils" size={22} color={theme.background} />
     </View>
   );
 }
 
-/** The orange button under a Home square. */
+/** The ink pill at the foot of a Home square (white on the dark theme), like the icon circle. */
 function SquareButton({ label, onPress, mark = false }: { label: string; onPress: () => void; mark?: boolean }) {
   const theme = useTheme();
   return (
-    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, { backgroundColor: theme.accent }]}>
-      {mark ? <BrandMark height={10} color={OnBrand.text} /> : null}
-      <ThemedText style={styles.createPillText} numberOfLines={1}>
+    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, { backgroundColor: theme.text }]}>
+      {mark ? <BrandMark height={9} color={theme.background} /> : null}
+      <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>
         {label}
       </ThemedText>
+      {mark ? null : <Icon name="chevronRight" size={12} color={theme.background} />}
     </PressableScale>
   );
 }
@@ -176,9 +177,9 @@ function CreateSquare() {
           <ThemedText style={styles.squareTitle} numberOfLines={1}>
             Il tuo piano nutrizionale
           </ThemedText>
+          <SquareButton label="Crea piano" onPress={open} mark />
         </View>
       </PressableScale>
-      <SquareButton label="Crea piano" onPress={open} mark />
     </View>
   );
 }
@@ -226,13 +227,14 @@ function CreateCard() {
 }
 
 const styles = StyleSheet.create({
-  squareWrap: { flex: 1, gap: 8 },
+  squareWrap: { flex: 1 },
   // Same size as the Assunte / Bruciate cards above.
   square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
-  squareButton: { height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   squareHead: { flexDirection: 'row', alignItems: 'center' },
   squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  mealCircle: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
+  mealCircle: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14 },
