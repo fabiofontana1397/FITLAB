@@ -19,7 +19,8 @@ import { type TodayWorkout } from '@/components/home/today-tiles';
 import { PlanTiles } from '@/components/home/plan-tiles';
 import { WeekStrip, type WeekStripDay } from '@/components/home/week-strip';
 import { BalanceStrip } from '@/components/home/balance-strip';
-import { ArrowCircle, DashedBar, GradientCard, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
+import { SquareDoneSwitch } from '@/components/home/square-done-switch';
+import { ArrowCircle, DashedBar, GradientCard, gradientStyle, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
 import { TabHeader } from '@/components/tab-header';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { WorkoutSessionModal } from '@/components/training/workout-session-modal';
@@ -83,6 +84,7 @@ export default function HomeScreen() {
   const trainingPlan = usePlanStore((s) => s.trainingPlan);
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const completedExercises = useTrainingProgressStore((s) => s.completed);
+  const toggleCompleted = useTrainingProgressStore((s) => s.toggleCompleted);
   const nutritionEntries = useNutritionStore((s) => s.entries);
   const activityLogEntries = useActivityLogStore((s) => s.entries);
   const addActivityEntry = useActivityLogStore((s) => s.addEntry);
@@ -145,6 +147,14 @@ export default function HomeScreen() {
   // What the training plan holds for the day shown. Only today's session starts from Home (as on Allenamento).
   const viewPlanDay = weeklySplit[planIndexFor(viewDate, swaps)];
   const viewWorkoutDone = viewExercises.length > 0 && viewDoneCount >= viewExercises.length;
+  // The workout square's "Da fare | Fatto": marks every exercise of the day done, or undoes them all (as on Allenamento).
+  const setViewWorkoutDone = (next: boolean) => {
+    if (viewDate > today || next === viewWorkoutDone) return;
+    viewExercises.forEach((ex) => {
+      const done = isExerciseCompleted(completedExercises, ex.id, viewDate);
+      if (next ? !done : done) toggleCompleted(ex.id, viewDate);
+    });
+  };
   const sessionInProgress = activeSession != null && activeSession.date === viewDate && !viewWorkoutDone;
   const todayWorkout: TodayWorkout = !trainingPlan
     ? { kind: 'none' }
@@ -450,14 +460,18 @@ export default function HomeScreen() {
                   {todayWorkout.minutes} min · {todayWorkout.exercisesDone}/{todayWorkout.exercisesTotal} esercizi
                 </ThemedText>
               ) : null}
-              <Pressable
-                onPress={todayWorkout.kind === 'workout' && todayWorkout.onStart ? todayWorkout.onStart : openWorkout}
-                accessibilityRole="button"
-                accessibilityLabel={workoutButtonLabel}
-                style={({ pressed }) => [styles.squareButton, { backgroundColor: theme.text, opacity: pressed ? 0.85 : 1 }]}>
-                <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
-                  <Icon name="chevronRight" size={12} color={theme.background} />
-              </Pressable>
+              {todayWorkout.kind === 'workout' ? (
+                <SquareDoneSwitch done={viewWorkoutDone} onChange={setViewWorkoutDone} title={todayWorkout.title} disabled={viewDate > today} />
+              ) : (
+                <Pressable
+                  onPress={openWorkout}
+                  accessibilityRole="button"
+                  accessibilityLabel={workoutButtonLabel}
+                  style={({ pressed }) => [styles.squareButton, gradientStyle('burn'), { opacity: pressed ? 0.85 : 1 }]}>
+                  <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
+                  <Icon name="chevronRight" size={12} color="#FFFFFF" />
+                </Pressable>
+              )}
             </View>
           </Pressable>
         </View>
@@ -630,7 +644,7 @@ const styles = StyleSheet.create({
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
   squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
