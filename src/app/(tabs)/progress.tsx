@@ -10,6 +10,7 @@ import { PosePickerSheet } from '@/components/body/pose-picker-sheet';
 import { QuickMeasurementSheet } from '@/components/body/quick-measurement-sheet';
 import { TipsCard, type TipSection } from '@/components/body/tips-card';
 import { WeightEntryModal } from '@/components/body/weight-entry-modal';
+import { WeightBars } from '@/components/body/weight-bars';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -18,13 +19,12 @@ import { Icon } from '@/components/ui/icon';
 import { TabHeader } from '@/components/tab-header';
 import { IconCircle, MonoLabel, OrraPanel, StatPill } from '@/components/orra/orra';
 import { Orra } from '@/constants/theme';
-import type { WeightPoint } from '@/components/ui/goal-trend-chart';
 import { InsightCard } from '@/components/ui/insight-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SwipeToDelete } from '@/components/ui/swipe-to-delete';
 import { Layout, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useZoomWeightSeries, weightZoomGranularity, weightZoomWindow, type WeightZoom } from '@/hooks/use-weight-series';
+import { useZoomWeightSeries, weightZoomGranularity, type WeightZoom } from '@/hooks/use-weight-series';
 import { generatePhotoInsight } from '@/lib/assistant/photo-insight';
 import { latestSnapshot } from '@/lib/mock/body';
 import { addDaysISO, daysAgoISO, formatFullDay } from '@/lib/mock/dates';
@@ -91,8 +91,8 @@ function signedKg(n: number): string {
 /** Progressi, as in the Figma: weight card (change vs last week, quick add,
  * range switch, trend chart), goal card, body measurements and progress
  * photos. It replaces the old separate "Corpo" tab. */
-/** Zoom of the weight chart, as in the iPhone Health app: S(ettimana), M(ese), 3 and 6 mesi, A(nno). */
-const WEIGHT_ZOOMS: WeightZoom[] = ['S', 'M', '3M', '6M', 'A'];
+/** Zoom of the weight chart, as in the iPhone Health app: M(ese), 3 and 6 mesi, A(nno). No week: too few weigh-ins to read. */
+const WEIGHT_ZOOMS: WeightZoom[] = ['M', '3M', '6M', 'A'];
 const ZOOM_LABELS: Record<WeightZoom, string> = { S: 'Ultima settimana', M: 'Ultimo mese', '3M': 'Ultimi 3 mesi', '6M': 'Ultimi 6 mesi', A: 'Ultimo anno' };
 
 export default function ProgressScreen() {
@@ -120,7 +120,6 @@ export default function ProgressScreen() {
   // S = days, M = days labelled by week, 3M/6M = weekly averages labelled by month, A = monthly averages: one zoom
   // window fills the card's width, older slots stay a scroll away.
   const weightSeries = useZoomWeightSeries(entries, zoom);
-  const zoomCount = weightZoomWindow(zoom);
 
   const latest = useMemo(() => latestSnapshot(entries), [entries]);
   const startBody = entries[0] ?? latest;
@@ -253,7 +252,7 @@ export default function ProgressScreen() {
           })}
         </View>
 
-        <WeightCapsules points={weightSeries.slice(-zoomCount)} />
+        <WeightBars points={weightSeries} unit={weightZoomGranularity(zoom)} />
       </View>
 
       <OrraPanel title="Registrazioni">
@@ -469,45 +468,6 @@ export default function ProgressScreen() {
 
 /** design-new (orra): the weight as capsule bars — up to seven, each the average of its slice of the range; the last
  * one in ink with its value on top, the others grey. Heights run between the range's lowest and highest weight. */
-function WeightCapsules({ points }: { points: WeightPoint[] }) {
-  const theme = useTheme();
-  const real = points.filter((p) => p.value != null) as (WeightPoint & { value: number })[];
-  if (real.length === 0) {
-    return (
-      <ThemedText style={{ textAlign: 'center', paddingVertical: 40, fontSize: 13 }} themeColor="textTertiary">
-        Nessun peso nel periodo
-      </ThemedText>
-    );
-  }
-  const n = Math.min(7, real.length);
-  const size = real.length / n;
-  const bars = Array.from({ length: n }, (_, i) => {
-    const slice = real.slice(Math.floor(i * size), Math.max(Math.floor((i + 1) * size), Math.floor(i * size) + 1));
-    return { value: slice.reduce((a, p) => a + p.value, 0) / slice.length, label: slice[slice.length - 1].xLabel };
-  });
-  const min = Math.min(...bars.map((b) => b.value));
-  const max = Math.max(...bars.map((b) => b.value));
-  return (
-    <View style={{ gap: 6 }}>
-      <View style={styles.capsRow}>
-        {bars.map((b, i) => {
-          const last = i === bars.length - 1;
-          const h = max > min ? 0.3 + ((b.value - min) / (max - min)) * 0.7 : 0.6;
-          return (
-            <View key={i} style={styles.capCol}>
-              <ThemedText style={[styles.capValue, { color: last ? theme.text : 'transparent' }]}>{b.value.toFixed(1).replace('.', ',')}</ThemedText>
-              <View style={[styles.capTrack, { backgroundColor: theme.backgroundElement }]}>
-                <View style={[styles.capFill, { height: `${Math.round(h * 100)}%`, backgroundColor: last ? theme.text : theme.background === '#000000' ? '#48484A' : '#C7C7CC' }]} />
-              </View>
-              <MonoLabel style={{ fontSize: 8 }} color={last ? theme.text : theme.textSecondary}>{b.label}</MonoLabel>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   // Same rhythm as Home: 12 pt between pills, weight card and Registrazioni, so the boxes never touch.
   pesoStack: { gap: 12, paddingTop: 4 },
