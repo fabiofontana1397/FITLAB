@@ -187,7 +187,7 @@ export const usePlanStore = create<PlanState>()(
         const base = buildUserContext(answers);
         const ctx = currentWeightKg ? { ...base, weightKg: currentWeightKg } : base;
         // The diet (if the person has one) follows the new training week; months already lived stay as they were.
-        const wantsDiet = answers.mode !== 'training';
+        const wantsDiet = answers.mode !== 'training' && answers.mode !== 'none';
         const bundle = buildPlans(ctx, {
           calibration: dietPlan?.calibration ?? training.calibration,
           existing: { diet: wantsDiet ? dietPlan : null, training },

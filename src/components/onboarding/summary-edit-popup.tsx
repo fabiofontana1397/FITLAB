@@ -78,7 +78,7 @@ function EditBody({ target, answers, onSave }: { target: SummaryEditTarget; answ
             textLabel={question.id === 'hasPain' ? 'Quali dolori, infortuni o esercizi' : 'Quali allergie o intolleranze'}
           />
         ) : question.type === 'weekPlan' ? (
-          <WeekPlanner value={draft.weekPlan} activities={draft.activitiesPracticed} onChange={(v) => set('weekPlan', v)} />
+          <WeekPlanner value={draft.weekPlan} activities={draft.activitiesPracticed} answers={draft} onChange={(v) => set('weekPlan', v)} />
         ) : question.id === 'equipment' ? (
           <EquipmentPicker question={question} value={draft.equipment} onChange={(v) => set('equipment', v)} />
         ) : (

@@ -81,7 +81,7 @@ const SCREEN_TITLE: Record<string, string> = {
   activitiesPracticed: 'Che sport fai?',
   availableDays: 'Quanti giorni puoi allenarti?',
   sessionDuration: 'Quanto dura un allenamento?',
-  trainingLocation: 'Dove ti alleni?',
+  trainingLocation: 'Dove ti allenerai?',
   equipment: 'Che attrezzi hai?',
   allergiesIntolerances: 'Allergie o intolleranze?',
   specialConditions: 'Una di queste ti riguarda?',
@@ -132,7 +132,7 @@ export function screenSubtitle(question: Question): string | undefined {
 /** Icons for the option cards, per question. Only where an icon really tells
  * the options apart — a list of frequencies or hour buckets reads better plain. */
 const OPTION_ICONS: Record<string, Record<string, IconName>> = {
-  mode: { diet: 'utensils', training: 'barbellLine', both: 'planBoth' },
+  mode: { diet: 'utensils', training: 'barbellLine', both: 'planBoth', none: 'progress' },
   goal: {
     loseFat: 'flame',
     gainMuscle: 'armFlex',
@@ -183,6 +183,12 @@ const OPTION_DESCRIPTIONS: Record<string, Record<string, string>> = {
     diet: 'Calorie, macro e menu, mese per mese',
     training: 'Scheda con progressione, mese per mese',
     both: 'Menu e scheda costruiti insieme',
+    none: 'Usa subito FitLab per tracciare calorie e allenamenti',
+  },
+  trainingLocation: {
+    gym: 'Macchine, bilancieri e manubri',
+    home: 'Con gli attrezzi che hai a casa',
+    mixed: 'Un po’ in sala, un po’ a casa',
   },
 };
 

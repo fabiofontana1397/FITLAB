@@ -178,7 +178,8 @@ export function buildActivityQuestions(activities: string[]): Question[] {
   return questions;
 }
 
-export type OnboardingMode = 'diet' | 'training' | 'both';
+/** 'none': no plan — the base profile only, and the app straight away to track calories and workouts. */
+export type OnboardingMode = 'diet' | 'training' | 'both' | 'none';
 
 export const DIET_ONLY_STEP_IDS = new Set(['eatingHabits', 'preferences']);
 /** Asked of everyone, before the plan choice: who you are, your body, your goal, how much you move. */
@@ -188,8 +189,8 @@ export const TRAINING_ONLY_STEP_IDS = new Set(['training', 'availability', 'limi
 /** Filters the full step list down to what a given diet/training/both choice should show. */
 export function stepsForMode(mode: OnboardingMode): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((step) => {
-    if (DIET_ONLY_STEP_IDS.has(step.id)) return mode !== 'training';
-    if (TRAINING_ONLY_STEP_IDS.has(step.id)) return mode !== 'diet';
+    if (DIET_ONLY_STEP_IDS.has(step.id)) return mode === 'diet' || mode === 'both';
+    if (TRAINING_ONLY_STEP_IDS.has(step.id)) return mode === 'training' || mode === 'both';
     return true;
   });
 }
@@ -399,8 +400,21 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     id: 'training',
     title: 'Allenamento',
-    subtitle: 'Costruiamo un programma vero e proprio per sala pesi e/o corsa.',
+    subtitle: 'Costruiamo un programma vero e proprio per la sala pesi o per casa.',
     questions: [
+      // First: where the plan is for. The gym program is built for that place (a home or mixed plan asks the
+      // equipment next); no "which sports" question in the training flow any more (activitiesPracticed is set to the
+      // gym from this answer, onboarding.tsx).
+      {
+        id: 'trainingLocation',
+        type: 'single',
+        label: 'Dove ti allenerai?',
+        options: [
+          { value: 'gym', label: 'Sala pesi' },
+          { value: 'home', label: 'A casa' },
+          { value: 'mixed', label: 'Misto: sala pesi e casa' },
+        ],
+      },
       {
         id: 'activitiesPracticed',
         type: 'multi',
@@ -414,17 +428,6 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     id: 'availability',
     title: 'Disponibilità',
     questions: [
-      {
-        id: 'trainingLocation',
-        type: 'single',
-        label: 'Dove ti alleni principalmente?',
-        options: [
-          { value: 'gym', label: 'Palestra' },
-          { value: 'home', label: 'Casa' },
-          { value: 'outdoor', label: "All'aperto" },
-          { value: 'mixed', label: 'Misto' },
-        ],
-      },
       {
         id: 'equipment',
         type: 'multi',

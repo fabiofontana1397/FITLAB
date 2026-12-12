@@ -59,7 +59,7 @@ export default function OnboardingCreatedScreen() {
   const mode = (answers.mode as OnboardingMode | undefined) ?? 'both';
   const calories = useUserStore((s) => s.dailyCalorieTarget);
   const macros = useUserStore((s) => s.macroTargetsG);
-  const showDiet = mode !== 'training' && calories > 0;
+  const showDiet = (mode === 'diet' || mode === 'both') && calories > 0;
   const start = titleRevealMs(TITLE.split(' ').length);
   const kcal = useCountUp(showDiet ? calories : 0, start);
   const week = parseWeekPlan(answers.weekPlan);

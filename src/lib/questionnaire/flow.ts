@@ -74,7 +74,7 @@ export function buildFlow(
   // Base questions first (name, body, goal, daily activity), for everyone; then the plan choice ("intro");
   // then the questions of the chosen plan, and the summary.
   // Adding a plan filters the steps itself (`only`), from the full list: the diet still reaches the week of sport.
-  const steps = stepsForMode(opts.only ? 'both' : (mode ?? 'both'));
+  const steps = stepsForMode(opts.only ? 'both' : mode === 'none' ? 'none' : (mode ?? 'both'));
   const screens: FlowScreen[] = [];
   const pushStep = (step: OnboardingStep, index: number, keep?: (q: Question) => boolean) => {
     const questions = keep ? getStepQuestions(step, answers).filter(keep) : getStepQuestions(step, answers);
@@ -129,7 +129,8 @@ export function buildFlow(
       if (opts.only === 'diet' && step.id === 'training') pushStep(step, index, (q) => DIET_ENERGY_IDS.has(q.id) && !opts.skip?.has(q.id));
       return;
     }
-    pushStep(step, index);
+    // The training flow no longer asks which sports: the plan's place (trainingLocation) sets the gym.
+    pushStep(step, index, step.id === 'training' ? (q) => q.id !== 'activitiesPracticed' : undefined);
   });
   screens.push({ id: PREPARING_SCREEN_ID, kind: 'preparing' });
   screens.push({ id: SUMMARY_SCREEN_ID, kind: 'summary' });
@@ -165,4 +166,49 @@ export function resumeIndex(flow: FlowScreen[], answers: Record<string, unknown>
 export function flowProgress(index: number, total: number): number {
   if (total <= 1) return 0;
   return Math.min(1, Math.max(0, index / (total - 1)));
+}
+
+export type FlowPhase = 'base' | 'diet' | 'training';
+
+/** Which part of the questionnaire a screen belongs to: getting to know you, the diet, the training. */
+export function screenPhase(screen: FlowScreen): FlowPhase | null {
+  switch (screen.kind) {
+    case 'intro':
+    case 'energy':
+    case 'health':
+      return 'base';
+    case 'mealTimes':
+    case 'usualMeals':
+    case 'foodPrefs':
+      return 'diet';
+    case 'yesNoText':
+      return screen.question.id === 'hasPain' ? 'training' : 'diet';
+    case 'question':
+      return DIET_ONLY_STEP_IDS.has(screen.step.id) ? 'diet' : TRAINING_ONLY_STEP_IDS.has(screen.step.id) ? 'training' : 'base';
+    default:
+      return null; // preparing, summary: they close the last part
+  }
+}
+
+export type PhaseSegment = { phase: FlowPhase; progress: number };
+
+/**
+ * The progress bar in parts: getting to know you, then the diet, then the training — only the parts the chosen plan
+ * has. Each part fills along its own screens; the screens before the summary close the last part.
+ */
+export function phaseSegments(flow: FlowScreen[], index: number): PhaseSegment[] {
+  const phases: FlowPhase[] = [];
+  const counts: Record<FlowPhase, { first: number; last: number }> = { base: { first: -1, last: -1 }, diet: { first: -1, last: -1 }, training: { first: -1, last: -1 } };
+  flow.forEach((screen, i) => {
+    const phase = screenPhase(screen) ?? phases[phases.length - 1] ?? 'base';
+    if (!phases.includes(phase)) phases.push(phase);
+    if (counts[phase].first < 0) counts[phase].first = i;
+    counts[phase].last = i;
+  });
+  return phases.map((phase) => {
+    const { first, last } = counts[phase];
+    const span = Math.max(1, last - first + 1);
+    const progress = index > last ? 1 : index < first ? 0 : (index - first + 1) / span;
+    return { phase, progress };
+  });
 }
