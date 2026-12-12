@@ -7,7 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
 import { usePlanNeverRequested } from '@/components/plans/plan-source-banner';
-import { ArrowCircle, MonoLabel, OrraPanel, PillRow } from '@/components/orra/orra';
+import { ArrowCircle, MonoLabel, OrraPanel, PillRow, gradientStyle } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -143,16 +143,15 @@ function MealCircle() {
   );
 }
 
-/** The ink pill at the foot of a Home square (white on the dark theme), like the icon circle. */
+/** The pill at the foot of the Prossimo pasto square: the same green gradient as the Assunte card, white text. */
 function SquareButton({ label, onPress, mark = false }: { label: string; onPress: () => void; mark?: boolean }) {
-  const theme = useTheme();
   return (
-    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, { backgroundColor: theme.text }]}>
-      {mark ? <BrandMark height={9} color={theme.background} /> : null}
-      <ThemedText style={[styles.squareButtonText, { color: theme.background }]} numberOfLines={1}>
+    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, gradientStyle('eat')]}>
+      {mark ? <BrandMark height={9} color="#FFFFFF" /> : null}
+      <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>
         {label}
       </ThemedText>
-      {mark ? null : <Icon name="chevronRight" size={12} color={theme.background} />}
+      {mark ? null : <Icon name="chevronRight" size={12} color="#FFFFFF" />}
     </PressableScale>
   );
 }
@@ -230,7 +229,7 @@ const styles = StyleSheet.create({
   squareWrap: { flex: 1 },
   // Same size as the Assunte / Bruciate cards above.
   square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
-  squareButton: { marginTop: 8, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
   squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   squareHead: { flexDirection: 'row', alignItems: 'center' },
   squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },

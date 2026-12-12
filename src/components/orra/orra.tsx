@@ -23,9 +23,10 @@ import { MONO_FONT_FAMILY } from '@/constants/fonts';
 import { Orra } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type Tone = 'eat' | 'burn';
+export type Tone = 'eat' | 'burn';
 
-function gradientStyle(tone: Tone): ViewStyle {
+/** The Assunte (green) or Bruciate (orange) card's gradient, as a background style for any box or button. */
+export function gradientStyle(tone: Tone): ViewStyle {
   const c = Orra[tone];
   const image = `radial-gradient(circle at 0% 100%, ${c.glow} 0%, transparent 55%), radial-gradient(circle at 100% 30%, ${c.shade} 0%, transparent 62%)`;
   // Web draws the CSS gradients directly; native (New Architecture) takes the same string as its background image.
