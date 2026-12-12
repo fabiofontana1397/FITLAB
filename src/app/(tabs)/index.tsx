@@ -31,7 +31,8 @@ import { useElapsedHours } from '@/hooks/use-elapsed-hours';
 import { useHealthEnergy } from '@/hooks/use-health-energy';
 import { sumActivityKcalForDate, useWeeklyEnergy } from '@/hooks/use-weekly-energy';
 import { useTheme } from '@/hooks/use-theme';
-import { currentWeekDates, dayOfMonth, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
+import { addDaysISO, currentWeekDates, dayOfMonth, daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
+import { ConsistencyCard, type ConsistencyDay } from '@/components/home/consistency-card';
 import { balanceCaption as captionFor, calorieBalance, goalBand, readBalance } from '@/domain/calorie-balance';
 import { dayEnergy, sessionMinutes } from '@/domain/energy';
 import { Layout, OnBrand, Orra, Radius } from '@/constants/theme';
@@ -63,7 +64,7 @@ function glow(color: string, alpha: number) {
   });
 }
 
-type InfoTopic = 'burned' | 'eaten';
+type InfoTopic = 'burned' | 'eaten' | 'consistency';
 
 /** "12:34" for the workout time of a session in progress. */
 function sessionClock(ms: number): string {
@@ -206,11 +207,46 @@ export default function HomeScreen() {
   })();
 
 
+  // The month's consistency: a day counts when something was done for the plan — a meal tracked, the session
+  // completed or an activity logged. Today joins the count once it is active, so the figure doesn't drop at breakfast.
+  const activityDays = new Set(activityLogEntries.map((e) => e.date));
+  const mealDays = new Set(nutritionEntries.map((e) => e.date));
+  const isActiveDay = (date: string) => {
+    if (mealDays.has(date) || activityDays.has(date)) return true;
+    const ex = exercisesOn(date);
+    return ex.length > 0 && ex.every((e) => isExerciseCompleted(completedExercises, e.id, date));
+  };
+  const monthDates = (first: string) => {
+    const out: string[] = [];
+    for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDaysISO(d, 1)) out.push(d);
+    return out;
+  };
+  const consistencyOf = (dates: string[]) => {
+    const counted = dates.filter((d) => d < today || (d === today && isActiveDay(d)));
+    const active = counted.filter(isActiveDay).length;
+    return { active, percent: counted.length ? Math.round((active / counted.length) * 100) : 0 };
+  };
+  const thisMonthFirst = `${today.slice(0, 7)}-01`;
+  const thisMonth = monthDates(thisMonthFirst);
+  const lastMonth = monthDates(`${addDaysISO(thisMonthFirst, -1).slice(0, 7)}-01`);
+  const consistency = consistencyOf(thisMonth);
+  const lastConsistency = consistencyOf(lastMonth);
+  const consistencyDays: ConsistencyDay[] = thisMonth.map((date) => ({
+    date,
+    state: date > today ? 'future' : isActiveDay(date) ? 'active' : date === today ? 'open' : 'idle',
+  }));
+  const consistencyMonth = new Date(today).toLocaleDateString(appLocale(), { month: 'long' });
+
   const infoContent: Record<InfoTopic, { icon: IconName; title: string; body: string }> = {
     burned: {
       icon: 'flame',
       title: 'Calorie bruciate',
       body: `Una stima delle calorie che il tuo corpo ha bruciato oggi: metabolismo basale (BMR) più attività quotidiana (${formatKcal(basalKcal)} kcal), a cui si aggiungono l'allenamento svolto e le attività registrate (${formatKcal(trainingBurnKcal)} kcal). Basale e attività quotidiana si sommano un po' alla volta dall'ora della tua colazione a quella della cena: a cena trovi il conto della giornata intera. Insieme alle calorie assunte determina il tuo bilancio energetico verso l'obiettivo.`,
+    },
+    consistency: {
+      icon: 'refresh',
+      title: 'Costanza',
+      body: 'La percentuale dei giorni di questo mese in cui hai fatto qualcosa per il tuo piano: registrato almeno un pasto, completato l’allenamento o registrato un’attività. Conta i giorni passati e oggi, appena fai qualcosa. Nel calendario i giorni attivi sono arancioni, quelli senza nulla bianchi; il confronto è con il mese scorso.',
     },
     eaten: {
       icon: 'utensils',
@@ -461,6 +497,16 @@ export default function HomeScreen() {
           })}
         </View>
       </OrraPanel>
+
+      {/* The month's consistency, at the bottom of the page. */}
+      <ConsistencyCard
+        monthLabel={consistencyMonth}
+        days={consistencyDays}
+        leadingBlanks={isoMondayIndex(thisMonthFirst)}
+        percent={consistency.percent}
+        deltaPoints={lastConsistency.active > 0 ? consistency.percent - lastConsistency.percent : null}
+        onInfo={() => setInfoTopic('consistency')}
+      />
 
 
       {sessionOpen && viewPlanDay?.type === 'workout' ? (
