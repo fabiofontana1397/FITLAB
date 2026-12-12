@@ -6,6 +6,7 @@ import Animated, { FadeInDown, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { CountUpText } from '@/components/energy-guide/count-up-text';
 import { GlassPopup } from '@/components/glass/glass-popup';
 import { MonthWeeksProgress } from '@/components/plans/month-timeline';
+import { OrraMonthPath } from '@/components/plans/orra-month-path';
 import { PlanJourneySheet } from '@/components/plans/plan-journey-sheet';
 import { Reveal } from '@/components/motion/reveal';
 import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
@@ -230,58 +231,30 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
           </View>
 
           {/* The months as dots: the one picked in white, its four weeks as orange bars, the next months locked. */}
-          <View style={styles.monthsRow}>
-            {plan.months
-              .filter((m) => m.monthIndex >= selectedMonth && m.monthIndex <= selectedMonth + 2)
-              .map((m, i) => {
-                const active = m.monthIndex === selectedMonth;
-                const open = custom != null || (m.monthIndex <= currentMonth && m.monthIndex <= unlockedThrough);
-                const label = planMonthCalendar(plan.generatedAt, m.monthIndex).toLocaleDateString(appLocale(), { month: 'short' });
-                const dot = (
-                  <Pressable
-                    key={`dot-${m.monthIndex}`}
-                    onPress={() => {
-                      hapticSelection();
-                      if (active) {
-                        if (monthInfoOpen) setSummaryTip(null);
-                        setMonthInfoOpen((v) => !v);
-                      } else {
-                        setSummaryTip(null);
-                        setMonthInfoOpen(false);
-                        setSelectedMonth(m.monthIndex);
-                      }
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Mese ${m.monthIndex}${active ? ': dettagli' : ''}`}
-                    style={[styles.monthDotCol, i === 2 && { opacity: 0.5 }]}
-                  >
-                    <View style={[styles.monthDot, active ? { backgroundColor: '#FFFFFF' } : { borderWidth: 1, borderColor: '#58585C' }]}>
-                      {active ? <ThemedText style={styles.monthDotNum}>{m.monthIndex}</ThemedText> : open ? <ThemedText style={[styles.monthDotNum, { color: '#FFFFFF' }]}>{m.monthIndex}</ThemedText> : <Icon name="lock" size={11} color={Orra.inactiveOnDark} />}
-                    </View>
-                    <ThemedText style={[styles.monthDotLabel, { color: active ? '#FFFFFF' : Orra.inactiveOnDark }]}>{label.charAt(0).toUpperCase() + label.slice(1).replace('.', '')}</ThemedText>
-                  </Pressable>
-                );
-                if (!active) return dot;
-                const weekFrac = Math.min(4, monthProgress(plan, selectedMonth).fraction * 4);
-                return [
-                  dot,
-                  <View key="weeks" style={styles.weeksCol}>
-                    <View style={styles.weekBars}>
-                      {[0, 1, 2, 3].map((w) => (
-                        <View key={w} style={styles.weekTrack}>
-                          <View style={[styles.weekFill, { width: `${Math.round(Math.max(0, Math.min(1, weekFrac - w)) * 100)}%` }]} />
-                        </View>
-                      ))}
-                    </View>
-                    <View style={styles.weekLabels}>
-                      {[1, 2, 3, 4].map((w) => (
-                        <MonoLabel key={w} style={{ fontSize: 8 }} color={Math.ceil(weekFrac) === w ? '#FFFFFF' : Orra.inactiveOnDark}>{`Sett ${w}`}</MonoLabel>
-                      ))}
-                    </View>
-                  </View>,
-                ];
-              })}
-          </View>
+          <OrraMonthPath
+            months={plan.months.map((m) => {
+              const label = planMonthCalendar(plan.generatedAt, m.monthIndex).toLocaleDateString(appLocale(), { month: 'short' });
+              return {
+                index: m.monthIndex,
+                label: label.charAt(0).toUpperCase() + label.slice(1).replace('.', ''),
+                open: custom != null || (m.monthIndex <= currentMonth && m.monthIndex <= unlockedThrough),
+              };
+            })}
+            current={currentMonth}
+            selected={selectedMonth}
+            weekFraction={Math.min(4, monthProgress(plan, currentMonth).fraction * 4)}
+            onPress={(m) => {
+              hapticSelection();
+              if (m === selectedMonth) {
+                if (monthInfoOpen) setSummaryTip(null);
+                setMonthInfoOpen((v) => !v);
+              } else {
+                setSummaryTip(null);
+                setMonthInfoOpen(false);
+                setSelectedMonth(m);
+              }
+            }}
+          />
 
           {/* Only in the layout while open: a closed one would still add the box's gap. */}
           {monthInfoOpen ? (
