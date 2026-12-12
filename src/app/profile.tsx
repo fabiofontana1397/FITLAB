@@ -17,7 +17,9 @@ import { Layout, Radius, Spacing } from '@/constants/theme';
 import { Orra } from '@/constants/theme';
 import { useAnswersEditor, type SaveOutcome } from '@/hooks/use-answers-editor';
 import { useTheme } from '@/hooks/use-theme';
-import { latestSnapshot } from '@/lib/mock/body';
+import { latestSnapshot, seriesOf } from '@/lib/mock/body';
+import { MonoLabel, ThinBar } from '@/components/orra/orra';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { sportIcon, sportMeta } from '@/lib/mock';
 import { answerText, findGroup, groupsForMode, type ProfileGroup } from '@/lib/questionnaire/profile-sections';
 import type { OnboardingMode } from '@/lib/questionnaire/schema';
@@ -69,6 +71,12 @@ export default function ProfileScreen() {
   const weightKg = latestWeight > 0 ? latestWeight : Number(answers.currentWeightKg) || 0;
   const toGoal = currentUser.targetWeightKg > 0 && weightKg > 0 ? Math.round((currentUser.targetWeightKg - weightKg) * 10) / 10 : null;
   const sexLabel = answerText('sex', answers);
+  // The goal bar runs from the first weigh-in (or the questionnaire weight) to the target.
+  const startKg = seriesOf(bodyEntries, 'weightKg').find((w) => w > 0) ?? (Number(answers.currentWeightKg) || 0);
+  const span = currentUser.targetWeightKg - startKg;
+  const goalProgress = span !== 0 && startKg > 0 ? Math.max(0, Math.min(1, (weightKg - startKg) / span)) : 0;
+  // Wells inside the dark card: a step lighter than the panel in both themes.
+  const well = useColorScheme() === 'dark' ? Orra.panelLine : Orra.panelRow;
 
   const restartOnboarding = () => {
     setQuestionnaireOpen(false);
@@ -147,71 +155,81 @@ export default function ProfileScreen() {
           </GlassPopup>
         </>
       }>
-      <FlatCard radius={26} style={styles.identityCard}>
+      <FlatCard radius={26} tint={panel} style={styles.identityCard}>
         <View style={styles.identityTop}>
           <Pressable onPress={onAvatarPress} accessibilityRole="button" accessibilityLabel="Cambia foto profilo">
-            <View style={[styles.avatar, { backgroundColor: panel }]}>
+            <View style={[styles.avatar, { backgroundColor: well }]}>
               {currentUser.avatarUri ? (
                 <Image source={{ uri: currentUser.avatarUri }} style={styles.avatarImage} contentFit="cover" />
               ) : (
-                <ThemedText type="display" style={{ color: '#FFFFFF' }}>
+                <ThemedText type="display" style={{ color: Orra.textOnDark }}>
                   {currentUser.name.charAt(0).toUpperCase() || '?'}
                 </ThemedText>
               )}
             </View>
-            <View style={[styles.cameraBadge, { backgroundColor: theme.accent, borderColor: theme.backgroundElevated }]}>
+            <View style={[styles.cameraBadge, { backgroundColor: theme.accent, borderColor: panel }]}>
               <Icon name="camera" size={14} color={theme.onAccent} />
             </View>
           </Pressable>
           <View style={{ flex: 1, gap: 4 }}>
-            <ThemedText type="title" numberOfLines={1}>
+            <ThemedText type="title" numberOfLines={1} style={{ color: Orra.textOnDark }}>
               {currentUser.name || 'Il tuo profilo'}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {[currentUser.age > 0 ? `${currentUser.age} anni` : null, sexLabel].filter(Boolean).join(' · ') || 'Completa i tuoi dati'}
+            <ThemedText type="small" numberOfLines={1} style={{ color: Orra.inactiveOnDark }}>
+              {[currentUser.age > 0 ? `${currentUser.age} anni` : null, sexLabel, currentUser.heightCm > 0 ? `${currentUser.heightCm} cm` : null]
+                .filter(Boolean)
+                .join(' · ') || 'Completa i tuoi dati'}
             </ThemedText>
           </View>
           <Pressable onPress={() => setEditing(findGroup('identity'))} hitSlop={4} accessibilityRole="button" accessibilityLabel="Modifica profilo">
-            <View style={[styles.editButton, { backgroundColor: theme.backgroundElement }]}>
-              <Icon name="edit" size={17} color={theme.text} />
+            <View style={[styles.editButton, { backgroundColor: well }]}>
+              <Icon name="edit" size={17} color={Orra.textOnDark} />
             </View>
           </Pressable>
         </View>
 
-        <View style={[styles.goalBanner, { backgroundColor: theme.backgroundElement }]}>
-          <Icon name="crosshair" size={20} color={theme.text} />
-          <View style={{ flex: 1 }}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Obiettivo
-            </ThemedText>
-            <ThemedText type="smallBold">{GOAL_LABEL[currentUser.goal]}</ThemedText>
+        <View style={[styles.goalBox, { backgroundColor: well }]}>
+          <View style={styles.goalHead}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <MonoLabel color={Orra.inactiveOnDark}>Obiettivo</MonoLabel>
+              <ThemedText type="smallBold" style={{ color: Orra.textOnDark, fontSize: 17, lineHeight: 22 }}>
+                {GOAL_LABEL[currentUser.goal]}
+              </ThemedText>
+            </View>
+            {toGoal != null && toGoal !== 0 ? (
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <ThemedText style={[styles.goalDelta, { color: theme.accent }]}>
+                  {toGoal > 0 ? '+' : '−'}
+                  {Math.abs(toGoal).toLocaleString(appLocale())}
+                </ThemedText>
+                <ThemedText type="caption" style={{ color: Orra.inactiveOnDark }}>
+                  kg mancanti
+                </ThemedText>
+              </View>
+            ) : null}
           </View>
-          {toGoal != null && toGoal !== 0 ? (
-            <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
-              {toGoal > 0 ? '+' : '−'}
-              {Math.abs(toGoal).toLocaleString(appLocale())} kg al traguardo
-            </ThemedText>
-          ) : null}
+
+          {currentUser.targetWeightKg > 0 && weightKg > 0 ? (
+            <View style={{ gap: Spacing.two }}>
+              <ThinBar progress={goalProgress} color={theme.accent} track={Orra.panelLine} />
+              <View style={styles.goalEnds}>
+                <GoalEnd label="Peso attuale" value={weightKg} />
+                <GoalEnd label="Traguardo" value={currentUser.targetWeightKg} alignEnd />
+              </View>
+            </View>
+          ) : (
+            <View style={styles.goalEnds}>
+              <GoalEnd label="Peso attuale" value={weightKg} />
+              <GoalEnd label="Traguardo" value={currentUser.targetWeightKg} alignEnd />
+            </View>
+          )}
         </View>
 
-        <View style={styles.statsRow}>
-          <StatBox icon="ruler" label="Altezza" value={currentUser.heightCm > 0 ? `${currentUser.heightCm}` : '—'} unit="cm" />
-          <StatBox icon="scale" label="Peso" value={weightKg > 0 ? weightKg.toLocaleString(appLocale()) : '—'} unit="kg" />
-          <StatBox
-            icon="trophy"
-            label="Traguardo"
-            value={currentUser.targetWeightKg > 0 ? currentUser.targetWeightKg.toLocaleString(appLocale()) : '—'}
-            unit={currentUser.targetWeightKg > 0 ? 'kg' : undefined}
-          />
-        </View>
-
-        <View style={{ gap: Spacing.two }}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Sport praticati
-          </ThemedText>
+        <View style={styles.sportsRow}>
+          <MonoLabel color={Orra.inactiveOnDark}>Sport praticati</MonoLabel>
           <View style={styles.chipsWrap}>
             {currentUser.sports.length === 0 ? (
-              <ThemedText type="caption" themeColor="textTertiary">
+              <ThemedText type="caption" style={{ color: Orra.inactiveOnDark }}>
                 Nessuno: hai scelto un piano solo alimentare.
               </ThemedText>
             ) : null}
@@ -219,13 +237,13 @@ export default function ProfileScreen() {
               const freq = answerText(`freq_${sport}`, answers);
               return (
                 <Pressable key={sport} onPress={() => setEditing(findGroup('training'))}>
-                  <View style={[styles.sportChip, { backgroundColor: theme.backgroundElement }]}>
-                    <Icon name={sportIcon[sport]} size={16} color={theme.text} />
-                    <ThemedText type="caption" style={{ fontWeight: '700' }}>
+                  <View style={[styles.sportChip, { backgroundColor: well }]}>
+                    <Icon name={sportIcon[sport]} size={16} color={Orra.textOnDark} />
+                    <ThemedText type="caption" style={{ fontWeight: '700', color: Orra.textOnDark }}>
                       {sportMeta[sport].label}
                     </ThemedText>
                     {freq ? (
-                      <ThemedText type="caption" themeColor="textSecondary">
+                      <ThemedText type="caption" style={{ color: Orra.inactiveOnDark }}>
                         {freq.replace(' a settimana', '/sett.')}
                       </ThemedText>
                     ) : null}
@@ -268,20 +286,20 @@ export default function ProfileScreen() {
   );
 }
 
-function StatBox({ icon, label, value, unit }: { icon: IconName; label: string; value: string; unit?: string }) {
-  const theme = useTheme();
+function GoalEnd({ label, value, alignEnd }: { label: string; value: number; alignEnd?: boolean }) {
   return (
-    <View style={[styles.statBox, { backgroundColor: theme.backgroundElement }]}>
-      <Icon name={icon} size={18} color={theme.text} />
+    <View style={{ alignItems: alignEnd ? 'flex-end' : 'flex-start', gap: 2 }}>
       <View style={styles.statValueRow}>
-        <ThemedText type="subtitle">{value}</ThemedText>
-        {unit ? (
-          <ThemedText type="caption" themeColor="textSecondary">
-            {unit}
+        <ThemedText type="subtitle" style={{ color: Orra.textOnDark }}>
+          {value > 0 ? value.toLocaleString(appLocale()) : '—'}
+        </ThemedText>
+        {value > 0 ? (
+          <ThemedText type="caption" style={{ color: Orra.inactiveOnDark }}>
+            kg
           </ThemedText>
         ) : null}
       </View>
-      <ThemedText type="caption" themeColor="textTertiary" numberOfLines={1}>
+      <ThemedText type="caption" style={{ color: Orra.inactiveOnDark }}>
         {label}
       </ThemedText>
     </View>
@@ -364,23 +382,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  goalBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  goalBox: {
     gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-    borderRadius: Radius.medium,
+    padding: Spacing.three + 2,
+    borderRadius: 22,
   },
-  statsRow: {
+  goalHead: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    alignItems: 'flex-start',
+    gap: Spacing.three,
   },
-  statBox: {
-    flex: 1,
-    gap: 4,
-    padding: Spacing.three,
-    borderRadius: Radius.medium,
+  goalDelta: {
+    fontSize: 28,
+    lineHeight: 30,
+    fontWeight: '700',
+    letterSpacing: -0.8,
+  },
+  goalEnds: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
+  sportsRow: {
+    gap: Spacing.two,
   },
   statValueRow: {
     flexDirection: 'row',
