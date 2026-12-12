@@ -21,7 +21,7 @@ const MEAL: Record<string, { label: string; icon: IconName }> = {
 
 /**
  * Every meal's time on one screen (instead of one question per meal): a row per meal with its time; tapping a row
- * opens the wheel under it. The usual times are filled in on arrival, so Continua is on and most people just go on.
+ * opens a compact wheel under it (three rows), so every meal and the open wheel fit above Continua without scrolling. The usual times are filled in on arrival, so Continua is on and most people just go on.
  */
 export function MealTimes({ questions, answers, onChange }: { questions: Question[]; answers: Record<string, unknown>; onChange: (id: string, value: string) => void }) {
   const theme = useTheme();
@@ -68,7 +68,7 @@ export function MealTimes({ questions, answers, onChange }: { questions: Questio
             </Pressable>
             {isOpen ? (
               <View style={styles.picker}>
-                <TimePicker value={value} onChange={(v) => onChange(q.id, v)} placeholder={q.placeholder} accessibilityLabel={meal.label} hint={false} />
+                <TimePicker value={value} onChange={(v) => onChange(q.id, v)} placeholder={q.placeholder} accessibilityLabel={meal.label} hint={false} size="compact" />
               </View>
             ) : null}
           </View>
@@ -81,8 +81,8 @@ export function MealTimes({ questions, answers, onChange }: { questions: Questio
 const styles = StyleSheet.create({
   list: { gap: Spacing.two },
   card: { borderRadius: Radius.large, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, height: 60 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, height: 54 },
   label: { flex: 1 },
   time: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: Radius.pill },
-  picker: { paddingBottom: Spacing.two },
+  picker: { paddingBottom: Spacing.two, paddingHorizontal: Spacing.two },
 });

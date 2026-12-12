@@ -123,8 +123,9 @@ function StepperButton({ icon, onPress, label, disabled }: { icon: 'minus' | 'pl
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      style={[styles.stepper, { backgroundColor: theme.backgroundSelected, opacity: disabled ? 0.4 : 1 }]}>
-      <Icon name={icon} size={22} color={theme.text} />
+      // design-new (orra): just the glyph, no disc behind it; it dims a little under the finger.
+      style={({ pressed }) => [styles.stepper, { opacity: disabled ? 0.3 : pressed ? 0.5 : 1 }]}>
+      <Icon name={icon === 'minus' ? 'minusSign' : 'plus'} size={28} color={theme.text} />
     </Pressable>
   );
 }

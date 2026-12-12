@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BrandWordmark } from '@/components/ui/brand-wordmark';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/lib/i18n';
 
@@ -33,6 +34,7 @@ export type AuthShellProps = {
  */
 export function AuthShell({ title, subtitle, onBack, icon, footer, children }: AuthShellProps) {
   const theme = useTheme();
+  const keyboardOpen = useKeyboardOpen();
   const t = useT();
   const insets = useSafeAreaInsets();
 
@@ -82,7 +84,7 @@ export function AuthShell({ title, subtitle, onBack, icon, footer, children }: A
           </View>
         </ScrollView>
 
-        {footer ? <View style={[styles.column, { paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.two }]}>{footer}</View> : null}
+        {footer ? <View style={[styles.column, { paddingTop: Spacing.three, paddingBottom: keyboardOpen ? Spacing.three : insets.bottom + Spacing.three, gap: Spacing.two }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </View>
   );
