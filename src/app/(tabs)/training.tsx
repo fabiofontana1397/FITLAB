@@ -206,6 +206,17 @@ function PlanTraining() {
         />
         </Reveal>
 
+        {/* The week's sessions done and kcal, right under the days: on rest days too. */}
+        <Reveal index={1}>
+          <View style={styles.pillsRow}>
+            <StatPill icon="timerLine" label="Settimana" value={`${weekDone} / ${weekPlanned}`} />
+            <StatPill icon="flame" label="Kcal sett." value={Math.round(weekKcalShown).toLocaleString('it-IT')} />
+            <Pressable onPress={() => openPopup(() => setLogActivityVisible(true))} accessibilityRole="button" accessibilityLabel="Registra allenamento" style={[styles.plusButton, { backgroundColor: theme.accent }]}>
+              <Icon name="plus" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </Reveal>
+
 
         {showMissed ? (
           <Reveal index={2}>
@@ -269,13 +280,6 @@ function PlanTraining() {
                     onToggle={date <= today ? (next) => next !== done && toggleDayComplete(date) : undefined}
                     onSwap={date > today ? () => swapWithToday(date) : undefined}
                   />
-                  <View style={styles.pillsRow}>
-                    <StatPill icon="timerLine" label="Settimana" value={`${weekDone} / ${weekPlanned}`} />
-                    <StatPill icon="flame" label="Kcal sett." value={Math.round(weekKcalShown).toLocaleString('it-IT')} />
-                    <Pressable onPress={() => openPopup(() => setLogActivityVisible(true))} accessibilityRole="button" accessibilityLabel="Registra allenamento" style={[styles.plusButton, { backgroundColor: theme.accent }]}>
-                      <Icon name="plus" size={22} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
                   <View style={styles.exercisesHead}>
                     <ThemedText style={styles.exercisesTitle} accessibilityRole="header">
                       Esercizi
