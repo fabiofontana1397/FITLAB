@@ -199,7 +199,7 @@ export default function ProgressScreen() {
       }>
 
       {tab === 'peso' ? (
-        <>
+        <View style={styles.pesoStack}>
       {/* design-new (orra): three pills on top — from the start, the last week, the goal — then the weight card with
           the current weight, the range selector and the weight as capsule bars. */}
       <View style={styles.orraPills}>
@@ -300,7 +300,7 @@ export default function ProgressScreen() {
         ) : null}
       </OrraPanel>
 
-        </>
+        </View>
       ) : null}
 
       {tab === 'misure' ? (
@@ -509,6 +509,8 @@ function WeightCapsules({ points }: { points: WeightPoint[] }) {
 }
 
 const styles = StyleSheet.create({
+  // Same rhythm as Home: 12 pt between pills, weight card and Registrazioni, so the boxes never touch.
+  pesoStack: { gap: 12, paddingTop: 4 },
   orraPills: { flexDirection: 'row', gap: 8 },
   orraWeightCard: { borderRadius: 26, padding: 16, gap: 14 },
   orraCaption: { fontSize: 13, lineHeight: 17 },
