@@ -15,11 +15,13 @@ import type { SaveOutcome } from '@/hooks/use-answers-editor';
 import { useTheme } from '@/hooks/use-theme';
 import { mealTimeline, summaryRows, type ProfileGroup, type SummaryRow } from '@/lib/questionnaire/profile-sections';
 import type { AnswerValue } from '@/store/onboarding-store';
+import type { OnboardingMode } from '@/lib/questionnaire/schema';
 
-export const MODE_LABEL: Record<'diet' | 'training' | 'both', string> = {
+export const MODE_LABEL: Record<OnboardingMode, string> = {
   diet: 'Piano alimentare',
   training: 'Programma di allenamento',
   both: 'Piano alimentare + allenamento',
+  none: 'Nessun piano',
 };
 
 export type QuestionnaireSheetProps = {
@@ -27,7 +29,7 @@ export type QuestionnaireSheetProps = {
   onClose: () => void;
   groups: ProfileGroup[];
   answers: Record<string, AnswerValue>;
-  mode: 'diet' | 'training' | 'both';
+  mode: OnboardingMode;
   onEdit: (group: ProfileGroup) => void;
   onRestart: () => void;
   saving: boolean;

@@ -43,7 +43,7 @@ export function useEnsurePlan(kind: 'diet' | 'training'): void {
     // one's generatePlans has already set isGenerating by the time the second effect runs.
     if (usePlanStore.getState().isGenerating) return;
     const mode = answers.mode as string | undefined;
-    if (mode === (kind === 'diet' ? 'training' : 'diet')) return; // this plan was never requested
+    if (mode === 'none' || mode === (kind === 'diet' ? 'training' : 'diet')) return; // this plan was never requested
     // safety engine: with a condition that needs a professional no diet is generated (nutrition/safety.ts)
     if (kind === 'diet' && supervisionReasons(buildUserContext(answers)).length > 0) return;
     const valid = kind === 'diet' ? isValidDietPlan(plan as never) : isValidTrainingPlan(plan as never);
@@ -53,7 +53,7 @@ export function useEnsurePlan(kind: 'diet' | 'training'): void {
     // Both plans come from the same engine run so the diet always matches the training. Only when the other
     // plan is healthy (or was never requested) is it left untouched.
     const otherKind = kind === 'diet' ? 'training' : 'diet';
-    const otherRequested = mode !== otherKind;
+    const otherRequested = mode !== otherKind && mode !== 'none';
     const otherValid = !otherRequested || (otherKind === 'diet' ? isValidDietPlan(otherPlan as never) : isValidTrainingPlan(otherPlan as never));
     void generatePlans(answers, { only: otherValid ? kind : undefined, skipAi: true, keepProgress: plan != null, currentWeightKg: weight > 0 ? weight : undefined });
   }, [plan, otherPlan, kind, hasSynced, planHydrated, onboardingHydrated, userHydrated, hasOnboarded, calorieTarget, isGenerating, answers, bodyEntries, generatePlans]);

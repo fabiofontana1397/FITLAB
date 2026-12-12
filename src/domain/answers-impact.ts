@@ -55,8 +55,10 @@ export function analyzeAnswersImpact({ prev, next, weightKg, existing }: ImpactI
   const after = withWeight(next);
   const calibration = existing.diet?.calibration ?? existing.training?.calibration;
   const targets = stableJson(initialTargets(before, calibration)) !== stableJson(initialTargets(after, calibration));
-  const hasDiet = after.mode !== 'training';
-  const hasTraining = after.mode !== 'diet';
+  // 'none' (no plan) reads as 'both' in the context: the raw answer says which plans were actually asked for.
+  const noPlan = next.mode === 'none';
+  const hasDiet = !noPlan && after.mode !== 'training';
+  const hasTraining = !noPlan && after.mode !== 'diet';
 
   const newGoal = prev.goal !== next.goal || parseNumericAnswer(prev.targetWeightKg) !== parseNumericAnswer(next.targetWeightKg);
   const missing = (hasDiet && !existing.diet) || (hasTraining && !existing.training);

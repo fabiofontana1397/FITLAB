@@ -35,7 +35,7 @@ import { initialTargets } from '@/domain/plan-engine';
 import { profileFromContext } from '@/domain/profile';
 import { buildUserContext, cleanAnswersForMode } from '@/domain/user-context';
 import { daysAgoISO } from '@/lib/mock/dates';
-import { buildFlow, flowProgress, resumeIndex } from '@/lib/questionnaire/flow';
+import { buildFlow, flowProgress, phaseSegments, resumeIndex } from '@/lib/questionnaire/flow';
 import { mediaIcon, screenSubtitle, screenTitle } from '@/lib/questionnaire/presentation';
 import {
   practicedActivities,
@@ -46,6 +46,8 @@ import {
 import { isAnswered } from '@/lib/questionnaire/step-questions';
 import { useBodyStore } from '@/store/body-store';
 import { useOnboardingStore, type AnswerValue } from '@/store/onboarding-store';
+import { useAppStore } from '@/store/app-store';
+import { playWelcome } from '@/components/motion/welcome-transition';
 import { usePlanStore } from '@/store/plan-store';
 import { useUserStore } from '@/store/user-store';
 import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
@@ -56,6 +58,7 @@ const MODE_OPTIONS = [
   { value: 'both', label: 'Dieta e allenamento' },
   { value: 'diet', label: 'Solo dieta' },
   { value: 'training', label: 'Solo allenamento' },
+  { value: 'none', label: 'Nessun piano' },
 ];
 
 /**
@@ -82,7 +85,7 @@ export default function OnboardingScreen() {
   const [mode, setMode] = useState<OnboardingMode | null>(() => {
     const saved = (answers.mode as OnboardingMode) ?? null;
     if (!add) return saved;
-    return saved == null || saved === add ? add : 'both';
+    return saved == null || saved === 'none' || saved === add ? add : 'both';
   });
   // Adding the diet: the sports and the week already answered are not asked again (fixed when the questionnaire opens,
   // so the screens don't shift while answering).
@@ -284,6 +287,16 @@ export default function OnboardingScreen() {
     const firstName = typeof answers.firstName === 'string' ? answers.firstName.trim() : '';
     if (firstName) useUserStore.setState({ name: firstName });
     finalizeOnboarding(profileFromContext(results.ctx, results.targets));
+    if (mode === 'none') {
+      // No plan: the profile (calories, goal) and straight into the app, to track meals and workouts.
+      resetStartingWeight(results.ctx.weightKg, daysAgoISO(0));
+      // Into the app with the FitLab transition, as at the end of the roadmap.
+      playWelcome(() => {
+        useAppStore.getState().completeOnboarding();
+        router.replace('/');
+      });
+      return;
+    }
     if (add) {
       // Adding one plan to an app already in use: the starting weight and the other plan stay as they are.
       void generatePlans(cleaned, { only: add });
@@ -313,6 +326,8 @@ export default function OnboardingScreen() {
     ) : (
       <OnboardingHeader
         progress={flowProgress(index, flow.length)}
+        // With a plan chosen the bar is in parts: Tu, then Dieta and/or Allenamento.
+        segments={mode && mode !== 'none' ? phaseSegments(flow, index) : undefined}
         onBack={goBack}
         onSkip={screen.kind === 'health' ? goNext : undefined}
       />
@@ -329,7 +344,7 @@ export default function OnboardingScreen() {
     if (screen.kind === 'summary') {
       return (
         <OnboardingFooter
-          label={submitting ? 'Un attimo…' : 'Conferma'}
+          label={submitting ? 'Un attimo…' : mode === 'none' ? 'Inizia a usare FitLab' : 'Conferma'}
           onPress={confirmProfile}
           disabled={!canContinue}
           note={blockingIssues.length > 0 ? blockingIssues[0].message : undefined}
@@ -355,8 +370,8 @@ export default function OnboardingScreen() {
         <ProfilePreparing
           steps={[
             'Fabbisogno calcolato',
-            ...(mode !== 'diet' ? ['Settimana di allenamento'] : []),
-            ...(mode !== 'training' ? ['Pasti e preferenze'] : []),
+            ...(mode === 'training' || mode === 'both' ? ['Settimana di allenamento'] : []),
+            ...(mode === 'diet' || mode === 'both' ? ['Pasti e preferenze'] : []),
             'Profilo pronto',
           ]}
           onDone={goNext}
@@ -409,7 +424,11 @@ export default function OnboardingScreen() {
           key={screen.question.id}
           screen={screen}
           answers={answers}
-          onChange={(value) => setAnswer(screen.question.id, value)}
+          onChange={(value) => {
+            setAnswer(screen.question.id, value);
+            // The plan's place stands for the old "which sports": the program is the gym's, at the gym or at home.
+            if (screen.question.id === 'trainingLocation') setAnswer('activitiesPracticed', ['gym']);
+          }}
         />
       )}
     </OnboardingShell>
@@ -483,7 +502,7 @@ function QuestionScreenBody({
         {media ? <QuestionMedia icon={media} /> : null}
         {question.id === 'dailySteps' ? <HealthSteps value={answers[question.id]} onChange={onChange} /> : null}
         {question.type === 'weekPlan' ? (
-          <WeekPlanner value={answers.weekPlan} activities={answers.activitiesPracticed} onChange={onChange} />
+          <WeekPlanner value={answers.weekPlan} activities={answers.activitiesPracticed} answers={answers} onChange={onChange} />
         ) : question.id === 'equipment' ? (
           <EquipmentPicker question={question} value={answers.equipment} onChange={onChange} />
         ) : (
@@ -519,7 +538,6 @@ function SummaryScreen({
   const week = parseWeekPlan(answers.weekPlan);
   const tr = useTr();
   const meals = Array.isArray(answers.mealsSelected) ? answers.mealsSelected.map((m) => tr(labelFor(findQuestion('mealsSelected'), m) ?? m)) : [];
-  const sports = activitiesPracticed.map((a) => tr(labelFor(findQuestion('activitiesPracticed'), a) ?? a));
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -582,7 +600,7 @@ function SummaryScreen({
         </Group>
       </FadeInView>
 
-      {mode !== 'training' ? (
+      {mode === 'diet' || mode === 'both' ? (
         <FadeInView delay={220}>
           <Group title="Alimentazione">
             <Row label="Pasti" value={meals.length ? `${meals.length} · ${meals.join(', ')}` : '–'} onPress={() => onEdit('mealsSelected')} />
@@ -597,10 +615,10 @@ function SummaryScreen({
         </FadeInView>
       ) : null}
 
-      {mode !== 'diet' ? (
+      {mode === 'training' || mode === 'both' ? (
         <FadeInView delay={300}>
           <Group title="Allenamento">
-            <Row label="Sport" value={sports.join(', ') || '–'} onPress={() => onEdit('activitiesPracticed')} />
+            <Row label="Dove" value={label('trainingLocation') ?? '–'} onPress={() => onEdit('trainingLocation')} />
             {answers.gymSkillLevel ? <Row label="Esperienza" value={label('gymSkillLevel') ?? '–'} onPress={() => onEdit('gymSkillLevel')} /> : null}
             {answers.gymSplitPreference ? <Row label="Scheda" value={label('gymSplitPreference') ?? '–'} onPress={() => onEdit('gymSplitPreference')} /> : null}
             {week ? (
@@ -622,7 +640,6 @@ function SummaryScreen({
                 </View>
               </Pressable>
             ) : null}
-            <Row label="Dove" value={label('trainingLocation') ?? '–'} onPress={() => onEdit('trainingLocation')} />
             <Row
               label="Limitazioni"
               value={answers.hasPain === 'yes' && answers.painDetails ? String(answers.painDetails) : 'Nessuna'}

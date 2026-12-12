@@ -41,7 +41,7 @@ const COPY = {
 /** The plan was never asked for in the questionnaire (a diet-only person has no training plan, and vice versa). */
 export function usePlanNeverRequested(kind: Kind): boolean {
   const mode = useOnboardingStore((s) => s.answers.mode);
-  return mode === (kind === 'training' ? 'diet' : 'training');
+  return mode === 'none' || mode === (kind === 'training' ? 'diet' : 'training');
 }
 
 /** "Piano creato da FitLab" when the plan needs questionnaire answers the person never gave, so it sends them to redo it. */
