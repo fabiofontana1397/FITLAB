@@ -4,7 +4,8 @@ import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { SheetScreen } from '@/components/ui/sheet-screen';
-import { Layout, OnBrand } from '@/constants/theme';
+import { Layout } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { formatKcal } from '@/lib/format-kcal';
@@ -54,6 +55,7 @@ export function MealPickerModal({ visible, date, onClose, onPick }: MealPickerMo
 
 function MealPickerForm({ date, onClose, onPick }: Omit<MealPickerModalProps, 'visible'>) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const entries = useNutritionStore((s) => s.entries);
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const profileTarget = useUserStore((s) => s.dailyCalorieTarget);
@@ -117,7 +119,8 @@ function MealPickerForm({ date, onClose, onPick }: Omit<MealPickerModalProps, 'v
 
           <View style={styles.list}>
             {slots.map((slot) => {
-              const color = mealSlotColor(theme, slot.id);
+              // Monochrome: black bars/buttons in light mode, white in dark mode.
+              const color = theme.text;
               const logged = sumMacros(entriesForSlot(entries, slot.id, date));
               const planned = plannedMeals.find((m) => m.slotId === slot.id);
               // What the plan prescribes for the meal, else the slot's usual share of the day.
@@ -160,8 +163,8 @@ function MealPickerForm({ date, onClose, onPick }: Omit<MealPickerModalProps, 'v
                       <View style={[styles.miniFill, { width: `${mealFraction * 100}%`, backgroundColor: color }]} />
                     </View>
                   </View>
-                  <View style={[styles.action, { backgroundColor: done ? withAlpha(color, 0.16) : theme.accent }]}>
-                    <Icon name="plus" size={18} color={done ? color : OnBrand.text} />
+                  <View style={[styles.action, { backgroundColor: done ? withAlpha(color, 0.1) : color }]}>
+                    <Icon name="plus" size={18} color={done ? color : scheme === 'dark' ? '#000000' : '#FFFFFF'} />
                   </View>
                 </Pressable>
               );
