@@ -114,18 +114,44 @@ function NextMealSquare({ meal, photo, date }: { meal: NonNullable<ReturnType<ty
     router.navigate({ pathname: '/plans', params: meal.hasRecipe ? { kind: 'diet', meal: meal.slot, date } : { kind: 'diet' } } as unknown as Href);
   };
   return (
-    <PressableScale onPress={open} scaleTo={0.97} style={styles.squareWrap} accessibilityRole="button" accessibilityLabel={`${meal.label}, ${when}: ${meal.name}. ${formatKcal(meal.kcal)} kcal`} testID="home-next-meal">
-      {/* design-new: "Prossimo pasto" with the meal and its time, the dish large, its name under it. */}
-      <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
-        <ThemedText style={styles.squareHeading} numberOfLines={1}>
-          {meal.when === 'domani' ? 'Domani' : 'Prossimo pasto'}
-        </ThemedText>
-        <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>{`${meal.label} · ${when}`}</MonoLabel>
-        <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={112} radius={56} /> : <DishPlaceholder size={96} radius={48} />}</View>
-        <ThemedText style={styles.squareTitle} numberOfLines={2}>
-          {meal.name}
-        </ThemedText>
-      </View>
+    <View style={styles.squareWrap}>
+      <PressableScale onPress={open} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`${meal.label}, ${when}: ${meal.name}`} testID="home-next-meal">
+        {/* design-new: "Prossimo pasto" with the meal and its time, the dish, its name under it. */}
+        <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+          <ThemedText style={styles.squareHeading} numberOfLines={1}>
+            {meal.when === 'domani' ? 'Domani' : 'Prossimo pasto'}
+          </ThemedText>
+          <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>{`${meal.label.length > 14 ? meal.label.split(' ')[0] : meal.label} · ${when}`}</MonoLabel>
+          <View style={styles.squarePhoto}>{photo ? <DishPhoto image={photo} size={84} radius={42} /> : <MealCircle />}</View>
+          <ThemedText style={styles.squareTitle} numberOfLines={2}>
+            {meal.name}
+          </ThemedText>
+        </View>
+      </PressableScale>
+      <SquareButton label={meal.hasRecipe ? 'Vedi ricetta' : 'Vedi piano'} onPress={open} />
+    </View>
+  );
+}
+
+/** No dish photo: the same black (white on the dark theme) circle as the workout square, with the cutlery. */
+function MealCircle() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.mealCircle, { backgroundColor: theme.text }]}>
+      <Icon name="utensils" size={28} color={theme.background} />
+    </View>
+  );
+}
+
+/** The orange button under a Home square. */
+function SquareButton({ label, onPress, mark = false }: { label: string; onPress: () => void; mark?: boolean }) {
+  const theme = useTheme();
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, { backgroundColor: theme.accent }]}>
+      {mark ? <BrandMark height={10} color={OnBrand.text} /> : null}
+      <ThemedText style={styles.createPillText} numberOfLines={1}>
+        {label}
+      </ThemedText>
     </PressableScale>
   );
 }
@@ -137,18 +163,23 @@ function CreateSquare() {
     router.navigate({ pathname: '/plans', params: { kind: 'diet', choose: '1' } } as unknown as Href);
   };
   return (
-    <PressableScale onPress={open} scaleTo={0.97} style={styles.squareWrap} accessibilityRole="button" accessibilityLabel="Piano nutrizionale: crea il tuo piano" testID="home-create-diet-plan">
-      <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
-        <MonoLabel style={{ fontSize: 9 }}>Prossimo pasto</MonoLabel>
-        <ThemedText style={[styles.squareTitle, { marginTop: 'auto' }]} numberOfLines={3}>
-          Il tuo piano nutrizionale
-        </ThemedText>
-        <View style={[styles.createPill, { backgroundColor: theme.accent }]}>
-          <BrandMark height={10} color={OnBrand.text} />
-          <ThemedText style={styles.createPillText}>Crea</ThemedText>
+    <View style={styles.squareWrap}>
+      <PressableScale onPress={open} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Piano nutrizionale: crea il tuo piano" testID="home-create-diet-plan">
+        <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+          <ThemedText style={styles.squareHeading} numberOfLines={1}>
+            Prossimo pasto
+          </ThemedText>
+          <MonoLabel style={{ fontSize: 9 }}>Nessun piano</MonoLabel>
+          <View style={styles.squarePhoto}>
+            <MealCircle />
+          </View>
+          <ThemedText style={styles.squareTitle} numberOfLines={1}>
+            Il tuo piano nutrizionale
+          </ThemedText>
         </View>
-      </View>
-    </PressableScale>
+      </PressableScale>
+      <SquareButton label="Crea piano" onPress={open} mark />
+    </View>
   );
 }
 
@@ -195,10 +226,13 @@ function CreateCard() {
 }
 
 const styles = StyleSheet.create({
-  squareWrap: { flex: 1 },
-  square: { minHeight: 210, borderRadius: 24, padding: 14, gap: 2 },
+  squareWrap: { flex: 1, gap: 8 },
+  // Same size as the Assunte / Bruciate cards above.
+  square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
+  squareButton: { height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   squareHead: { flexDirection: 'row', alignItems: 'center' },
   squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  mealCircle: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
   squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14 },

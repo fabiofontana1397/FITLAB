@@ -270,6 +270,22 @@ export default function HomeScreen() {
   const eatenTarget = calorieTarget > 0 ? calorieTarget : fullDay.total;
   const eatenLeft = Math.max(0, eatenTarget - eatenKcal);
   const eatenBadge = isFutureDay ? '—' : eatenKcal === 0 ? 'Da iniziare' : eatenKcal <= eatenTarget * 1.05 ? 'In linea' : 'Oltre';
+  const openWorkout = () =>
+    todayWorkout.kind === 'none'
+      ? router.navigate('/plans')
+      : todayWorkout.kind === 'rest'
+        ? router.navigate('/training')
+        : router.push({ pathname: '/workout-detail', params: { date: viewDate } });
+  const workoutButtonLabel =
+    todayWorkout.kind === 'workout'
+      ? todayWorkout.onStart
+        ? (todayWorkout.resumeLabel ? `Riprendi · ${todayWorkout.resumeLabel}` : 'Inizia allenamento')
+        : 'Vedi allenamento'
+      : todayWorkout.kind === 'cardio'
+        ? 'Vedi seduta'
+        : todayWorkout.kind === 'rest'
+          ? 'Vedi settimana'
+          : 'Crea piano';
   const burnBadge = todayWorkout.kind === 'workout' ? (viewWorkoutDone ? 'Fatto' : 'Attivo') : todayWorkout.kind === 'cardio' ? 'Cardio' : 'Riposo';
   const burnFoot =
     todayWorkout.kind === 'workout'
@@ -373,53 +389,41 @@ export default function HomeScreen() {
       {/* Next meal and today's session, side by side as two squares. */}
       <View style={styles.squaresRow}>
         <PlanTiles square />
-        <Pressable
-          style={{ flex: 1 }}
-          onPress={() =>
-            todayWorkout.kind === 'none'
-              ? router.navigate('/plans')
-              : todayWorkout.kind === 'rest'
-                ? router.navigate('/training')
-                : router.push({ pathname: '/workout-detail', params: { date: viewDate } })
-          }
-          accessibilityRole="button"
-          accessibilityLabel={todayWorkout.kind === 'workout' ? `Allenamento: ${todayWorkout.title}` : 'Allenamento'}>
-          <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
-            <ThemedText style={styles.squareHeading} numberOfLines={1}>
-              Allenamento
-            </ThemedText>
-            <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
-            <View style={styles.squareIconWrap}>
-              {/* Black on the light page, white on the black one, with the dumbbell in the opposite colour. */}
-              <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
-                <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={40} color={theme.background} />
+        <View style={styles.squareCol}>
+          <Pressable
+            onPress={openWorkout}
+            accessibilityRole="button"
+            accessibilityLabel={todayWorkout.kind === 'workout' ? `Allenamento: ${todayWorkout.title}` : 'Allenamento'}
+            style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}>
+            <View style={[styles.square, { backgroundColor: theme.backgroundElevated }]}>
+              <ThemedText style={styles.squareHeading} numberOfLines={1}>
+                Allenamento
+              </ThemedText>
+              <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
+              <View style={styles.squareIconWrap}>
+                {/* Black on the light page, white on the black one, with the glyph in the opposite colour. */}
+                <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
+                  <Icon name={todayWorkout.kind === 'rest' ? 'moon' : todayWorkout.kind === 'cardio' ? 'running' : 'dumbbellFill'} size={30} color={theme.background} />
+                </View>
               </View>
-            </View>
-            <ThemedText style={styles.squareTitle} numberOfLines={1}>
-              {todayWorkout.kind === 'workout' || todayWorkout.kind === 'cardio' ? todayWorkout.title : todayWorkout.kind === 'rest' ? 'Riposo' : 'Nessun piano'}
-            </ThemedText>
-            {todayWorkout.kind === 'workout' ? (
-              <>
+              <ThemedText style={styles.squareTitle} numberOfLines={1}>
+                {todayWorkout.kind === 'workout' || todayWorkout.kind === 'cardio' ? todayWorkout.title : todayWorkout.kind === 'rest' ? 'Riposo' : 'Nessun piano'}
+              </ThemedText>
+              {todayWorkout.kind === 'workout' ? (
                 <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={1}>
                   {todayWorkout.minutes} min · {todayWorkout.exercisesDone}/{todayWorkout.exercisesTotal} esercizi
                 </ThemedText>
-                {todayWorkout.onStart ? (
-                  <Pressable onPress={todayWorkout.onStart} accessibilityRole="button" accessibilityLabel={todayWorkout.resumeLabel ? 'Riprendi allenamento' : 'Inizia allenamento'} style={[styles.squareButton, { backgroundColor: theme.accent }]}>
-                    <ThemedText style={styles.startText}>{todayWorkout.resumeLabel ?? 'Inizia'}</ThemedText>
-                  </Pressable>
-                ) : (
-                  <View style={{ marginTop: 8 }}>
-                    <ThinBar progress={todayWorkout.exercisesTotal ? todayWorkout.exercisesDone / todayWorkout.exercisesTotal : 0} color={viewWorkoutDone ? theme.success : undefined} />
-                  </View>
-                )}
-              </>
-            ) : (
-              <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={2}>
-                {todayWorkout.kind === 'rest' ? 'Recupero: dormi bene e resta idratato' : todayWorkout.kind === 'cardio' ? 'Seduta cardio' : 'Crea il tuo piano'}
-              </ThemedText>
-            )}
-          </View>
-        </Pressable>
+              ) : null}
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={todayWorkout.kind === 'workout' && todayWorkout.onStart ? todayWorkout.onStart : openWorkout}
+            accessibilityRole="button"
+            accessibilityLabel={workoutButtonLabel}
+            style={({ pressed }) => [styles.squareButton, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
+            <ThemedText style={styles.startText} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
+          </Pressable>
+        </View>
       </View>
 
 
@@ -571,13 +575,15 @@ const styles = StyleSheet.create({
   capTrack: { width: '100%', maxWidth: 34, height: 96, borderRadius: 999, justifyContent: 'flex-end', overflow: 'hidden' },
   capFill: { width: '100%', borderRadius: 999 },
   squaresRow: { flexDirection: 'row', gap: 12 },
-  square: { minHeight: 210, borderRadius: 24, padding: 14, gap: 2 },
+  // Same size as the Assunte / Bruciate cards above.
+  squareCol: { flex: 1, gap: 8 },
+  square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
   squareHeading: { fontSize: 15, lineHeight: 19, fontWeight: '500' },
-  squareIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
+  squareIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  squareButton: { marginTop: 8, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  squareButton: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   datePillSub: { fontSize: 11, lineHeight: 14 },
