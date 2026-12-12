@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { WheelColumn, WheelSelectionBand } from '@/components/onboarding/wheel-column';
+import { WheelColumn, WheelSelectionBand, type WheelSize } from '@/components/onboarding/wheel-column';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,6 +18,8 @@ export type TimePickerProps = {
   accessibilityLabel: string;
   /** The line under the wheels; off where the picker opens inside a row (meal-times.tsx). */
   hint?: boolean;
+  /** 'compact': three rows instead of five, for the picker that opens inside a row, so the screen never scrolls. */
+  size?: WheelSize;
 };
 
 function split(time: string | undefined, fallback: string): [number, number] {
@@ -32,7 +34,7 @@ function split(time: string | undefined, fallback: string): [number, number] {
  * can emit is a valid HH:MM, and while the user hasn't touched them they
  * stay dimmed and unanswered rather than donating the placeholder as a reply.
  */
-export function TimePicker({ value, onChange, placeholder = '08:00', accessibilityLabel, hint = true }: TimePickerProps) {
+export function TimePicker({ value, onChange, placeholder = '08:00', accessibilityLabel, hint = true, size = 'regular' }: TimePickerProps) {
   const theme = useTheme();
   const unanswered = value == null || !TIME_REGEX.test(value);
   const [hour, minute] = split(value, placeholder);
@@ -42,16 +44,17 @@ export function TimePicker({ value, onChange, placeholder = '08:00', accessibili
   return (
     <View style={styles.root}>
       <View style={styles.wheels}>
-        <WheelSelectionBand />
+        <WheelSelectionBand size={size} />
         <WheelColumn
           labels={HOURS}
           index={hour}
           onIndexChange={(i) => emit(i, minute)}
           dimmed={unanswered}
           width={92}
+          size={size}
           accessibilityLabel={`${accessibilityLabel} — ore`}
         />
-        <ThemedText type="title" themeColor="textSecondary" style={styles.colon}>
+        <ThemedText type="title" themeColor="textSecondary" style={[styles.colon, size === 'compact' && { fontSize: 22, lineHeight: 28 }]}>
           :
         </ThemedText>
         <WheelColumn
@@ -60,6 +63,7 @@ export function TimePicker({ value, onChange, placeholder = '08:00', accessibili
           onIndexChange={(i) => emit(hour, i)}
           dimmed={unanswered}
           width={92}
+          size={size}
           accessibilityLabel={`${accessibilityLabel} — minuti`}
         />
       </View>
