@@ -5,7 +5,6 @@ import { ThemedText } from '@/components/themed-text';
 import { type IconName } from '@/components/ui/icon';
 import { IconCircle } from '@/components/orra/orra';
 import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 export type InsightTone = 'positive' | 'warning' | 'neutral';
 
@@ -16,18 +15,16 @@ export type InsightCardProps = {
   body: string;
 };
 
-export function InsightCard({ icon = 'sparkle', tone = 'neutral', headline, body }: InsightCardProps) {
-  const theme = useTheme();
-  const toneColor = tone === 'positive' ? theme.success : tone === 'warning' ? theme.warning : theme.accent;
+// `tone` is still accepted by callers but no longer drawn: the cards carry no coloured dot.
+export function InsightCard({ icon = 'sparkle', headline, body }: InsightCardProps) {
 
   return (
     <GlassSurface level="card" radius={Radius.large} style={styles.wrapper}>
-      {/* design-new (orra): no coloured edge — the icon sits in the black circle, the tone is a small dot by the title. */}
+      {/* design-new (orra): no coloured edge — the icon sits in the black circle, no coloured dot by the title. */}
       <View style={styles.body}>
         <IconCircle icon={icon} size={34} />
         <View style={styles.textCol}>
           <View style={styles.titleRow}>
-            <View style={[styles.toneDot, { backgroundColor: toneColor }]} />
             <ThemedText type="smallBold" style={{ flexShrink: 1 }}>{headline}</ThemedText>
           </View>
           <ThemedText type="caption" themeColor="textSecondary" style={styles.bodyText}>
@@ -62,7 +59,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  toneDot: { width: 6, height: 6, borderRadius: 3 },
   textCol: {
     flex: 1,
     gap: 2,
