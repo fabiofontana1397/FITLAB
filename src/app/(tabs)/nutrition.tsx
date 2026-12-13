@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { openPopup } from '@/lib/open-popup';
 import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
@@ -21,6 +21,7 @@ import { Layout } from '@/constants/theme';
 import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useIsSelectedTab } from '@/hooks/use-is-selected-tab';
+import { useOpenCountUp } from '@/hooks/use-open-count-up';
 import { useTheme } from '@/hooks/use-theme';
 import { daysAgoISO, isoMondayIndex } from '@/lib/mock/dates';
 import { inMealOrder } from '@/lib/planning/meal-slots';
@@ -57,57 +58,6 @@ const HERO_PADDING_TOP = 6;
 /** Italian thousands-separated magnitude ("2.254"), hand-rolled for the
  * same reason as Home's: toLocaleString(appLocale()) doesn't reliably group on
  * Hermes / minimal-ICU web builds. */
-const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
-
-/**
- * A number that counts up from 0 every time the page is opened (a real tab switch, not a sheet over it), with a
- * slow, soft landing; later changes (a meal added, another day) glide from the value shown. Off with Reduce Motion.
- */
-function useOpenCountUp(target: number, open: boolean, delayMs: number, durationMs = 1100) {
-  const reduceMotion = useReducedMotion();
-  const [value, setValue] = useState(reduceMotion ? target : 0);
-  const current = useRef(value);
-  const wasOpen = useRef(false);
-
-  useEffect(() => {
-    if (!open) {
-      wasOpen.current = false;
-      return;
-    }
-    const opening = !wasOpen.current;
-    wasOpen.current = true;
-    const set = (v: number) => {
-      current.current = v;
-      setValue(v);
-    };
-    if (reduceMotion) {
-      set(target);
-      return;
-    }
-    const from = opening ? 0 : current.current;
-    if (!opening && from === target) return;
-    set(from);
-    let frame = 0;
-    let start = 0;
-    const duration = opening ? durationMs : 520;
-    const tick = (now: number) => {
-      if (!start) start = now;
-      const t = Math.min((now - start) / duration, 1);
-      set(from + (target - from) * easeOutQuart(t));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    const timer = setTimeout(() => {
-      frame = requestAnimationFrame(tick);
-    }, opening ? delayMs : 0);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [target, open, reduceMotion, delayMs, durationMs]);
-
-  return value;
-}
-
 function formatKcal(n: number): string {
   return Math.round(Math.abs(n))
     .toString()
