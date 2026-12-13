@@ -39,7 +39,7 @@ const PAGES: GuidePage[] = [
   {
     id: 'fitlab',
     title: 'Come leggere il grafico di FitLab',
-    body: () => 'L’anello e le barre della Home, con i numeri dell’esempio.',
+    body: () => 'Il bilancio della Home, con i numeri dell’esempio.',
     skipBodyWhenCompact: true,
     chart: (day, play, compact, overflowPx) => <FitLabChartDemo day={day} play={play} compact={compact} overflowPx={overflowPx} />,
   },

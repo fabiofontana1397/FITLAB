@@ -9,7 +9,6 @@ import { EnergyDetailsPopup } from '@/components/home/energy-details-popup';
 import { goalBandCopy } from '@/components/home/goal-band-copy';
 import { GoalRing } from '@/components/home/goal-ring';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
-import { GrowBar } from '@/components/motion/animated-fill';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
@@ -18,6 +17,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { type TodayWorkout } from '@/components/home/today-tiles';
 import { PlanTiles } from '@/components/home/plan-tiles';
 import { WeekStrip, type WeekStripDay } from '@/components/home/week-strip';
+import { WeekCaps } from '@/components/home/week-caps';
 import { BalanceStrip } from '@/components/home/balance-strip';
 import { SquareDoneSwitch } from '@/components/home/square-done-switch';
 import { ArrowCircle, DashedBar, GradientCard, gradientStyle, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
@@ -211,7 +211,6 @@ export default function HomeScreen() {
     const tracked = d.hasHappened && (d.eatenKcal > 0 || d.estimatedExpenditureKcal > 0);
     return { date: d.date, isToday: d.isToday, balance: tracked ? d.eatenKcal - d.estimatedExpenditureKcal : null };
   });
-  const maxAbsBalance = Math.max(1, ...dayBalances.map((d) => (d.balance == null ? 0 : Math.abs(d.balance))));
   const trackedBalances = dayBalances.filter((d) => d.balance != null).map((d) => d.balance as number);
   const averageBalance = trackedBalances.length > 0 ? trackedBalances.reduce((a, b) => a + b, 0) / trackedBalances.length : 0;
   const monthLabel = (() => {
@@ -497,25 +496,7 @@ export default function HomeScreen() {
             / {formatSignedKcal(weeklyGoalKcal)} kcal
           </ThemedText>
         </View>
-        <View style={styles.capsRow}>
-          {dayBalances.map((d, i) => {
-            const tracked = d.balance != null;
-            const fill = tracked ? Math.max(0.12, Math.abs(d.balance as number) / maxAbsBalance) : 0;
-            return (
-              <View key={d.date} style={styles.capCol}>
-                <ThemedText style={[styles.capValue, { color: tracked ? theme.text : 'transparent' }]} numberOfLines={1}>
-                  {tracked ? formatSignedKcal(d.balance as number) : '·'}
-                </ThemedText>
-                <View style={[styles.capTrack, { backgroundColor: theme.backgroundElement }]}>
-                  <GrowBar height={Math.round(fill * 96)} delay={200 + i * 45} style={[styles.capFill, { backgroundColor: d.isToday ? theme.accent : theme.text }]} />
-                </View>
-                <MonoLabel style={{ fontSize: 9 }} color={d.isToday ? theme.text : theme.textSecondary}>
-                  {`${WEEKDAY_LABELS[i]}`}
-                </MonoLabel>
-              </View>
-            );
-          })}
-        </View>
+        <WeekCaps days={dayBalances.map((d, i) => ({ key: d.date, label: WEEKDAY_LABELS[i], balance: d.balance, accent: d.isToday }))} />
       </OrraPanel>
       </View>
 
@@ -636,11 +617,6 @@ const styles = StyleSheet.create({
   pillsRow: { flexDirection: 'row', gap: 8 },
   weekPanel: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
   weekFigure: { fontSize: 30, lineHeight: 34, fontWeight: '500', letterSpacing: -1 },
-  capsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  capCol: { flex: 1, alignItems: 'center', gap: 6 },
-  capValue: { fontSize: 9, lineHeight: 12 },
-  capTrack: { width: '100%', maxWidth: 34, height: 96, borderRadius: 999, justifyContent: 'flex-end', overflow: 'hidden' },
-  capFill: { width: '100%', borderRadius: 999 },
   squaresRow: { flexDirection: 'row', gap: 12 },
   // Same size as the Assunte / Bruciate cards above.
   squareCol: { flex: 1 },

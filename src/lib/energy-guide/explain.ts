@@ -8,7 +8,7 @@ import { formatKcal, formatSignedKcal } from '@/lib/format-kcal';
 /** Which colour a line's bullet takes (mapped to theme colours by the view). */
 export type ExplainTone = 'burned' | 'neutral' | 'goal' | 'surplus' | 'deficit';
 
-/** The descriptive lines under the ring and bars, rewritten from the example's current reading. */
+/** The descriptive lines under the strip, rewritten from the example's current reading. */
 export function explain(day: DemoDay): { key: string; text: string; tone: ExplainTone }[] {
   const { reading, balanceKcal, goalKcal } = day;
   const kcal = formatKcal(balanceKcal);
@@ -16,8 +16,8 @@ export function explain(day: DemoDay): { key: string; text: string; tone: Explai
     reading.status === 'even'
       ? 'al centro: assunte e consumate si equivalgono'
       : reading.status === 'deficit'
-        ? `a destra del centro: consumi ${kcal} kcal più di quante ne assumi`
-        : `a sinistra del centro: assumi ${kcal} kcal più di quante ne consumi`;
+        ? `a sinistra del centro: consumi ${kcal} kcal più di quante ne assumi`
+        : `a destra del centro: assumi ${kcal} kcal più di quante ne consumi`;
 
   const toGoal = goalKcal - balanceKcal;
   const goal = formatSignedKcal(goalKcal);
@@ -32,14 +32,9 @@ export function explain(day: DemoDay): { key: string; text: string; tone: Explai
   return [
     {
       key: 'ring',
-      text: `Le listarelle sono il bilancio: a destra il deficit, a sinistra il surplus. Quella ingrandita è ${side}.`,
+      text: `Le listarelle sono il bilancio: a sinistra il deficit, a destra il surplus. Quella ingrandita, con le kcal sopra, è ${side}.`,
       tone: 'neutral',
     },
     { key: 'goal', text: goalText, tone: 'goal' },
-    {
-      key: 'bars',
-      text: 'Sotto: arancione le assunte rispetto al piano; verde le bruciate, chiaro il metabolismo e scuro l’attività.',
-      tone: 'burned',
-    },
   ];
 }
