@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { MonoLabel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import type { WeightPoint } from '@/components/ui/goal-trend-chart';
+import { useIsSelectedTab } from '@/hooks/use-is-selected-tab';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { appLocale } from '@/lib/i18n/locale';
@@ -14,6 +15,8 @@ const BAR_W = 34;
 const GAP = 10;
 const STEP = BAR_W + GAP;
 const TRACK_H = 140;
+/** The lowest bar in view never drops below this share of the track, so it still reads as a bar. */
+const FLOOR = 0.28;
 
 type Unit = 'day' | 'week' | 'month';
 type Slot = { date: string; value: number | null };
@@ -50,9 +53,11 @@ function yearSlots(real: Slot[]): Slot[] {
 
 /**
  * The weight as capsule bars, one per weigh-in (Mese), per week (3M, 6M) or per month (Anno, all twelve months shown).
- * The row starts at the latest and scrolls back. Tapping a bar shows its weight inside the top of the bar; tapping it
- * again hides it. Under the bars, each one's day (or month), and a centred caption naming the month in view, which
- * follows the scroll.
+ * The row starts at the latest and scrolls back. Heights fit the bars in view: the highest one in view fills its
+ * capsule, the lowest sits at FLOOR, and they glide as the row scrolls. The latest weigh-in is always orange with its
+ * weight on top; tapping any bar shows (or hides) the weight of every bar. Each time Progressi comes into view the bars
+ * fill from the bottom up, the leftmost in view first, then on to the right. Under the bars, each one's day (or
+ * month), and a centred caption naming the month in view, which follows the scroll.
  */
 export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit }) {
   const theme = useTheme();
@@ -60,15 +65,16 @@ export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit
   const real: Slot[] = points.filter((p) => p.value != null).map((p) => ({ date: p.date, value: p.value }));
   const slots = unit === 'month' ? yearSlots(real) : real;
   const lastTracked = slots.reduce((acc, s, i) => (s.value != null ? i : acc), slots.length - 1);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const focused = useIsSelectedTab();
   const [frameW, setFrameW] = useState(0);
   const [scrollX, setScrollX] = useState(0);
 
-  // A new zoom (or a new weigh-in) starts again from the latest bar, with nothing selected.
+  // A new zoom (or a new weigh-in) starts again from the latest bar, labels hidden.
   const key = `${unit}-${real.length}-${real[real.length - 1]?.date ?? ''}`;
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the selection with the series
-    setSelected(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the labels with the series
+    setShowAll(false);
   }, [key]);
 
   // Open on the latest weigh-in; in the year view the latest tracked month sits at the right edge (later, empty
@@ -92,18 +98,23 @@ export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit
     );
   }
 
-  const values = real.map((p) => p.value as number);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
   const contentW = slots.length * BAR_W + (slots.length - 1) * GAP;
   const scrolls = frameW > 0 && contentW > frameW;
   const idle = theme.background === '#000000' ? '#48484A' : '#C7C7CC';
-  const onInk = theme.background === '#000000' ? '#000000' : '#FFFFFF';
 
   // The bar under the middle of the frame names the period in view.
   const leftPad = scrolls ? 0 : Math.max(0, frameW - contentW);
   const centre = Math.max(0, Math.min(slots.length - 1, Math.floor((scrollX + frameW / 2 - leftPad + GAP / 2) / STEP)));
   const period = frameW > 0 ? periodLabel(slots[centre].date, unit) : periodLabel(slots[slots.length - 1].date, unit);
+
+  // The bars in view (partly shown ones included): their weights set the scale.
+  const firstInView = frameW > 0 ? Math.max(0, Math.floor((scrollX - leftPad) / STEP)) : Math.max(0, slots.length - 7);
+  const lastInView = frameW > 0 ? Math.min(slots.length - 1, Math.floor((scrollX + frameW - leftPad - 1) / STEP)) : slots.length - 1;
+  const inView = slots.slice(firstInView, lastInView + 1).filter((p) => p.value != null).map((p) => p.value as number);
+  const scaleFrom = inView.length > 0 ? inView : real.map((p) => p.value as number);
+  const min = Math.min(...scaleFrom);
+  const max = Math.max(...scaleFrom);
+  const heightOf = (v: number) => (max > min ? FLOOR + Math.max(0, Math.min(1, (v - min) / (max - min))) * (1 - FLOOR) : 1);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrollX(e.nativeEvent.contentOffset.x);
 
@@ -125,17 +136,18 @@ export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit
           {slots.map((p, i) => (
             <Bar
               key={p.date}
-              index={slots.length - 1 - i}
+              order={Math.max(0, i - firstInView)}
+              focused={focused}
               value={p.value}
               label={barLabel(p.date, unit)}
-              height={p.value == null ? 0 : max > min ? 0.28 + ((p.value - min) / (max - min)) * 0.72 : 0.6}
-              selected={i === selected}
+              height={p.value == null ? 0 : heightOf(p.value)}
+              latest={i === lastTracked && p.value != null}
+              showValue={showAll || i === lastTracked}
               idle={idle}
-              onInk={onInk}
               onPress={() => {
                 if (p.value == null) return;
                 hapticSelection();
-                setSelected(i === selected ? null : i);
+                setShowAll((v) => !v);
               }}
             />
           ))}
@@ -149,41 +161,61 @@ export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit
 }
 
 function Bar({
-  index,
+  order,
+  focused,
   value,
   label,
   height,
-  selected,
+  latest,
+  showValue,
   idle,
-  onInk,
   onPress,
 }: {
-  index: number;
+  /** Position from the leftmost bar in view: the fill-in runs left to right. */
+  order: number;
+  focused: boolean;
   value: number | null;
   label: string;
   height: number;
-  selected: boolean;
+  latest: boolean;
+  showValue: boolean;
   idle: string;
-  onInk: string;
   onPress: () => void;
 }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const grow = useSharedValue(reduceMotion ? 1 : 0);
-  const on = useSharedValue(selected ? 1 : 0);
+  const h = useSharedValue(height);
+  const firstH = useRef(true);
 
+  // Every time Progressi comes into view the bars fill from the bottom, left to right, one after the other.
   useEffect(() => {
-    if (reduceMotion) return;
-    // The latest bars grow first, one after the other.
-    grow.set(withDelay(Math.min(index, 8) * 45, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) })));
-  }, [index, reduceMotion, grow]);
+    if (reduceMotion) {
+      grow.set(1);
+      return;
+    }
+    if (!focused) {
+      grow.set(0);
+      return;
+    }
+    grow.set(0);
+    grow.set(withDelay(120 + Math.min(order, 9) * 70, withTiming(1, { duration: 720, easing: Easing.out(Easing.cubic) })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- replays on focus only, not as the row scrolls
+  }, [focused, reduceMotion, grow]);
+  // The scale follows the bars in view: heights glide to the new fit.
   useEffect(() => {
-    on.set(reduceMotion ? (selected ? 1 : 0) : withSpring(selected ? 1 : 0, { damping: 14, stiffness: 220 }));
-  }, [selected, reduceMotion, on]);
+    if (firstH.current || reduceMotion) {
+      firstH.current = false;
+      h.set(height);
+      return;
+    }
+    h.set(withTiming(height, { duration: 280, easing: Easing.out(Easing.cubic) }));
+  }, [height, reduceMotion, h]);
 
-  const fillStyle = useAnimatedStyle(() => ({ height: TRACK_H * height * grow.get() }));
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + on.get() * 0.06 }] }));
+  const fillStyle = useAnimatedStyle(() => ({ height: TRACK_H * h.get() * grow.get() }));
   const tracked = value != null;
+  const fillColor = latest ? theme.accent : idle;
+  const textColor = latest ? theme.onAccent : theme.text;
 
   return (
     <Pressable
@@ -191,23 +223,23 @@ function Bar({
       disabled={!tracked}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled: !tracked }}
       accessibilityLabel={tracked ? `${label}: ${kg(value)} kg` : `${label}: nessuna pesata`}
+      accessibilityHint={tracked ? 'Mostra o nasconde il peso di tutte le barre' : undefined}
       style={styles.col}>
-      <Animated.View style={[styles.track, { backgroundColor: theme.backgroundElement }, liftStyle]}>
+      <View style={[styles.track, { backgroundColor: theme.backgroundElement }]}>
         {tracked ? (
-          <Animated.View style={[styles.fill, { backgroundColor: selected ? theme.text : idle }, fillStyle]}>
-            {selected ? (
+          <Animated.View style={[styles.fill, { backgroundColor: fillColor }, fillStyle]}>
+            {showValue ? (
               <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={styles.valueWrap}>
-                <ThemedText style={[styles.value, { color: onInk }]} numberOfLines={1}>
+                <ThemedText style={[styles.value, { color: textColor }]} numberOfLines={1}>
                   {kg(value)}
                 </ThemedText>
               </Animated.View>
             ) : null}
           </Animated.View>
         ) : null}
-      </Animated.View>
-      <MonoLabel style={{ fontSize: 9 }} color={selected ? theme.text : tracked ? theme.textSecondary : theme.textTertiary} numberOfLines={1}>
+      </View>
+      <MonoLabel style={{ fontSize: 9 }} color={latest ? theme.text : tracked ? theme.textSecondary : theme.textTertiary} numberOfLines={1}>
         {label}
       </MonoLabel>
     </Pressable>
