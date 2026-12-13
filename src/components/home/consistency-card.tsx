@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 
-import { useCountUp } from '@/components/energy-guide/use-play-value';
+import { useRevealShown } from '@/components/motion/reveal';
+import { useOpenCountUp } from '@/hooks/use-open-count-up';
 import { OrraPanel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { AppText } from '@/components/ui/app-text';
@@ -48,7 +49,9 @@ export function ConsistencyCard({
 }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const shown = useCountUp(percent, true, 250);
+  // Everything plays when the box is seen: scrolled to, or the page opened with it on screen.
+  const { shown: inView, round } = useRevealShown();
+  const shown = useOpenCountUp(percent, inView, 150, 1200);
   const [area, setArea] = useState<{ w: number; h: number } | null>(null);
   const up = deltaPoints != null && deltaPoints >= 0;
 
@@ -87,8 +90,8 @@ export function ConsistencyCard({
       </View>
 
       <View style={styles.gridArea} onLayout={onLayout}>
-        {area && cell > 0 ? (
-          <View style={styles.gridRow}>
+        {area && cell > 0 && round > 0 ? (
+          <View key={round} style={styles.gridRow}>
             <View style={{ width: LABEL_W, marginTop: MONTH_ROW, gap: GAP }}>
               {ROW_LABELS.map((l, r) => (
                 <AppText key={r} style={[styles.rowLabel, { height: cell, lineHeight: cell, color: theme.textSecondary }]}>

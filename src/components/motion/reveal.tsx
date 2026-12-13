@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { Dimensions, Platform, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   interpolate,
   makeMutable,
+  runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
@@ -215,11 +216,34 @@ export function useRevealedValue(target: number, delayMs = 0) {
   useAnimatedReaction(
     () => (reveal.value > 0.05 ? goal.value : null),
     (next, previous) => {
-      if (next == null || next === previous) return;
+      if (next == null) {
+        // The section left the screen (or the page was left): back to 0, so it grows again the next time it is seen.
+        if (previous != null) value.set(0);
+        return;
+      }
+      if (next === previous) return;
       // The first grow waits for its stagger slot; later updates move at once.
       value.set(withDelay(previous == null ? delayMs : 0, withTiming(next, TimingFill)));
     }
   );
 
   return value;
+}
+
+/**
+ * Whether the enclosing Reveal is on screen, and how many times it has come into view: for content that must play
+ * its entrance when it is first seen (scrolled to, or the page opened with it in view) rather than when it mounts.
+ * Outside any Reveal it counts as always shown.
+ */
+export function useRevealShown() {
+  const reveal = useRevealProgress();
+  const [state, setState] = useState(() => ({ shown: reveal.value > 0.05, round: reveal.value > 0.05 ? 1 : 0 }));
+  const update = (shown: boolean) => setState((s) => (s.shown === shown ? s : { shown, round: shown ? s.round + 1 : s.round }));
+  useAnimatedReaction(
+    () => reveal.value > 0.05,
+    (shown, previous) => {
+      if (shown !== previous) runOnJS(update)(shown);
+    }
+  );
+  return state;
 }

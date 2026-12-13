@@ -24,6 +24,7 @@ import { ArrowCircle, DashedBar, GradientCard, gradientStyle, IconCircle, MonoLa
 import { TabHeader } from '@/components/tab-header';
 import { useIsSelectedTab } from '@/hooks/use-is-selected-tab';
 import { useOpenCountUp } from '@/hooks/use-open-count-up';
+import { RevealCountText } from '@/components/motion/reveal-count';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { WorkoutSessionModal } from '@/components/training/workout-session-modal';
 import { InfoPopover } from '@/components/ui/info-popover';
@@ -337,7 +338,7 @@ export default function HomeScreen() {
           ? 'Giorno di riposo'
           : 'Metabolismo e attività';
   // Every time Home is opened its figures count up from 0, one after the other — the green and orange cards, then the
-  // macros, then the week — and their bars fill with them. Later changes glide from the figure shown.
+  // macros. The week and Costanza, further down, play when they are scrolled into view — and their bars fill with them. Later changes glide from the figure shown.
   const homeOpen = useIsSelectedTab();
   const shownEaten = useOpenCountUp(eatenKcal, homeOpen, 120, 1200);
   const shownEatenLeft = useOpenCountUp(eatenLeft, homeOpen, 120, 1200);
@@ -345,7 +346,6 @@ export default function HomeScreen() {
   const shownProtein = useOpenCountUp(todaysTotals.protein, homeOpen, 340);
   const shownCarbs = useOpenCountUp(todaysTotals.carbs, homeOpen, 420);
   const shownFats = useOpenCountUp(todaysTotals.fats, homeOpen, 500);
-  const shownWeekly = useOpenCountUp(weeklySoFarKcal, homeOpen, 560, 1200);
   const macroCols = [
     { key: 'protein' as const, label: 'Proteine', eaten: shownProtein, target: macroTargets.protein },
     { key: 'carbs' as const, label: 'Carbo', eaten: shownCarbs, target: macroTargets.carbs },
@@ -492,7 +492,7 @@ export default function HomeScreen() {
         right={<ArrowCircle label="Dettagli: come leggere il grafico della settimana" onPress={() => router.push('/weekly-guide' as Href)} />}
         style={styles.weekPanel}>
         <View style={styles.weekGoalRow}>
-          <ThemedText style={styles.weekFigure}>{formatSignedKcal(shownWeekly)}</ThemedText>
+          <RevealCountText style={styles.weekFigure} value={weeklySoFarKcal} format={formatSignedKcal} delay={150} />
           <ThemedText style={styles.weekGoalUnit} themeColor="textSecondary">
             / {formatSignedKcal(weeklyGoalKcal)} kcal
           </ThemedText>
