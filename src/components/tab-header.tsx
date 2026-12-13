@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { HeaderMenu } from '@/components/ui/header-menu';
 import { useTheme } from '@/hooks/use-theme';
 import { MonoLabel } from '@/components/orra/orra';
+import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
 
 /** Below this width everything on the line steps down so the title still fits. */
 const NARROW = 360;
@@ -26,6 +27,9 @@ export type TabHeaderProps = {
   onBack?: () => void;
   /** design-new: the page's scroll offset; when given, the big title folds away as the page scrolls. */
   collapseOn?: SharedValue<number>;
+  /** The scheme of the calendar and menu buttons alone, when the header sits on a surface of another scheme
+   * (Nutrizione: the title is white on the black hero, the buttons stay as on every other page). */
+  actionsScheme?: 'light' | 'dark';
 };
 
 /**
@@ -33,7 +37,7 @@ export type TabHeaderProps = {
  * page title (with an optional line under it) on the left; on the right the
  * calendar (when the page has one) and the menu (Profilo, Notifiche, Impostazioni).
  */
-export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack, collapseOn }: TabHeaderProps) {
+export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack, collapseOn, actionsScheme }: TabHeaderProps) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < NARROW;
   const size = narrow ? 36 : 40;
@@ -68,14 +72,9 @@ export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack
         <MonoLabel style={styles.crumb} color={theme.textSecondary}>
           {`/ ${breadcrumb ?? subtitle ?? title}`}
         </MonoLabel>
-        <View style={[styles.actions, narrow && styles.actionsNarrow]}>
-          {onCalendarPress ? (
-            <LiquidGlassButton onPress={onCalendarPress} hitSlop={8} scaleTo={0.9} accessibilityLabel="Apri calendario" size={size}>
-              <Icon name="calendar" size={iconSize} color={theme.text} />
-            </LiquidGlassButton>
-          ) : null}
-          <HeaderMenu size={size} />
-        </View>
+        <ColorSchemeOverride.Provider value={actionsScheme ?? null}>
+          <HeaderActions size={size} iconSize={iconSize} narrow={narrow} onCalendarPress={onCalendarPress} />
+        </ColorSchemeOverride.Provider>
       </View>
       <Animated.View style={[{ overflow: 'hidden' }, fold]}>
         <ThemedText style={[styles.title, narrow && styles.titleNarrow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -83,6 +82,21 @@ export function TabHeader({ title, subtitle, breadcrumb, onCalendarPress, onBack
           {tail ? <ThemedText style={[styles.title, narrow && styles.titleNarrow]} themeColor="textSecondary">{tail}</ThemedText> : null}
         </ThemedText>
       </Animated.View>
+    </View>
+  );
+}
+
+/** The calendar and the menu: their own component, so they read the colours of the scheme given around them. */
+function HeaderActions({ size, iconSize, narrow, onCalendarPress }: { size: number; iconSize: number; narrow: boolean; onCalendarPress?: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.actions, narrow && styles.actionsNarrow]}>
+      {onCalendarPress ? (
+        <LiquidGlassButton onPress={onCalendarPress} hitSlop={8} scaleTo={0.9} accessibilityLabel="Apri calendario" size={size}>
+          <Icon name="calendar" size={iconSize} color={theme.text} />
+        </LiquidGlassButton>
+      ) : null}
+      <HeaderMenu size={size} />
     </View>
   );
 }
