@@ -22,6 +22,8 @@ import { BalanceStrip } from '@/components/home/balance-strip';
 import { SquareDoneSwitch } from '@/components/home/square-done-switch';
 import { ArrowCircle, DashedBar, GradientCard, gradientStyle, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
 import { TabHeader } from '@/components/tab-header';
+import { useIsSelectedTab } from '@/hooks/use-is-selected-tab';
+import { useOpenCountUp } from '@/hooks/use-open-count-up';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { WorkoutSessionModal } from '@/components/training/workout-session-modal';
 import { InfoPopover } from '@/components/ui/info-popover';
@@ -334,10 +336,20 @@ export default function HomeScreen() {
         : todayWorkout.kind === 'rest'
           ? 'Giorno di riposo'
           : 'Metabolismo e attività';
+  // Every time Home is opened its figures count up from 0, one after the other — the green and orange cards, then the
+  // macros, then the week — and their bars fill with them. Later changes glide from the figure shown.
+  const homeOpen = useIsSelectedTab();
+  const shownEaten = useOpenCountUp(eatenKcal, homeOpen, 120, 1200);
+  const shownEatenLeft = useOpenCountUp(eatenLeft, homeOpen, 120, 1200);
+  const shownBurned = useOpenCountUp(burnedKcal, homeOpen, 200, 1200);
+  const shownProtein = useOpenCountUp(todaysTotals.protein, homeOpen, 340);
+  const shownCarbs = useOpenCountUp(todaysTotals.carbs, homeOpen, 420);
+  const shownFats = useOpenCountUp(todaysTotals.fats, homeOpen, 500);
+  const shownWeekly = useOpenCountUp(weeklySoFarKcal, homeOpen, 560, 1200);
   const macroCols = [
-    { key: 'protein' as const, label: 'Proteine', eaten: todaysTotals.protein, target: macroTargets.protein },
-    { key: 'carbs' as const, label: 'Carbo', eaten: todaysTotals.carbs, target: macroTargets.carbs },
-    { key: 'fats' as const, label: 'Grassi', eaten: todaysTotals.fats, target: macroTargets.fats },
+    { key: 'protein' as const, label: 'Proteine', eaten: shownProtein, target: macroTargets.protein },
+    { key: 'carbs' as const, label: 'Carbo', eaten: shownCarbs, target: macroTargets.carbs },
+    { key: 'fats' as const, label: 'Grassi', eaten: shownFats, target: macroTargets.fats },
   ];
 
   return (
@@ -371,19 +383,19 @@ export default function HomeScreen() {
             <OrraBadge label={eatenBadge} />
           </View>
           <ThemedText style={[orraText.cardFigure, styles.cardFigure]} numberOfLines={1} adjustsFontSizeToFit>
-            {isFutureDay ? '—' : formatKcal(eatenKcal)}
+            {isFutureDay ? '—' : formatKcal(shownEaten)}
           </ThemedText>
           <ThemedText style={orraText.cardSub}>/ {formatKcal(eatenTarget)} kcal</ThemedText>
           <View style={styles.cardFootRow}>
             <ThemedText style={[orraText.cardFoot, { flex: 1 }]} numberOfLines={1}>
-              {isFutureDay ? 'Giorno non iniziato' : `${formatKcal(eatenLeft)} kcal rimanenti`}
+              {isFutureDay ? 'Giorno non iniziato' : `${formatKcal(shownEatenLeft)} kcal rimanenti`}
             </ThemedText>
             <Pressable onPress={() => openPopup(() => setRegisterMealOpen(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Registra pasto" style={styles.cardPlus}>
               <Icon name="plus" size={16} color={Orra.eat.base} />
             </Pressable>
           </View>
           <View style={styles.cardTrack}>
-            <View style={[styles.cardFill, { width: `${Math.round(clamp01(isFutureDay ? 0 : eatenKcal / Math.max(1, eatenTarget)) * 100)}%` }]} />
+            <View style={[styles.cardFill, { width: `${Math.round(clamp01(isFutureDay ? 0 : shownEaten / Math.max(1, eatenTarget)) * 100)}%` }]} />
           </View>
         </GradientCard>
 
@@ -393,7 +405,7 @@ export default function HomeScreen() {
             <OrraBadge label={burnBadge} />
           </View>
           <ThemedText style={[orraText.cardFigure, styles.cardFigure]} numberOfLines={1} adjustsFontSizeToFit>
-            {isFutureDay ? '—' : formatKcal(burnedKcal)}
+            {isFutureDay ? '—' : formatKcal(shownBurned)}
           </ThemedText>
           <ThemedText style={orraText.cardSub}>kcal {viewDate === today ? 'oggi' : 'nel giorno'}</ThemedText>
           <View style={styles.cardFootRow}>
@@ -404,7 +416,7 @@ export default function HomeScreen() {
               <Icon name="plus" size={16} color={Orra.burn.base} />
             </Pressable>
           </View>
-          <DashedBar progress={isFutureDay ? 0 : burnedKcal / Math.max(1, fullDay.total)} segments={12} />
+          <DashedBar progress={isFutureDay ? 0 : shownBurned / Math.max(1, fullDay.total)} segments={12} />
         </GradientCard>
       </View>
 
@@ -480,7 +492,7 @@ export default function HomeScreen() {
         right={<ArrowCircle label="Dettagli: come leggere il grafico della settimana" onPress={() => router.push('/weekly-guide' as Href)} />}
         style={styles.weekPanel}>
         <View style={styles.weekGoalRow}>
-          <ThemedText style={styles.weekFigure}>{formatSignedKcal(weeklySoFarKcal)}</ThemedText>
+          <ThemedText style={styles.weekFigure}>{formatSignedKcal(shownWeekly)}</ThemedText>
           <ThemedText style={styles.weekGoalUnit} themeColor="textSecondary">
             / {formatSignedKcal(weeklyGoalKcal)} kcal
           </ThemedText>
@@ -638,7 +650,7 @@ const styles = StyleSheet.create({
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 40, overflow: 'hidden', borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
   squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
