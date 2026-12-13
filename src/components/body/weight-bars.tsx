@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
 import { MonoLabel } from '@/components/orra/orra';
@@ -56,7 +56,7 @@ function yearSlots(real: Slot[]): Slot[] {
  */
 export function WeightBars({ points, unit }: { points: WeightPoint[]; unit: Unit }) {
   const theme = useTheme();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const real: Slot[] = points.filter((p) => p.value != null).map((p) => ({ date: p.date, value: p.value }));
   const slots = unit === 'month' ? yearSlots(real) : real;
   const lastTracked = slots.reduce((acc, s, i) => (s.value != null ? i : acc), slots.length - 1);

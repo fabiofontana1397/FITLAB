@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { LayoutAnimation, Platform, Pressable, StyleSheet, type TextInput, UIManager, View, useColorScheme } from 'react-native';
+import { LayoutAnimation, Platform, Pressable, StyleSheet, type TextInput, UIManager, View, useColorScheme, type TextInputInstance } from 'react-native';
 
 import { AppTextInput } from '@/components/ui/app-text';
 
@@ -32,7 +32,7 @@ export function YesNoText({
 }) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const yes = has === 'yes';
 
   useEffect(() => {

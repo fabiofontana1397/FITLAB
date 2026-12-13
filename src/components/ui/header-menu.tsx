@@ -2,7 +2,7 @@ import { usePanelColor } from '@/hooks/use-panel-color';
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import Animated, { Easing, interpolate, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { LiquidGlassButton } from '@/components/glass/liquid-glass';
@@ -47,7 +47,7 @@ const ITEMS: Item[] = [
  */
 export function HeaderMenu({ size = 40 }: { size?: number }) {
   const theme = useTheme();
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<ViewInstance>(null);
   const { width: windowWidth } = useWindowDimensions();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [open, setOpen] = useState(false);

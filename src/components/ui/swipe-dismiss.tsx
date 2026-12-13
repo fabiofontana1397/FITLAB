@@ -1,6 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+
+/** The builder-API native gesture (`Gesture.Native()`): Gesture Handler 3 gave the plain `NativeGesture` name to its
+ * new hook API, which this file does not use. */
+type NativeGesture = ReturnType<typeof Gesture.Native>;
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { SheetGrabber } from '@/components/ui/sheet-grabber';
