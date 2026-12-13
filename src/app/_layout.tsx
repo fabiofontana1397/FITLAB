@@ -1,5 +1,7 @@
 import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } from 'expo-router';
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold } from '@expo-google-fonts/inter-tight';
@@ -198,6 +200,9 @@ export default function RootLayout() {
   return (
     // Needed by the gestures that run on the UI thread (the card decks in Ricette and Allenamento veloce).
     <GestureHandlerRootView style={{ flex: 1 }}>
+    {/* SDK 58: Expo Router no longer provides safe-area insets on web; this provider reads CSS env(safe-area-inset-*)
+        so the web app keeps clearing the Dynamic Island and home indicator. Native keeps the router's own provider. */}
+    <WebSafeArea>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Animated.View style={[{ flex: 1 }, launch.style]}>
       <AuthGate>
@@ -244,6 +249,12 @@ export default function RootLayout() {
       <WidgetSync />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />
     </ThemeProvider>
+    </WebSafeArea>
     </GestureHandlerRootView>
   );
+}
+
+function WebSafeArea({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return <SafeAreaProvider style={{ flex: 1 }}>{children}</SafeAreaProvider>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { GestureDetector } from 'react-native-gesture-handler';
 
@@ -85,7 +85,7 @@ function WeightEntryForm({
 
   const [index, setIndex] = useState(initialIndex);
   const [viewport, setViewport] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const placed = useRef(false);
   // The popup closes on a downward drag: a drag on the ruler must stay the ruler's, even if it drifts down a little.

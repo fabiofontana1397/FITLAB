@@ -1,4 +1,4 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
 import { LaunchBackground, PageBackground } from '@/constants/page-background';
@@ -64,9 +64,13 @@ body{position:fixed;inset:0;width:100%;overflow:hidden}
 `;
 
 export default function Root({ children }: PropsWithChildren) {
+  // SDK 58: the router hands the document its attributes and nodes (head tags, the app's scripts, hydration data);
+  // bodyNodes follow the children.
+  const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
-    <html lang="it">
+    <html lang="it" {...htmlAttributes}>
       <head>
+        {headNodes}
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         {/* viewport-fit=cover lets the page draw under the Dynamic Island and
@@ -91,7 +95,7 @@ export default function Root({ children }: PropsWithChildren) {
         <style id="page-background" dangerouslySetInnerHTML={{ __html: PAGE_BACKGROUND_CSS }} />
         <script dangerouslySetInnerHTML={{ __html: KEYBOARD_SCRIPT }} />
       </head>
-      <body>
+      <body {...bodyAttributes}>
         {/* The logo from the very first frame, before any JS has loaded: the Home Screen web app has no native
             splash. The whole opening is the CSS above (compositor-only, so it stays smooth while the app boots);
             LaunchOverlay (components/motion/launch-overlay.tsx) adds `out` when the app is ready and then removes
@@ -103,6 +107,7 @@ export default function Root({ children }: PropsWithChildren) {
           </picture>
         </div>
         {children}
+        {bodyNodes}
       </body>
     </html>
   );
