@@ -34,6 +34,8 @@ export function BalanceStrip({
   onPress,
   onGoalPress,
   accessibilityLabel,
+  play,
+  bare = false,
 }: {
   title: string;
   band: GoalBand;
@@ -41,12 +43,17 @@ export function BalanceStrip({
   value: string;
   goalText: string;
   inactive?: boolean;
-  onPress: () => void;
-  onGoalPress: () => void;
+  onPress?: () => void;
+  onGoalPress?: () => void;
   accessibilityLabel: string;
+  /** Drives the swell from outside (the guide's example page: it plays once the page is shown) instead of the tab focus. */
+  play?: boolean;
+  /** No panel of its own: for when it already sits inside a card. */
+  bare?: boolean;
 }) {
   const theme = useTheme();
-  const focused = useIsSelectedTab();
+  const selectedTab = useIsSelectedTab();
+  const focused = play ?? selectedTab;
   const reduceMotion = useReducedMotion();
   const [rowW, setRowW] = useState(0);
   const colors = goalStripColors(STRIPS, band, theme, inactive);
@@ -89,8 +96,8 @@ export function BalanceStrip({
   const chipColor = copy.tone === 'good' ? theme.success : copy.tone === 'warn' ? theme.accent : theme.textTertiary;
 
   return (
-    <View style={[styles.panel, { backgroundColor: theme.backgroundElevated }]}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.head}>
+    <View style={[styles.panel, bare ? styles.bare : { backgroundColor: theme.backgroundElevated }]}>
+      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={accessibilityLabel} style={styles.head}>
         <ThemedText style={styles.title} numberOfLines={1}>
           {title}
         </ThemedText>
@@ -102,7 +109,7 @@ export function BalanceStrip({
         </View>
       </Pressable>
 
-      <Pressable onPress={onPress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Pressable onPress={onPress} disabled={!onPress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {/* The balance, small, riding above the enlarged strip. */}
         <View style={styles.valueLane}>
           {rowW > 0 ? (
@@ -122,7 +129,7 @@ export function BalanceStrip({
 
       <View style={styles.labels}>
         <MonoLabel style={{ fontSize: 9 }}>Deficit</MonoLabel>
-        <Pressable onPress={onGoalPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Obiettivo ${goalText}`}>
+        <Pressable onPress={onGoalPress} disabled={!onGoalPress} hitSlop={8} accessibilityRole={onGoalPress ? 'button' : 'text'} accessibilityLabel={`Obiettivo ${goalText}`}>
           <MonoLabel style={{ fontSize: 9 }} color={theme.text}>
             {`Obiettivo ${goalText}`}
           </MonoLabel>
@@ -145,6 +152,7 @@ function Strip({ index, color, pos, strength, faded }: { index: number; color: s
 
 const styles = StyleSheet.create({
   panel: { borderRadius: 24, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, gap: 6 },
+  bare: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, height: 26 },
