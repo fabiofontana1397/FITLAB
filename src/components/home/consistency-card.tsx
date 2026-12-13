@@ -13,8 +13,8 @@ import { addDaysISO } from '@/lib/mock/dates';
 
 export type ConsistencyState = 'active' | 'idle' | 'open' | 'future';
 
-/** Monday first: only Monday, Wednesday and Friday are labelled, like a contributions grid. */
-const ROW_LABELS = ['L', '', 'M', '', 'V', '', ''];
+/** Monday first: every row carries its day's initial. */
+const ROW_LABELS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 const GAP = 3;
 const MAX_CELL = 18;
 const LABEL_W = 12;
