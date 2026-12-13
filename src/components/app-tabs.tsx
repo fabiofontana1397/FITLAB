@@ -6,8 +6,6 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
-  FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -17,7 +15,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringIconPop, SpringPressIn, SpringPressOut, TimingTap } from '@/constants/motion';
 import { hapticSelection } from '@/lib/haptics';
@@ -174,9 +171,9 @@ function TabButton({
     wasFocused.current = isFocused;
   }, [isFocused, focus, iconPop]);
 
-  // The active tab widens to make room for its label; animating the grow
+  // Icons only: the active tab widens a little, so its white pill reads as a slightly larger box; animating the grow
   // factor makes the neighbours slide over instead of jumping.
-  const buttonStyle = useAnimatedStyle(() => ({ flexGrow: 1 + focus.value * 1.1 }));
+  const buttonStyle = useAnimatedStyle(() => ({ flexGrow: 1 + focus.value * 0.4 }));
 
   const pillStyle = useAnimatedStyle(() => ({
     opacity: focus.value,
@@ -208,15 +205,8 @@ function TabButton({
       <Animated.View style={[styles.focusPill, { backgroundColor: Orra.pill }, pillStyle]} />
       <Animated.View style={[styles.tabContent, contentStyle]}>
         <Animated.View style={iconStyle}>
-          <Icon name={icon} size={isFocused ? 17 : 20} color={color} />
+          <Icon name={icon} size={20} color={color} />
         </Animated.View>
-        {isFocused ? (
-          <Animated.View entering={FadeIn.duration(220).delay(60)} exiting={FadeOut.duration(90)}>
-            <ThemedText type="smallBold" style={[styles.tabLabel, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {label}
-            </ThemedText>
-          </Animated.View>
-        ) : null}
       </Animated.View>
     </AnimatedPressable>
   );
@@ -267,16 +257,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  // A touch larger than the button (it stays inside the bar's 10 pt padding).
   focusPill: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
+    top: -3,
+    bottom: -3,
     left: 0,
     right: 0,
-    borderRadius: TAB_HEIGHT / 2,
+    borderRadius: TAB_HEIGHT / 2 + 3,
   },
-  tabLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
+
 });
