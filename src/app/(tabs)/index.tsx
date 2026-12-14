@@ -458,7 +458,7 @@ export default function HomeScreen() {
                 accessibilityLabel={workoutButtonLabel}
                 style={[styles.squareButton, gradientStyle('burn')]}>
                 <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
-                <Icon name="chevronRight" size={12} color="#FFFFFF" />
+                <Icon name="chevronRight" size={13} color="#FFFFFF" />
               </PressableScale>
             </View>
           </Pressable>
@@ -609,8 +609,8 @@ const styles = StyleSheet.create({
   squareIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
-  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
-  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  squareButton: { marginTop: 8, height: 40, overflow: 'hidden', borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   datePillSub: { fontSize: 11, lineHeight: 14 },
