@@ -21,6 +21,25 @@ type Raw = {
   source?: string | null;
   imageUrl?: string | null;
   image_url?: string | null;
+  // For the FitLab score: camelCase from the Edge Function, snake_case from the search_foods RPC (table columns).
+  fiber100?: number | string | null;
+  sugars100?: number | string | null;
+  satFat100?: number | string | null;
+  sat_fat100?: number | string | null;
+  salt100?: number | string | null;
+  fvl100?: number | string | null;
+  nutriscoreScore?: number | string | null;
+  nutriscore_score?: number | string | null;
+  nutriscoreGrade?: string | null;
+  nutriscore_grade?: string | null;
+  additives?: string[] | null;
+  organic?: boolean | null;
+};
+
+const optNum = (v: unknown): number | null => {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 };
 
 function toFood(r: Raw): FoodItem {
@@ -37,6 +56,15 @@ function toFood(r: Raw): FoodItem {
     barcode: r.barcode ?? null,
     imageUrl: r.imageUrl ?? r.image_url ?? null,
     source: r.source === 'fatsecret' ? 'fatsecret' : 'openfoodfacts',
+    fiber100: optNum(r.fiber100) ?? undefined,
+    sugars100: optNum(r.sugars100),
+    satFat100: optNum(r.satFat100 ?? r.sat_fat100),
+    salt100: optNum(r.salt100),
+    fvl100: optNum(r.fvl100),
+    nutriscoreScore: optNum(r.nutriscoreScore ?? r.nutriscore_score),
+    nutriscoreGrade: r.nutriscoreGrade ?? r.nutriscore_grade ?? null,
+    additives: r.additives ?? null,
+    organic: r.organic ?? null,
   };
 }
 

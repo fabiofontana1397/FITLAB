@@ -17,13 +17,15 @@ import { CORS_HEADERS, handlePreflight, jsonResponse } from '../_shared/cors.ts'
 import { createServiceRoleClient, createUserScopedClient, getAuthenticatedUser } from '../_shared/supabase-client.ts';
 
 const OFF = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,product_name_it,generic_name_it,brands,nutriments,serving_quantity,categories_tags,image_front_small_url,image_front_url';
+const FIELDS = 'code,product_name,product_name_it,generic_name_it,brands,nutriments,serving_quantity,categories_tags,image_front_small_url,image_front_url,nutriscore_score,nutriscore_grade,additives_tags,labels_tags';
 /** Products cached before photos were stored are fetched once more to pick up their picture. */
 const PHOTOS_SINCE = Date.parse('2026-11-15T12:00:00Z');
+/** …and those cached before the FitLab score, to pick up sugars, salt, Nutri-Score, additives and labels. */
+const SCORE_SINCE = Date.parse('2026-12-14T18:00:00Z');
 const DEFAULT_USER_AGENT = 'FitLab/1.0 (https://github.com/fabiofontana1397/FITLAB)';
 const SEARCH_TTL_MS = 30 * 24 * 3600 * 1000;
 const EMPTY_SEARCH_TTL_MS = 24 * 3600 * 1000;
-const COLUMNS = 'id, name, brand, category, kcal100, protein100, carbs100, fats100, default_portion_g, source, barcode, image_url, fetched_at';
+const COLUMNS = 'id, name, brand, category, kcal100, protein100, carbs100, fats100, default_portion_g, source, barcode, image_url, fetched_at, sugars100, sat_fat100, salt100, fiber100, fvl100, nutriscore_score, nutriscore_grade, additives, organic';
 
 type Body =
   | { action: 'search'; query: string; max?: number }
@@ -40,6 +42,10 @@ type OffProduct = {
   categories_tags?: string[];
   image_front_small_url?: string;
   image_front_url?: string;
+  nutriscore_score?: number | string;
+  nutriscore_grade?: string;
+  additives_tags?: string[];
+  labels_tags?: string[];
 };
 
 type Food = NonNullable<ReturnType<typeof normalise>>;
@@ -89,6 +95,13 @@ function normalise(p: OffProduct, fallbackCode?: string) {
   const brand = (p.brands ?? '').split(',')[0].trim();
   // The front-of-pack photo (small rendition first: it is shown as a thumbnail).
   const image = [p.image_front_small_url, p.image_front_url].find((u) => typeof u === 'string' && u.startsWith('https://'));
+  // For the FitLab score (app: lib/nutrition/food-score.ts).
+  const nonNeg = (v: unknown) => {
+    const x = num(v);
+    return x === null ? null : round1(Math.min(100, Math.max(0, x)));
+  };
+  const grade = String(p.nutriscore_grade ?? '').toLowerCase();
+  const nsScore = num(p.nutriscore_score);
   return {
     id: `off-${code}`,
     name: name.slice(0, 120),
@@ -102,6 +115,15 @@ function normalise(p: OffProduct, fallbackCode?: string) {
     source: 'openfoodfacts',
     barcode: code,
     imageUrl: image ?? null,
+    sugars100: nonNeg(n['sugars_100g']),
+    satFat100: nonNeg(n['saturated-fat_100g']),
+    salt100: nonNeg(n['salt_100g']),
+    fiber100: nonNeg(n['fiber_100g']),
+    fvl100: nonNeg(n['fruits-vegetables-nuts-estimate-from-ingredients_100g'] ?? n['fruits-vegetables-legumes-estimate-from-ingredients_100g']),
+    nutriscoreScore: nsScore === null ? null : Math.round(nsScore),
+    nutriscoreGrade: ['a', 'b', 'c', 'd', 'e'].includes(grade) ? grade : null,
+    additives: Array.isArray(p.additives_tags) ? p.additives_tags.filter((t) => typeof t === 'string').slice(0, 40) : null,
+    organic: Array.isArray(p.labels_tags) ? p.labels_tags.some((t) => t === 'en:organic' || t === 'en:eu-organic') : null,
   };
 }
 
@@ -123,6 +145,8 @@ const fromRow = (r: any) => ({
   id: r.id, name: r.name, brand: r.brand, category: r.category,
   kcal100: Number(r.kcal100), protein100: Number(r.protein100), carbs100: Number(r.carbs100), fats100: Number(r.fats100),
   defaultPortionG: Number(r.default_portion_g) || 100, source: r.source, barcode: r.barcode, imageUrl: r.image_url ?? null,
+  sugars100: r.sugars100, satFat100: r.sat_fat100, salt100: r.salt100, fiber100: r.fiber100, fvl100: r.fvl100,
+  nutriscoreScore: r.nutriscore_score, nutriscoreGrade: r.nutriscore_grade, additives: r.additives, organic: r.organic,
 });
 
 async function persist(foods: Food[]) {
@@ -133,6 +157,8 @@ async function persist(foods: Food[]) {
       id: f.id, name: f.name, brand: f.brand, category: f.category,
       kcal100: f.kcal100, protein100: f.protein100, carbs100: f.carbs100, fats100: f.fats100,
       default_portion_g: f.defaultPortionG, source: f.source, barcode: f.barcode, image_url: f.imageUrl, fetched_at: new Date().toISOString(),
+      sugars100: f.sugars100, sat_fat100: f.satFat100, salt100: f.salt100, fiber100: f.fiber100, fvl100: f.fvl100,
+      nutriscore_score: f.nutriscoreScore, nutriscore_grade: f.nutriscoreGrade, additives: f.additives, organic: f.organic,
     })),
     { onConflict: 'id' },
   );
@@ -181,7 +207,11 @@ async function barcode(raw: string) {
 
   const db = createServiceRoleClient();
   const { data: cached } = await db.from('food_items').select(COLUMNS).in('barcode', [code, code.padStart(13, '0')]).limit(1).maybeSingle();
-  const stale = cached && !cached.image_url && cached.source === 'openfoodfacts' && new Date(cached.fetched_at ?? 0).getTime() < PHOTOS_SINCE;
+  const fetchedAt = new Date(cached?.fetched_at ?? 0).getTime();
+  const stale =
+    cached &&
+    cached.source === 'openfoodfacts' &&
+    ((!cached.image_url && fetchedAt < PHOTOS_SINCE) || (cached.nutriscore_grade == null && cached.sugars100 == null && fetchedAt < SCORE_SINCE));
   if (cached && !stale) return { food: fromRow(cached) };
 
   const json = await offGet(`${OFF}/api/v2/product/${code}?fields=${FIELDS}&lc=it`);

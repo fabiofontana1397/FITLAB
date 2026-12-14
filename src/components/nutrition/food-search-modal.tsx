@@ -5,6 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { BarcodeScanner } from '@/components/nutrition/barcode-scanner';
+import { FoodScoreSheet, useScoreColor } from '@/components/nutrition/food-score-sheet';
 import { FoodThumb } from '@/components/nutrition/food-thumb';
 import { MonoLabel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
@@ -18,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { lookupBarcode, searchFoodDatabase, searchOnlineFoods } from '@/lib/api/food-search';
 import { hapticSelection, hapticSuccess, hapticToggle } from '@/lib/haptics';
 import { FOOD_DATABASE, findFood, searchFood, type FoodItem } from '@/lib/mock/food-database';
-import { foodScore, type FoodScoreLevel } from '@/lib/nutrition/food-score';
+import { foodScore } from '@/lib/nutrition/food-score';
 import { useFavoriteFoodsStore } from '@/store/favorite-foods-store';
 import { useNutritionStore, type MealSlot } from '@/store/nutrition-store';
 
@@ -640,12 +641,6 @@ function FoodRow({ food, favorite, onOpen, onToggleFavorite }: { food: FoodItem;
   );
 }
 
-/** The colour of a score level: green when it suits the diet, yellow in moderation, red to limit. */
-function useScoreColor(level: FoodScoreLevel): string {
-  const theme = useTheme();
-  return level === 'ottimo' || level === 'buono' ? theme.success : level === 'discreto' ? theme.brandYellow : theme.danger;
-}
-
 /** The FitLab score of a food in a list row: a dot and the number, before its calories. */
 function ScorePill({ food }: { food: FoodItem }) {
   const score = useMemo(() => foodScore(food), [food]);
@@ -660,75 +655,91 @@ function ScorePill({ food }: { food: FoodItem }) {
 
 /** The score on short screens: a dot, the number and the verdict on one line under the values per 100 g. */
 function ScoreLine({ food }: { food: FoodItem }) {
+  const theme = useTheme();
   const score = useMemo(() => foodScore(food), [food]);
   const color = useScoreColor(score.level);
+  const [open, setOpen] = useState(false);
   return (
-    <View style={styles.scoreLine} accessible accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}`}>
-      <View style={[styles.scorePillDot, { backgroundColor: color }]} />
-      <ThemedText style={styles.scorePillText}>{score.value}</ThemedText>
-      <ThemedText style={styles.scoreLineLabel} themeColor="textSecondary" numberOfLines={1}>
-        {score.label}
-      </ThemedText>
-    </View>
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        style={styles.scoreLine}
+        accessibilityRole="button"
+        accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}. Vedi perché`}>
+        <View style={[styles.scorePillDot, { backgroundColor: color }]} />
+        <ThemedText style={styles.scorePillText}>{score.value}</ThemedText>
+        <ThemedText style={styles.scoreLineLabel} themeColor="textSecondary" numberOfLines={1}>
+          {score.label}
+        </ThemedText>
+        <Icon name="chevronRight" size={14} color={theme.textTertiary} />
+      </Pressable>
+      <FoodScoreSheet score={score} visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
 /**
- * The FitLab score on a food's detail: how well it suits a diet, 0–100 (lib/nutrition/food-score.ts),
- * as a ring with the number, the verdict and at most two reasons.
+ * The FitLab score on a food's detail: how healthy it is, 0–100, like Yuka (lib/nutrition/food-score.ts),
+ * as a ring with the number, the verdict, the Nutri-Score letter and the main reason; tapped, it opens why (FoodScoreSheet).
  */
 function FoodScoreCard({ food }: { food: FoodItem }) {
   const theme = useTheme();
   const score = useMemo(() => foodScore(food), [food]);
   const color = useScoreColor(score.level);
+  const [open, setOpen] = useState(false);
   const r = (SCORE_RING - SCORE_STROKE) / 2;
   const circumference = 2 * Math.PI * r;
   return (
-    <FlatCard radius={20} style={styles.scoreCard}>
-      <View
-        style={styles.scoreRing}
-        accessible
-        accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}${score.reasons.length ? `: ${score.reasons.join(', ')}` : ''}`}>
-        <Svg width={SCORE_RING} height={SCORE_RING} style={StyleSheet.absoluteFill}>
-          <Circle cx={SCORE_RING / 2} cy={SCORE_RING / 2} r={r} stroke={theme.backgroundElement} strokeWidth={SCORE_STROKE} fill="none" />
-          <Circle
-            cx={SCORE_RING / 2}
-            cy={SCORE_RING / 2}
-            r={r}
-            stroke={color}
-            strokeWidth={SCORE_STROKE}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - score.value / 100)}
-            transform={`rotate(-90 ${SCORE_RING / 2} ${SCORE_RING / 2})`}
-          />
-        </Svg>
-        <ThemedText style={styles.scoreValue}>{score.value}</ThemedText>
-      </View>
-      <View style={styles.scoreText} importantForAccessibility="no-hide-descendants">
-        <MonoLabel>Score FitLab</MonoLabel>
-        <ThemedText style={styles.scoreLabel} numberOfLines={1}>
-          {score.label}
-        </ThemedText>
-        {score.reasons.length ? (
-          <View style={styles.scoreReasonsRow}>
-            {score.reasons.map((reason, i) => (
-              <View key={reason} style={styles.scoreReasonsRow}>
-                {i > 0 ? (
-                  <ThemedText style={styles.scoreReasons} themeColor="textTertiary">
-                    ·
-                  </ThemedText>
-                ) : null}
-                <ThemedText style={styles.scoreReasons} themeColor="textSecondary" numberOfLines={1}>
-                  {reason}
-                </ThemedText>
-              </View>
-            ))}
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}${score.reasons.length ? `: ${score.reasons.join(', ')}` : ''}. Vedi perché`}>
+        <FlatCard radius={20} style={styles.scoreCard}>
+          <View style={styles.scoreRing}>
+            <Svg width={SCORE_RING} height={SCORE_RING} style={StyleSheet.absoluteFill}>
+              <Circle cx={SCORE_RING / 2} cy={SCORE_RING / 2} r={r} stroke={theme.backgroundElement} strokeWidth={SCORE_STROKE} fill="none" />
+              <Circle
+                cx={SCORE_RING / 2}
+                cy={SCORE_RING / 2}
+                r={r}
+                stroke={color}
+                strokeWidth={SCORE_STROKE}
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={`${circumference} ${circumference}`}
+                strokeDashoffset={circumference * (1 - score.value / 100)}
+                transform={`rotate(-90 ${SCORE_RING / 2} ${SCORE_RING / 2})`}
+              />
+            </Svg>
+            <ThemedText style={styles.scoreValue}>{score.value}</ThemedText>
           </View>
-        ) : null}
-      </View>
-    </FlatCard>
+          <View style={styles.scoreText} importantForAccessibility="no-hide-descendants">
+            <MonoLabel>Score FitLab</MonoLabel>
+            <ThemedText style={styles.scoreLabel} numberOfLines={1}>
+              {score.label}
+            </ThemedText>
+            {/* The Nutri-Score letter, then the main reason. */}
+            <View style={styles.scoreReasonsRow}>
+              {[`Nutri-Score ${score.grade.toUpperCase()}`, ...score.reasons.slice(0, 1)].map((reason, i) => (
+                <View key={reason} style={styles.scoreReasonsRow}>
+                  {i > 0 ? (
+                    <ThemedText style={styles.scoreReasons} themeColor="textTertiary">
+                      ·
+                    </ThemedText>
+                  ) : null}
+                  <ThemedText style={styles.scoreReasons} themeColor="textSecondary" numberOfLines={1}>
+                    {reason}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          </View>
+          <Icon name="chevronRight" size={18} color={theme.textTertiary} />
+        </FlatCard>
+      </Pressable>
+      <FoodScoreSheet score={score} visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
