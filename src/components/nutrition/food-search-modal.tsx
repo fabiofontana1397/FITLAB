@@ -16,7 +16,7 @@ import { SheetScreen } from '@/components/ui/sheet-screen';
 import { HorizontalScrollDefaults, ListDefaults } from '@/constants/scroll';
 import { Layout } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { lookupBarcode, searchFoodDatabase, searchOnlineFoods } from '@/lib/api/food-search';
+import { instantSearchResults, lookupBarcode, rememberFood, searchFoodDatabase, searchOnlineFoods, warmUpFoodSearch } from '@/lib/api/food-search';
 import { hapticSelection, hapticSuccess, hapticToggle } from '@/lib/haptics';
 import { FOOD_DATABASE, findFood, searchFood, type FoodItem } from '@/lib/mock/food-database';
 import { foodScore } from '@/lib/nutrition/food-score';
@@ -27,7 +27,7 @@ const PAGE_PADDING = Layout.screenGutter;
 /** Shortest query sent to the server (packaged products); shorter ones only search the bundled catalogue. */
 const ONLINE_MIN_CHARS = 3;
 /** Pause in typing before the server is asked. */
-const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_DEBOUNCE_MS = 90;
 /** The browser's black focus ring around a text field: the field's own box is the affordance. */
 const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 /** How far the − and + buttons move the quantity. */
@@ -176,10 +176,16 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
   const trimmedQuery = query.trim();
 
   // One list: the packaged products in our database are searched as the person types.
+  // What is already known shows at once (the cached answer, or the products found for the
+  // word typed so far that still match), and the server's answer replaces it a moment later.
   // Failures (offline, signed out) just leave the bundled catalogue's results.
+  useEffect(() => {
+    warmUpFoodSearch();
+  }, []);
   useEffect(() => {
     const q = query.trim();
     if (q.length < ONLINE_MIN_CHARS) return;
+    if (instantSearchResults(q)?.exact) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       searchFoodDatabase(q)
@@ -218,9 +224,11 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
       const seen = new Set(local.map((f) => f.id));
       const q = query.trim();
       const extra: FoodItem[] = [];
-      for (const source of [remote, online]) {
-        if (!source || source.query !== q) continue;
-        for (const f of source.foods) {
+      // The database's answer for this query, or meanwhile what is already known for it (see instantSearchResults).
+      const fromDatabase = remote && remote.query === q ? remote.foods : (instantSearchResults(q)?.foods ?? []);
+      const fromOnline = online && online.query === q ? online.foods : [];
+      for (const foods of [fromDatabase, fromOnline]) {
+        for (const f of foods) {
           if (seen.has(f.id)) continue;
           seen.add(f.id);
           extra.push(f);
@@ -246,6 +254,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
 
   const openDetail = (food: FoodItem) => {
     hapticSelection();
+    rememberFood(food);
     setSelected(food);
     setGrams(String(food.defaultPortionG));
   };
