@@ -10,7 +10,7 @@ import { OrraMonthPath } from '@/components/plans/orra-month-path';
 import { PlanJourneySheet } from '@/components/plans/plan-journey-sheet';
 import { Reveal } from '@/components/motion/reveal';
 import { ColorSchemeOverride } from '@/hooks/color-scheme-override';
-import { ArrowCircle, MonoLabel } from '@/components/orra/orra';
+import { MonoLabel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { CheckinInfoPopup } from '@/components/training/checkin-info-popup';
 import { Collapsible } from '@/components/ui/collapsible';
@@ -207,8 +207,18 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
       <Reveal index={0}>
         {/* design-new (orra): the plan box is the dark panel, drawn in the dark scheme whatever the page's. */}
         <ColorSchemeOverride.Provider value="dark">
+        {/* The whole box opens the plan overview ("Il tuo piano", all the months); the controls inside keep their own taps. */}
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            setJourneyOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Panoramica del piano: tutti i mesi"
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
+        >
         <FlatCard radius={28} tint={panel} style={styles.box}>
-          {/* design-new (orra): mono kicker and the plan's name; on the right the month's PDF and the whole plan. */}
+          {/* design-new (orra): mono kicker and the plan's name; on the far right the month's PDF, in orange. */}
           <View style={styles.headRow}>
             <View style={styles.flex}>
               <MonoLabel style={{ fontSize: 9 }} color={Orra.inactiveOnDark}>Il tuo piano</MonoLabel>
@@ -222,19 +232,11 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Scarica il PDF del Mese ${selectedMonth}`}
-                style={({ pressed }) => [styles.orraRound, { backgroundColor: tileBg, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+                style={({ pressed }) => [styles.downloadBig, { backgroundColor: theme.accent, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
               >
-                <Icon name="download" size={15} color="#FFFFFF" />
+                <Icon name="download" size={19} color={OnBrand.text} />
               </Pressable>
             ) : null}
-            <ArrowCircle
-              light
-              label="Panoramica del piano: tutti i mesi"
-              onPress={() => {
-                hapticSelection();
-                setJourneyOpen(true);
-              }}
-            />
           </View>
 
           {/* The months as dots: the one picked in white, its four weeks as orange bars, the next months locked. */}
@@ -382,6 +384,7 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
           {notice}
 
         </FlatCard>
+        </Pressable>
         </ColorSchemeOverride.Provider>
         <View style={styles.weekOut}>
           {/* The week, under the box: the days as circles, then that day's meals or workouts. */}
@@ -526,7 +529,7 @@ function CustomPlanSummary({ kind, own, startedAt, now, onUpdate }: { kind: 'tra
 }
 
 const styles = StyleSheet.create({
-  orraRound: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#2A2A2C', alignItems: 'center', justifyContent: 'center' },
+  downloadBig: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   monthsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   monthDotCol: { alignItems: 'center', gap: 6, width: 40 },
   monthDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
