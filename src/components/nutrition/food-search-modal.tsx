@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 
 import { BarcodeScanner } from '@/components/nutrition/barcode-scanner';
 import { FoodThumb } from '@/components/nutrition/food-thumb';
+import { MonoLabel, gradientStyle } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { AppTextInput } from '@/components/ui/app-text';
 import { FlatCard } from '@/components/ui/flat-card';
@@ -298,11 +299,13 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
       { label: 'Carboidrati', value: `${fmt(selected.carbs100)} g` },
       { label: 'Grassi', value: `${fmt(selected.fats100)} g` },
     ];
-    const macros: { label: string; value: number; icon: IconName; color: string }[] = [
-      { label: 'Proteine', value: selected.protein100 * ratio, icon: 'protein', color: theme.success },
-      { label: 'Carboidrati', value: selected.carbs100 * ratio, icon: 'carbs', color: theme.brandGreen },
-      { label: 'Grassi', value: selected.fats100 * ratio, icon: 'fats', color: theme.brandYellow },
+    // The app's macro colours (as on Piani and Home); the bar splits by each macro's share of the calories.
+    const macros: { label: string; value: number; kcal: number; color: string }[] = [
+      { label: 'Proteine', value: selected.protein100 * ratio, kcal: selected.protein100 * ratio * 4, color: theme.accent },
+      { label: 'Carboidrati', value: selected.carbs100 * ratio, kcal: selected.carbs100 * ratio * 4, color: theme.brandGreen },
+      { label: 'Grassi', value: selected.fats100 * ratio, kcal: selected.fats100 * ratio * 9, color: theme.brandYellow },
     ];
+    const macroKcal = macros.reduce((sum, m) => sum + m.kcal, 0);
     const favorite = favoriteIds.includes(selected.id);
 
     return (
@@ -337,8 +340,8 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 disabled={!validGrams}
                 accessibilityRole="button"
                 accessibilityLabel={`Meno ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.successSoft }, !validGrams && styles.disabled]}>
-                <Icon name="minusSign" size={22} color={theme.success} />
+                style={[styles.stepButton, { backgroundColor: theme.text }, !validGrams && styles.disabled]}>
+                <Icon name="minusSign" size={22} color={theme.background} />
               </Pressable>
               <View style={styles.gramsWrap}>
                 <AppTextInput
@@ -355,33 +358,41 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 onPress={() => bump(GRAMS_STEP)}
                 accessibilityRole="button"
                 accessibilityLabel={`Più ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.successSoft }]}>
-                <Icon name="plus" size={22} color={theme.success} />
+                style={[styles.stepButton, { backgroundColor: theme.text }]}>
+                <Icon name="plus" size={22} color={theme.background} />
               </Pressable>
             </View>
           </FlatCard>
 
-          <View style={[styles.summary, { backgroundColor: theme.successSoft }]}>
-            <View style={styles.summaryKcal}>
-              <View style={styles.summaryLabelRow}>
-                <Icon name="flame" size={16} color={theme.success} />
-                <ThemedText style={styles.summaryLabel} themeColor="textSecondary">
-                  Calorie
-                </ThemedText>
+          {/* orra: the calories big in ink, the macros as one bar split by colour with name and grams under it. */}
+          <FlatCard radius={20} style={styles.summary}>
+            <View style={styles.summaryTop}>
+              <View>
+                <MonoLabel>Calorie</MonoLabel>
+                <View style={styles.summaryKcalRow}>
+                  <ThemedText style={styles.summaryKcalValue}>{Math.round(selected.kcal100 * ratio)}</ThemedText>
+                  <ThemedText style={styles.summaryKcalUnit} themeColor="textSecondary">kcal</ThemedText>
+                </View>
               </View>
-              <ThemedText style={[styles.summaryKcalValue, { color: theme.success }]}>{Math.round(selected.kcal100 * ratio)} kcal</ThemedText>
+              <MonoLabel style={styles.summaryGrams}>{`${validGrams ? fmt(gramsNum) : 0} g`}</MonoLabel>
             </View>
-            <View style={[styles.summaryRule, { backgroundColor: theme.borderStrong }]} />
-            {macros.map((macro) => (
-              <View key={macro.label} style={styles.summaryMacro}>
-                <Icon name={macro.icon} size={16} color={macro.color} />
-                <ThemedText style={styles.summaryMacroLabel} themeColor="textSecondary" numberOfLines={1}>
-                  {macro.label}
-                </ThemedText>
-                <ThemedText style={styles.summaryMacroValue}>{Math.round(macro.value)} g</ThemedText>
-              </View>
-            ))}
-          </View>
+            <View style={[styles.summaryBar, { backgroundColor: theme.backgroundElement }]}>
+              {macroKcal > 0
+                ? macros.map((m) => (m.kcal > 0 ? <View key={m.label} style={{ flex: m.kcal, backgroundColor: m.color }} /> : null))
+                : null}
+            </View>
+            <View style={styles.summaryMacros}>
+              {macros.map((macro) => (
+                <View key={macro.label} style={styles.summaryMacro} accessible accessibilityLabel={`${macro.label} ${Math.round(macro.value)} grammi`}>
+                  <View style={styles.summaryMacroLabelRow}>
+                    <View style={[styles.summaryDot, { backgroundColor: macro.color }]} />
+                    <MonoLabel numberOfLines={1}>{macro.label}</MonoLabel>
+                  </View>
+                  <ThemedText style={styles.summaryMacroValue}>{Math.round(macro.value)} g</ThemedText>
+                </View>
+              ))}
+            </View>
+          </FlatCard>
 
           <FlatCard radius={20} style={styles.valuesCard}>
             <ThemedText style={styles.cardTitle}>Valori per 100 g</ThemedText>
@@ -401,7 +412,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
             onPress={handleSave}
             disabled={!validGrams}
             accessibilityRole="button"
-            style={[styles.cta, { backgroundColor: theme.accent }, !validGrams && styles.disabled]}>
+            style={[styles.cta, gradientStyle('burn'), !validGrams && styles.disabled]}>
             <ThemedText style={[styles.ctaLabel, { color: theme.onAccent }]}>{editEntry ? 'Salva modifiche' : 'Aggiungi al pasto'}</ThemedText>
           </Pressable>
           {editEntry ? (
@@ -881,53 +892,64 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   summary: {
+    padding: 16,
+    gap: 12,
+  },
+  summaryTop: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    gap: 6,
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
-  summaryKcal: {
-    flex: 1.6,
-    paddingLeft: 4,
+  summaryKcalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     gap: 4,
+    marginTop: 2,
   },
-  summaryLabelRow: {
+  summaryKcalValue: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryKcalUnit: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  summaryGrams: {
+    marginBottom: 8,
+  },
+  summaryBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    gap: 3,
+  },
+  summaryMacros: {
+    flexDirection: 'row',
+  },
+  summaryMacro: {
+    flex: 1,
+    gap: 3,
+  },
+  summaryMacroLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
-  summaryLabel: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '500',
-  },
-  summaryKcalValue: {
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  summaryRule: {
-    width: StyleSheet.hairlineWidth,
-    alignSelf: 'stretch',
-    marginVertical: 2,
-  },
-  summaryMacro: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 3,
-  },
-  summaryMacroLabel: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '500',
+  summaryDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   summaryMacroValue: {
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '800',
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   valuesCard: {
     paddingHorizontal: 16,
