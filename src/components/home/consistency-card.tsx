@@ -10,7 +10,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Icon } from '@/components/ui/icon';
 import { MONO_FONT_FAMILY } from '@/constants/fonts';
 import { useTheme } from '@/hooks/use-theme';
-import { addDaysISO } from '@/lib/mock/dates';
+import { addDaysISO, isoMondayIndex } from '@/lib/mock/dates';
 
 export type ConsistencyState = 'active' | 'idle' | 'open' | 'future';
 
@@ -22,7 +22,7 @@ const LABEL_W = 12;
 const MONTH_ROW = 14;
 
 function mondayOf(date: string) {
-  const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
+  const dow = isoMondayIndex(date);
   return addDaysISO(date, -dow);
 }
 
