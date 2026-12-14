@@ -125,7 +125,8 @@ def normalise(row):
         'fvl100': per100('fruits-vegetables-nuts-estimate-from-ingredients_100g'),
         'nutriscore_score': None if ns is None else int(round(ns)),
         'nutriscore_grade': grade if grade in ('a', 'b', 'c', 'd', 'e') else None,
-        'additives': [clean(t) for t in additives] or None,
+        # Empty list = ingredients read and no additives (additives_n is 0); None = ingredients unknown.
+        'additives': [clean(t) for t in additives] or ([] if (row.get('additives_n') or '').strip() == '0' else None),
         'organic': 'en:organic' in labels or 'en:eu-organic' in labels,
     }
 
@@ -141,7 +142,7 @@ def read_products():
         wanted = ['code', 'product_name', 'brands', 'countries_tags', 'categories_tags', 'serving_quantity', 'energy-kcal_100g',
                   'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'image_small_url', 'image_url', 'unique_scans_n',
                   'sugars_100g', 'saturated-fat_100g', 'salt_100g', 'fiber_100g', 'fruits-vegetables-nuts-estimate-from-ingredients_100g',
-                  'nutriscore_score', 'nutriscore_grade', 'additives_tags', 'labels_tags']
+                  'nutriscore_score', 'nutriscore_grade', 'additives_tags', 'additives_n', 'labels_tags']
         index = {name: header.index(name) for name in wanted if name in header}
         missing = [name for name in wanted if name not in index]
         if missing:
