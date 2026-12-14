@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SpringIconPop, SpringPressIn, SpringPressOut, TimingTap } from '@/constants/motion';
 import { hapticSelection } from '@/lib/haptics';
-import { BottomTabInset, Layout, MaxContentWidth, Orra, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Layout, MaxContentWidth, Orra, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -44,8 +44,12 @@ const easeAt = (t: number) => t * t * (3 - 2 * t);
 /** How much of the page colour the wash reaches at the bar — less than 1, so content under the glass keeps its colour. */
 const WASH_MAX_ALPHA = 0.78;
 
-/** Height of one tab button; with the bar's 3 pt padding the whole bar is 58 pt. */
-const TAB_HEIGHT = 44;
+/** Height of one tab button: the white pill fills it exactly. */
+const TAB_HEIGHT = 50;
+/** The same gap on every side between the white pill and the edge of the black bar. */
+const BAR_INSET = 7;
+/** Concentric capsules: the bar's radius is the pill's plus the gap, so their curves run parallel. */
+const BAR_RADIUS = TAB_HEIGHT / 2 + BAR_INSET;
 
 // Tab focus: settles quickly with just a whisper of overshoot on the pill.
 const SpringTab: WithSpringConfig = { damping: 19, mass: 0.7, stiffness: 230 };
@@ -240,15 +244,14 @@ const styles = StyleSheet.create({
   },
   darkBar: {
     backgroundColor: Orra.panel,
-    borderRadius: Radius.xlarge,
+    borderRadius: BAR_RADIUS,
   },
   barRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+    padding: BAR_INSET,
   },
-  // 52 pt of button in 3 pt of padding makes a 58 pt bar.
+  // 50 pt of button in 7 pt of padding all round makes a 64 pt capsule bar.
   tabButton: {
     flexBasis: 0,
     height: TAB_HEIGHT,
@@ -260,14 +263,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  // A touch larger than the button (it stays inside the bar's 10 pt padding).
+  // Exactly the button: BAR_INSET from the bar's edge above, below and at either end.
   focusPill: {
     position: 'absolute',
-    top: -3,
-    bottom: -3,
+    top: 0,
+    bottom: 0,
     left: 0,
     right: 0,
-    borderRadius: TAB_HEIGHT / 2 + 3,
+    borderRadius: TAB_HEIGHT / 2,
   },
 
 });
