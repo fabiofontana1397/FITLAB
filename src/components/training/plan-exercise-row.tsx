@@ -95,13 +95,12 @@ export function PlanExerciseRow({
 
   if (orra) {
     // design-new (orra): the exercise card. Its number in the session (mono), the name and the muscle it works, a
-    // chevron; under them four columns — Serie, Rep, RIR, Recupero — read at a glance. The number turns orange once
+    // chevron; under them three even columns — Serie, Rep, Recupero — read at a glance (no RIR in the card). The number turns orange once
     // the exercise is done. The whole card opens the exercise's sheet.
     const split = exercise.reps.match(/^\s*(\d+)\s*[x×]\s*(.+)$/i);
     const specs = [
       { label: 'Serie', value: split ? split[1] : String(exercise.sets) },
       { label: 'Rep', value: split ? split[2].replace(/(\d)\s*x\s*(\d)/gi, '$1×$2') : exercise.reps },
-      { label: 'RIR', value: exercise.rir != null ? String(exercise.rir) : '–' },
       { label: 'Recupero', value: restLabel.replace(' min', '') },
     ];
     return (
@@ -214,12 +213,6 @@ export function PlanExerciseRow({
 
       <View style={styles.metaRow}>
         <MetaItem icon="repsHash" value={setsLabel} label="Serie x Rip." />
-        {exercise.rir != null ? (
-          <>
-            <View style={[styles.metaDivider, { backgroundColor: theme.border }]} />
-            <MetaItem icon="barChart" value={`RIR ${exercise.rir}`} label="In riserva" />
-          </>
-        ) : null}
         <View style={[styles.metaDivider, { backgroundColor: theme.border }]} />
         <MetaItem icon="hourglass" value={exercise.tempo} label="Tempo" />
         <View style={[styles.metaDivider, { backgroundColor: theme.border }]} />
