@@ -31,10 +31,10 @@ const SEARCH_DEBOUNCE_MS = 250;
 const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 /** How far the − and + buttons move the quantity. */
 const GRAMS_STEP = 10;
-/** Below this window height (iPhone SE, mini) the detail leaves out the values per 100 g so the page still fits without scrolling. */
-const ROOMY_MIN_HEIGHT = 760;
 /** The score ring on the detail. */
 const SCORE_RING = 54;
+/** Below this window height (iPhone SE, mini) the score moves next to the name as a small line, so the page still fits without scrolling. */
+const COMPACT_BELOW_HEIGHT = 720;
 const SCORE_STROKE = 5;
 /** Height of the fade under the chips. */
 const FADE_HEIGHT = 22;
@@ -129,11 +129,7 @@ export function FoodSearchModal({ visible, slot, date, editEntry, onClose, onSav
  */
 function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSearchModalProps, 'visible'>) {
   const theme = useTheme();
-  const roomy = useWindowDimensions().height >= ROOMY_MIN_HEIGHT;
-  // The detail is one page without scrolling; only when it cannot fit (a very small screen, large text) does it scroll.
-  const [detailHeight, setDetailHeight] = useState(0);
-  const [detailContentHeight, setDetailContentHeight] = useState(0);
-  const detailOverflows = detailHeight > 0 && detailContentHeight > detailHeight + 1;
+  const compact = useWindowDimensions().height < COMPACT_BELOW_HEIGHT;
   const entries = useNutritionStore((s) => s.entries);
   const addEntry = useNutritionStore((s) => s.addEntry);
   const updateEntry = useNutritionStore((s) => s.updateEntry);
@@ -306,11 +302,10 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
 
   // ── Step 2: the food's detail ────────────────────────────────────────────
   if (selected) {
-    const rows: { label: string; value: string }[] = [
-      { label: 'Kcal', value: `${Math.round(selected.kcal100)}` },
-      { label: 'Proteine', value: `${fmt(selected.protein100)} g` },
-      { label: 'Carboidrati', value: `${fmt(selected.carbs100)} g` },
-      { label: 'Grassi', value: `${fmt(selected.fats100)} g` },
+    const per100 = [
+      { key: 'P', value: selected.protein100, color: theme.accent },
+      { key: 'C', value: selected.carbs100, color: theme.brandGreen },
+      { key: 'G', value: selected.fats100, color: theme.brandYellow },
     ];
     // The app's macro colours (as on Piani and Home); the bar splits by each macro's share of the calories.
     const macros: { label: string; value: number; kcal: number; color: string }[] = [
@@ -335,30 +330,43 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
         </View>
 
         {/* One page without scrolling: the food, its score, the quantity, the calories and macros, the values per 100 g. */}
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.detailContent}
-          scrollEnabled={detailOverflows}
-          bounces={false}
-          showsVerticalScrollIndicator={false}
-          onLayout={(e) => setDetailHeight(e.nativeEvent.layout.height)}
-          onContentSizeChange={(_, h) => setDetailContentHeight(h)}>
+        <View style={[styles.detailContent, compact && styles.detailContentCompact]}>
           <View style={styles.hero}>
             <FoodThumb foodId={selected.id} variant="hero" />
             <View style={styles.heroText}>
               <ThemedText style={styles.detailName} numberOfLines={2} accessibilityRole="header">
                 {selected.name}
               </ThemedText>
-              <ThemedText style={styles.detailSub} themeColor="textTertiary">
-                {selected.brand ? `${selected.brand} · ` : ''}
-                {Math.round(selected.kcal100)} kcal / 100 g
-              </ThemedText>
+              {selected.brand ? (
+                <ThemedText style={styles.detailSub} themeColor="textTertiary" numberOfLines={1}>
+                  {selected.brand}
+                </ThemedText>
+              ) : null}
+              {/* The values per 100 g on one line under the name: kcal, then the three macros with their colours. */}
+              <View
+                style={styles.per100}
+                accessible
+                accessibilityLabel={`Ogni 100 grammi: ${Math.round(selected.kcal100)} kcal, proteine ${fmt(selected.protein100)} g, carboidrati ${fmt(selected.carbs100)} g, grassi ${fmt(selected.fats100)} g`}>
+                <MonoLabel>Per 100 g</MonoLabel>
+                <View style={styles.per100Row}>
+                  <ThemedText style={styles.per100Kcal}>{Math.round(selected.kcal100)} kcal</ThemedText>
+                  {per100.map((m) => (
+                    <View key={m.key} style={styles.per100Macro}>
+                      <View style={[styles.summaryDot, { backgroundColor: m.color }]} />
+                      <ThemedText style={styles.per100Value} themeColor="textSecondary">
+                        {m.key} {fmt(m.value)} g
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              {compact ? <ScoreLine food={selected} /> : null}
             </View>
           </View>
 
-          <FoodScoreCard food={selected} />
+          {compact ? null : <FoodScoreCard food={selected} />}
 
-          <FlatCard radius={20} style={styles.quantityCard}>
+          <FlatCard radius={20} style={[styles.quantityCard, compact && styles.quantityCardCompact]}>
             <ThemedText style={styles.cardTitle}>Quantità</ThemedText>
             <View style={styles.stepper}>
               <Pressable
@@ -366,7 +374,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 disabled={!validGrams}
                 accessibilityRole="button"
                 accessibilityLabel={`Meno ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.text }, !validGrams && styles.disabled]}>
+                style={[styles.stepButton, compact && styles.stepButtonCompact, { backgroundColor: theme.text }, !validGrams && styles.disabled]}>
                 <Icon name="minusSign" size={20} color={theme.background} />
               </Pressable>
               <View style={styles.gramsWrap}>
@@ -384,19 +392,19 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 onPress={() => bump(GRAMS_STEP)}
                 accessibilityRole="button"
                 accessibilityLabel={`Più ${GRAMS_STEP} grammi`}
-                style={[styles.stepButton, { backgroundColor: theme.text }]}>
+                style={[styles.stepButton, compact && styles.stepButtonCompact, { backgroundColor: theme.text }]}>
                 <Icon name="plus" size={20} color={theme.background} />
               </Pressable>
             </View>
           </FlatCard>
 
           {/* orra: the calories big in ink, the macros as one bar split by colour with name and grams under it. */}
-          <FlatCard radius={20} style={styles.summary}>
+          <FlatCard radius={20} style={[styles.summary, compact && styles.summaryCompact]}>
             <View style={styles.summaryTop}>
               <View>
                 <MonoLabel>Calorie</MonoLabel>
                 <View style={styles.summaryKcalRow}>
-                  <ThemedText style={styles.summaryKcalValue}>{Math.round(selected.kcal100 * ratio)}</ThemedText>
+                  <ThemedText style={[styles.summaryKcalValue, compact && styles.summaryKcalValueCompact]}>{Math.round(selected.kcal100 * ratio)}</ThemedText>
                   <ThemedText style={styles.summaryKcalUnit} themeColor="textSecondary">kcal</ThemedText>
                 </View>
               </View>
@@ -420,25 +428,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
             </View>
           </FlatCard>
 
-          {/* The values per 100 g on one line; left out on short screens (SE), where the page would not fit. */}
-          {roomy ? (
-            <FlatCard radius={20} style={styles.valuesCard}>
-              <MonoLabel>Valori per 100 g</MonoLabel>
-              <View style={styles.valuesRow}>
-                {rows.map((row) => (
-                  <View key={row.label} style={styles.valueCell} accessible accessibilityLabel={`${row.label} ${row.value} ogni 100 grammi`}>
-                    <ThemedText style={styles.valueLabel} themeColor="textSecondary" numberOfLines={1}>
-                      {row.label}
-                    </ThemedText>
-                    <ThemedText style={styles.valueText} numberOfLines={1}>
-                      {row.value}
-                    </ThemedText>
-                  </View>
-                ))}
-              </View>
-            </FlatCard>
-          ) : null}
-        </ScrollView>
+        </View>
 
         <View style={styles.footer}>
           <Pressable
@@ -664,6 +654,21 @@ function ScorePill({ food }: { food: FoodItem }) {
     <View style={styles.scorePill} accessible accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}`}>
       <View style={[styles.scorePillDot, { backgroundColor: color }]} />
       <ThemedText style={styles.scorePillText}>{score.value}</ThemedText>
+    </View>
+  );
+}
+
+/** The score on short screens: a dot, the number and the verdict on one line under the values per 100 g. */
+function ScoreLine({ food }: { food: FoodItem }) {
+  const score = useMemo(() => foodScore(food), [food]);
+  const color = useScoreColor(score.level);
+  return (
+    <View style={styles.scoreLine} accessible accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}`}>
+      <View style={[styles.scorePillDot, { backgroundColor: color }]} />
+      <ThemedText style={styles.scorePillText}>{score.value}</ThemedText>
+      <ThemedText style={styles.scoreLineLabel} themeColor="textSecondary" numberOfLines={1}>
+        {score.label}
+      </ThemedText>
     </View>
   );
 }
@@ -944,10 +949,29 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   detailContent: {
-    flexGrow: 1,
+    flex: 1,
     paddingHorizontal: PAGE_PADDING,
-    paddingTop: 4,
-    gap: 12,
+    gap: 10,
+  },
+  // Short screens (SE, mini): the same page, tighter.
+  detailContentCompact: {
+    gap: 8,
+  },
+  quantityCardCompact: {
+    paddingVertical: 6,
+  },
+  stepButtonCompact: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  summaryCompact: {
+    paddingVertical: 10,
+    gap: 8,
+  },
+  summaryKcalValueCompact: {
+    fontSize: 26,
+    lineHeight: 31,
   },
   hero: {
     flexDirection: 'row',
@@ -960,10 +984,37 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   detailName: {
-    fontSize: 24,
-    lineHeight: 29,
+    fontSize: 22,
+    lineHeight: 27,
     fontWeight: '800',
     letterSpacing: -0.4,
+  },
+  per100: {
+    marginTop: 4,
+    gap: 2,
+  },
+  per100Row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 10,
+  },
+  per100Kcal: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  per100Macro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  per100Value: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   detailSub: {
     fontSize: 15,
@@ -1008,6 +1059,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 17,
     fontWeight: '500',
+  },
+  scoreLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  scoreLineLabel: {
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   scorePill: {
     flexDirection: 'row',
@@ -1130,29 +1193,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
     fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  valuesCard: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  valuesRow: {
-    flexDirection: 'row',
-  },
-  valueCell: {
-    flex: 1,
-    gap: 1,
-  },
-  valueLabel: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '500',
-  },
-  valueText: {
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   footer: {
