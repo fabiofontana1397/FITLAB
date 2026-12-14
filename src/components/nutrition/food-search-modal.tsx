@@ -640,10 +640,10 @@ function FoodRow({ food, favorite, onOpen, onToggleFavorite }: { food: FoodItem;
   );
 }
 
-/** The colour of a score level: green when it suits the diet, yellow in moderation, red to limit. */
+/** The colour of a score level, as Yuka's: dark green, green, yellow, red (no orange: in FitLab orange is for buttons). */
 function useScoreColor(level: FoodScoreLevel): string {
   const theme = useTheme();
-  return level === 'ottimo' || level === 'buono' ? theme.success : level === 'discreto' ? theme.brandYellow : theme.danger;
+  return level === 'eccellente' ? theme.success : level === 'buono' ? theme.brandGreen : level === 'mediocre' ? theme.brandYellow : theme.danger;
 }
 
 /** The FitLab score of a food in a list row: a dot and the number, before its calories. */
@@ -674,8 +674,8 @@ function ScoreLine({ food }: { food: FoodItem }) {
 }
 
 /**
- * The FitLab score on a food's detail: how well it suits a diet, 0–100 (lib/nutrition/food-score.ts),
- * as a ring with the number, the verdict and at most two reasons.
+ * The FitLab score on a food's detail: how healthy it is, 0–100, like Yuka (lib/nutrition/food-score.ts),
+ * as a ring with the number, the verdict, the Nutri-Score letter and the main reason.
  */
 function FoodScoreCard({ food }: { food: FoodItem }) {
   const theme = useTheme();
@@ -711,9 +711,10 @@ function FoodScoreCard({ food }: { food: FoodItem }) {
         <ThemedText style={styles.scoreLabel} numberOfLines={1}>
           {score.label}
         </ThemedText>
-        {score.reasons.length ? (
+        {/* The Nutri-Score letter, then the main reason. */}
+        {score.reasons.length || score.grade ? (
           <View style={styles.scoreReasonsRow}>
-            {score.reasons.map((reason, i) => (
+            {[`Nutri-Score ${score.grade.toUpperCase()}`, ...score.reasons.slice(0, 1)].map((reason, i) => (
               <View key={reason} style={styles.scoreReasonsRow}>
                 {i > 0 ? (
                   <ThemedText style={styles.scoreReasons} themeColor="textTertiary">

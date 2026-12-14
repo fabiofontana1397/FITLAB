@@ -94,6 +94,16 @@ def normalise(row):
     serving = num(row.get('serving_quantity'))
     image = next((u for u in (row.get('image_small_url'), row.get('image_url')) if u and u.startswith('https://') and u.isprintable() and ' ' not in u), None)
     brand = clean((row.get('brands') or '').split(',')[0])
+
+    # For the FitLab score (app: lib/nutrition/food-score.ts).
+    def per100(key):
+        v = num(row.get(key))
+        return None if v is None else round(min(100, max(0, v)), 1)
+
+    grade = (row.get('nutriscore_grade') or '').strip().lower()
+    ns = num(row.get('nutriscore_score'))
+    additives = [t for t in (row.get('additives_tags') or '').split(',') if t.strip()][:40]
+    labels = (row.get('labels_tags') or '').split(',')
     return {
         'id': f'off-{code}',
         'name': name[:120],
@@ -108,6 +118,15 @@ def normalise(row):
         'barcode': code,
         'image_url': image,
         'popularity': int(num(row.get('unique_scans_n')) or 0),
+        'sugars100': per100('sugars_100g'),
+        'sat_fat100': per100('saturated-fat_100g'),
+        'salt100': per100('salt_100g'),
+        'fiber100': per100('fiber_100g'),
+        'fvl100': per100('fruits-vegetables-nuts-estimate-from-ingredients_100g'),
+        'nutriscore_score': None if ns is None else int(round(ns)),
+        'nutriscore_grade': grade if grade in ('a', 'b', 'c', 'd', 'e') else None,
+        'additives': [clean(t) for t in additives] or None,
+        'organic': 'en:organic' in labels or 'en:eu-organic' in labels,
     }
 
 
@@ -120,7 +139,9 @@ def read_products():
         reader = csv.reader(text, delimiter='\t', quoting=csv.QUOTE_NONE)
         header = next(reader)
         wanted = ['code', 'product_name', 'brands', 'countries_tags', 'categories_tags', 'serving_quantity', 'energy-kcal_100g',
-                  'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'image_small_url', 'image_url', 'unique_scans_n']
+                  'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'image_small_url', 'image_url', 'unique_scans_n',
+                  'sugars_100g', 'saturated-fat_100g', 'salt_100g', 'fiber_100g', 'fruits-vegetables-nuts-estimate-from-ingredients_100g',
+                  'nutriscore_score', 'nutriscore_grade', 'additives_tags', 'labels_tags']
         index = {name: header.index(name) for name in wanted if name in header}
         missing = [name for name in wanted if name not in index]
         if missing:
