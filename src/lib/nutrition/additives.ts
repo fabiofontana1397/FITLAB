@@ -38,3 +38,31 @@ export function additiveRisk(tag: string): AdditiveRisk {
   const code = additiveCode(tag);
   return RISK.get(code) ?? RISK.get(code.replace(/(\d)[a-z]+$/, '$1')) ?? 'none';
 }
+
+/** Italian names of the additives most often found, for the score's explanation. Others show their E number only. */
+const NAMES: Record<string, string> = {
+  e100: 'Curcumina', e101: 'Riboflavina', e120: 'Cocciniglia', e140: 'Clorofille', e141: 'Complessi rameici delle clorofille',
+  e102: 'Tartrazina', e104: 'Giallo di chinolina', e110: 'Giallo tramonto', e122: 'Azorubina', e124: 'Ponceau 4R', e129: 'Rosso allura',
+  e133: 'Blu brillante', e150a: 'Caramello semplice', e150c: 'Caramello ammoniacale', e150d: 'Caramello solfito-ammoniacale',
+  e160a: 'Caroteni', e160b: 'Annatto', e160c: 'Estratto di paprica', e162: 'Rosso di barbabietola', e163: 'Antociani', e171: 'Biossido di titanio',
+  e200: 'Acido sorbico', e202: 'Sorbato di potassio', e211: 'Benzoato di sodio', e220: 'Anidride solforosa', e223: 'Metabisolfito di sodio',
+  e224: 'Metabisolfito di potassio', e250: 'Nitrito di sodio', e251: 'Nitrato di sodio', e252: 'Nitrato di potassio',
+  e260: 'Acido acetico', e270: 'Acido lattico', e290: 'Anidride carbonica', e296: 'Acido malico', e300: 'Acido ascorbico',
+  e301: 'Ascorbato di sodio', e306: 'Tocoferoli', e316: 'Eritorbato di sodio', e320: 'BHA', e321: 'BHT', e322: 'Lecitine',
+  e330: 'Acido citrico', e331: 'Citrati di sodio', e334: 'Acido tartarico', e338: 'Acido fosforico', e339: 'Fosfati di sodio',
+  e340: 'Fosfati di potassio', e341: 'Fosfati di calcio', e385: 'EDTA', e401: 'Alginato di sodio', e406: 'Agar-agar', e407: 'Carragenina',
+  e410: 'Farina di semi di carrube', e412: 'Gomma di guar', e414: 'Gomma arabica', e415: 'Gomma di xantano', e418: 'Gomma di gellano',
+  e420: 'Sorbitolo', e422: 'Glicerolo', e433: 'Polisorbato 80', e440: 'Pectine', e450: 'Difosfati', e451: 'Trifosfati', e452: 'Polifosfati',
+  e460: 'Cellulosa', e466: 'Carbossimetilcellulosa', e471: 'Mono- e digliceridi degli acidi grassi', e472e: 'Esteri dei mono- e digliceridi',
+  e500: 'Carbonati di sodio', e501: 'Carbonati di potassio', e503: 'Carbonati di ammonio', e509: 'Cloruro di calcio', e621: 'Glutammato monosodico',
+  e627: 'Guanilato disodico', e631: 'Inosinato disodico', e900: 'Dimetilpolisilossano', e901: 'Cera d’api', e903: 'Cera carnauba',
+  e950: 'Acesulfame K', e951: 'Aspartame', e952: 'Ciclammati', e954: 'Saccarina', e955: 'Sucralosio', e960: 'Glicosidi steviolici',
+  e965: 'Maltitolo', e967: 'Xilitolo', e968: 'Eritritolo', e1422: 'Amido modificato', e1442: 'Amido modificato',
+};
+
+/** "E471 · Mono- e digliceridi degli acidi grassi" or just "E1520". */
+export function additiveLabel(tag: string): string {
+  const code = additiveCode(tag);
+  const name = NAMES[code] ?? NAMES[code.replace(/(\d)[a-z]+$/, '$1')];
+  return name ? `${code.toUpperCase()} · ${name}` : code.toUpperCase();
+}

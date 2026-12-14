@@ -1,5 +1,5 @@
 import type { FoodItem } from '@/lib/mock/food-database';
-import { additiveRisk } from '@/lib/nutrition/additives';
+import { additiveLabel, additiveRisk, type AdditiveRisk } from '@/lib/nutrition/additives';
 import { nutriGrade, nutriScorePoints, type NutriGrade, type NutriKind } from '@/lib/nutrition/nutri-score';
 
 /**
@@ -24,7 +24,32 @@ export type FoodScore = {
   grade: NutriGrade;
   /** At most two short reasons: the main weakness first, then the main strength. */
   reasons: string[];
+  /** Why that score, for the explanation popup. */
+  detail: FoodScoreDetail;
 };
+
+export type Tone = 'good' | 'ok' | 'bad';
+export type ScoreFact = { label: string; value: string; tone: Tone };
+
+export type FoodScoreDetail = {
+  /** The three parts and their maximum: 60 nutrition, 30 additives, 10 organic. */
+  nutrition: number;
+  additives: number;
+  organic: number;
+  /** Set when a rule held the total down (Nutri-Score D or E, a high-risk additive). */
+  cap: string | null;
+  /** Weak points (sugars, salt…) and strong ones (fibre, protein…), per 100 g, most telling first. */
+  defects: ScoreFact[];
+  qualities: ScoreFact[];
+  /** null: the product's ingredient list is not known. */
+  additiveList: { label: string; risk: AdditiveRisk }[] | null;
+  /** The sugars, saturated fat and salt are estimated from the kind of food (FitLab catalogue). */
+  estimated: boolean;
+  /** The Nutri-Score is Open Food Facts' own. */
+  fromOpenFoodFacts: boolean;
+};
+
+const fmtG = (n: number) => `${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} g`.replace('.', ',');
 
 const LEVEL_LABEL: Record<FoodScoreLevel, string> = {
   eccellente: 'Eccellente',
@@ -43,6 +68,34 @@ const CURED = ['bresaola', 'prosciutto', 'salame', 'salsicc', 'speck', 'pancetta
 const FISH = ['salmone', 'tonno', 'merluzzo', 'orata', 'branzino', 'spigola', 'sgombro', 'sardin', 'alici', 'acciugh', 'gamber', 'pesce', 'trota', 'sogliola', 'calamar', 'polpo', 'cozze', 'vongole', 'platessa', 'nasello'];
 const NUT_OILS = ['olio extravergine', 'olio di oliva', 'olio d’oliva', "olio d'oliva", 'olio di colza', 'olio di noci', 'mandorl', 'noci', 'nocciol', 'anacard', 'pistacch', 'arachid', 'semi di', 'pinoli'];
 const SWEETS = ['cioccolat', 'nutella', 'biscott', 'merendin', 'torta', 'gelato', 'caramell', 'zucchero', 'crostat', 'cornetto', 'brioche', 'miele', 'marmellat', 'confettura', 'sciroppo', 'budino', 'latte condensato', 'crema spalmabile', 'wafer', 'dolce'];
+
+/** Per 100 g, against the thresholds Yuka shows for solid foods (good / moderate / high). */
+function nutrientFacts(food: FoodItem, n: Nutrients): { defects: ScoreFact[]; qualities: ScoreFact[] } {
+  // weight: how far over (defects) or how strong (qualities), to put the most telling first.
+  const facts: (ScoreFact & { weight: number })[] = [];
+  const tone = (v: number, good: number, ok: number): Tone => (v <= good ? 'good' : v <= ok ? 'ok' : 'bad');
+
+  facts.push({ label: 'Calorie', value: `${Math.round(food.kcal100)} kcal`, tone: tone(food.kcal100, 160, 360), weight: food.kcal100 / 56 });
+  facts.push({ label: 'Zuccheri', value: fmtG(n.sugars), tone: tone(n.sugars, 9, 18), weight: n.sugars / 3.1 });
+  if (n.kind === 'fats') {
+    const ratio = food.fats100 > 0 ? (n.satFat / food.fats100) * 100 : 0;
+    facts.push({ label: 'Grassi saturi', value: `${Math.round(ratio)}% dei grassi`, tone: tone(ratio, 16, 34), weight: ratio / 6.4 });
+  } else {
+    facts.push({ label: 'Grassi saturi', value: fmtG(n.satFat), tone: tone(n.satFat, 2, 4), weight: n.satFat });
+  }
+  facts.push({ label: 'Sale', value: fmtG(n.salt), tone: tone(n.salt, 0.46, 0.92), weight: n.salt * 6 });
+  if (food.protein100 >= 8) facts.push({ label: 'Proteine', value: fmtG(food.protein100), tone: 'good', weight: 8 });
+  if (n.fiber >= 3.5) facts.push({ label: 'Fibre', value: fmtG(n.fiber), tone: 'good', weight: 7 });
+  if (n.fvl > 40) facts.push({ label: 'Frutta, verdura, legumi', value: `${Math.round(n.fvl)}%`, tone: 'good', weight: 6 });
+
+  const strip = ({ label, value, tone: t }: ScoreFact): ScoreFact => ({ label, value, tone: t });
+  const defects = facts
+    .filter((f) => f.tone !== 'good')
+    .sort((a, b) => (a.tone === b.tone ? b.weight - a.weight : a.tone === 'bad' ? -1 : 1))
+    .map(strip);
+  const qualities = facts.filter((f) => f.tone === 'good').map(strip);
+  return { defects, qualities };
+}
 
 /** Sugars, saturated fat and salt of a catalogue food, from what kind of food it is (typical CREA / USDA shares). */
 function estimateNutrients(food: FoodItem): Nutrients {
@@ -168,10 +221,20 @@ export function foodScore(food: FoodItem): FoodScore {
   const additives = high > 0 ? 0 : Math.max(0, 30 - moderate * 10 - limited * 3);
   const organic = food.organic ? 10 : 0;
 
-  let value = nutrition + additives + organic;
+  const total = nutrition + additives + organic;
+  let value = total;
+  let cap: string | null = null;
   if (high > 0 || grade === 'd') value = Math.min(value, 49);
   // E: from 10 to 24, by how far down the E range it is.
   if (grade === 'e') value = Math.min(value, 10 + nutrition * 2.3);
+  if (value < total - 0.5) {
+    cap =
+      grade === 'e'
+        ? 'Con Nutri-Score E il punteggio non supera 24.'
+        : high > 0
+          ? 'Con un additivo ad alto rischio il punteggio non supera 49.'
+          : 'Con Nutri-Score D il punteggio non supera 49.';
+  }
   value = Math.round(Math.min(100, Math.max(0, value)));
   const level: FoodScoreLevel = value >= 75 ? 'eccellente' : value >= 50 ? 'buono' : value >= 25 ? 'mediocre' : 'scarso';
 
@@ -191,5 +254,18 @@ export function foodScore(food: FoodItem): FoodScore {
   if (additivesKnown && high === 0 && moderate === 0 && limited === 0) strong.push('Senza additivi a rischio');
   const reasons = [...weak.slice(0, 1), ...strong.slice(0, 1), ...weak.slice(1), ...strong.slice(1)].slice(0, 2);
 
-  return { value, level, label: LEVEL_LABEL[level], grade, reasons };
+  const facts = nutrientFacts(food, n);
+  const detail: FoodScoreDetail = {
+    nutrition: Math.round(nutrition),
+    additives,
+    organic,
+    cap,
+    defects: facts.defects,
+    qualities: facts.qualities,
+    additiveList: additivesKnown ? (food.additives ?? []).map((t) => ({ label: additiveLabel(t), risk: additiveRisk(t) })) : null,
+    estimated: food.sugars100 == null && food.satFat100 == null && food.salt100 == null,
+    fromOpenFoodFacts: !!offGrade && food.nutriscoreScore != null,
+  };
+
+  return { value, level, label: LEVEL_LABEL[level], grade, reasons, detail };
 }
