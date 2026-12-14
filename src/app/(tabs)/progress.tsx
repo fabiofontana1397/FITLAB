@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { HorizontalScrollDefaults } from '@/constants/scroll';
 import { BodySilhouette, type MeasurementZone } from '@/components/body/body-silhouette';
@@ -114,6 +114,13 @@ export default function ProgressScreen() {
   const [posePickerOpen, setPosePickerOpen] = useState(false);
   const [detailPhoto, setDetailPhoto] = useState<BodyPhoto | null>(null);
   const [tab, setTab] = useState<'peso' | 'misure' | 'foto'>('peso');
+  // Every section opens from the top, so the big title is back at full size with the usual gap above the selector
+  // (coming from a scrolled Peso, the short Foto page kept the title half folded onto the selector).
+  const pageScroll = useRef<ScrollViewInstance>(null);
+  const switchTab = (next: 'peso' | 'misure' | 'foto') => {
+    pageScroll.current?.scrollTo({ y: 0, animated: false });
+    setTab(next);
+  };
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
   const [zoom, setZoom] = useState<WeightZoom>('M');
@@ -176,6 +183,7 @@ export default function ProgressScreen() {
 
   return (
     <ScreenScroll
+      ref={pageScroll}
       reveal
       contentContainerStyle={styles.page}
       header={
@@ -191,7 +199,7 @@ export default function ProgressScreen() {
                 { value: 'foto', label: 'Foto' },
               ]}
               value={tab}
-              onChange={(v) => setTab(v as 'peso' | 'misure' | 'foto')}
+              onChange={(v) => switchTab(v as 'peso' | 'misure' | 'foto')}
             />
           </View>
         </>
