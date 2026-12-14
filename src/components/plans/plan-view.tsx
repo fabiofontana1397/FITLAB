@@ -27,6 +27,7 @@ import { WEEKDAY_LABELS } from '@/lib/planning/exercise-library';
 import { currentMonthIndex, monthEndInfo, monthProgress, planMonthCalendar } from '@/lib/planning/plan-progress';
 import type { PlanPhaseKind } from '@/lib/planning/types';
 import { checkinUnlockedThroughMonth, useMonthlyCheckinStore } from '@/store/monthly-checkin-store';
+import { usePlanDownloadStore } from '@/store/plan-download-store';
 import { appLocale } from '@/lib/i18n/locale';
 import { tr } from '@/lib/i18n';
 
@@ -97,6 +98,12 @@ export function PlanView({ kind, plan, title, description, objective, phaseDetai
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [checkinInfoOpen, setCheckinInfoOpen] = useState(false);
+  // Home's "Scarica dieta / allenamento": open the download popup of this plan once.
+  const pendingDownload = usePlanDownloadStore((s) => s.pending);
+  if (pendingDownload === kind && !downloadOpen) setDownloadOpen(true);
+  useEffect(() => {
+    if (pendingDownload === kind) usePlanDownloadStore.getState().clear();
+  }, [pendingDownload, kind]);
   const [summaryTip, setSummaryTip] = useState<number | null>(null);
   const [summaryWidth, setSummaryWidth] = useState(0);
   const [journeyOpen, setJourneyOpen] = useState(false);

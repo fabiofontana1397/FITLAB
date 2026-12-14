@@ -48,6 +48,8 @@ import { useNutritionStore, sumMacros, type MealSlot } from '@/store/nutrition-s
 import { usePlanStore } from '@/store/plan-store';
 import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-progress-store';
 import { useUserStore } from '@/store/user-store';
+import { usePlanDownloadStore } from '@/store/plan-download-store';
+import { isTargetsPlan } from '@/lib/planning/targets-plan';
 import { savedElapsedMs, useWorkoutSessionStore } from '@/store/workout-session-store';
 import { hapticTap } from '@/lib/haptics';
 import { appLocale, weekdayLetters } from '@/lib/i18n/locale';
@@ -462,6 +464,30 @@ export default function HomeScreen() {
       </View>
 
 
+      {/* The plans as PDF: each opens Piani on that plan with its download popup. */}
+      <View style={styles.downloadRow}>
+        {([
+          { kind: 'diet', label: 'Scarica dieta', has: dietPlan != null && !dietPlan.supervision && !isTargetsPlan(dietPlan) },
+          { kind: 'training', label: 'Scarica allenamento', has: trainingPlan != null },
+        ] as const).map((b) => (
+          <PressableScale
+            key={b.kind}
+            onPress={() => {
+              if (b.has) usePlanDownloadStore.getState().request(b.kind);
+              router.navigate({ pathname: '/plans', params: { kind: b.kind } } as unknown as Href);
+            }}
+            scaleTo={0.97}
+            accessibilityRole="button"
+            accessibilityLabel={b.label}
+            style={[styles.downloadButton, { backgroundColor: theme.text }]}>
+            <Icon name="download" size={16} color={theme.background} />
+            <ThemedText style={[styles.downloadText, { color: theme.background }]} numberOfLines={1}>
+              {b.label}
+            </ThemedText>
+          </PressableScale>
+        ))}
+      </View>
+
       {/* design-new (orra): the week's balance as capsule bars — each day a light capsule filled in ink from the
           bottom by how far it went, today in orange — under the running total against the week's goal. */}
       <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h !== weekPanelHeight) setWeekPanelHeight(h); }}>
@@ -598,6 +624,9 @@ const styles = StyleSheet.create({
   weekPanel: { paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
   weekFigure: { fontSize: 30, lineHeight: 34, fontWeight: '500', letterSpacing: -1 },
   squaresRow: { flexDirection: 'row', gap: 12 },
+  downloadRow: { flexDirection: 'row', gap: 12 },
+  downloadButton: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
+  downloadText: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   // Same size as the Assunte / Bruciate cards above.
   squareCol: { flex: 1 },
   square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
