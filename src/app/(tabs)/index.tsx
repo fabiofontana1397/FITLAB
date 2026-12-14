@@ -19,7 +19,6 @@ import { PlanTiles } from '@/components/home/plan-tiles';
 import { WeekStrip, type WeekStripDay } from '@/components/home/week-strip';
 import { WeekCaps } from '@/components/home/week-caps';
 import { BalanceStrip } from '@/components/home/balance-strip';
-import { SquareDoneSwitch } from '@/components/home/square-done-switch';
 import { ArrowCircle, DashedBar, GradientCard, gradientStyle, IconCircle, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, ThinBar, orraText } from '@/components/orra/orra';
 import { TabHeader } from '@/components/tab-header';
 import { useIsSelectedTab } from '@/hooks/use-is-selected-tab';
@@ -150,14 +149,6 @@ export default function HomeScreen() {
   // What the training plan holds for the day shown. Only today's session starts from Home (as on Allenamento).
   const viewPlanDay = weeklySplit[planIndexFor(viewDate, swaps)];
   const viewWorkoutDone = viewExercises.length > 0 && viewDoneCount >= viewExercises.length;
-  // The workout square's "Da fare | Fatto": marks every exercise of the day done, or undoes them all (as on Allenamento).
-  const setViewWorkoutDone = (next: boolean) => {
-    if (viewDate > today || next === viewWorkoutDone) return;
-    viewExercises.forEach((ex) => {
-      const done = isExerciseCompleted(completedExercises, ex.id, viewDate);
-      if (next ? !done : done) toggleCompleted(ex.id, viewDate);
-    });
-  };
   const sessionInProgress = activeSession != null && activeSession.date === viewDate && !viewWorkoutDone;
   const todayWorkout: TodayWorkout = !trainingPlan
     ? { kind: 'none' }
@@ -319,9 +310,7 @@ export default function HomeScreen() {
         : router.push({ pathname: '/workout-detail', params: { date: viewDate } });
   const workoutButtonLabel =
     todayWorkout.kind === 'workout'
-      ? todayWorkout.onStart
-        ? (todayWorkout.resumeLabel ? `Riprendi · ${todayWorkout.resumeLabel}` : 'Inizia allenamento')
-        : 'Vedi allenamento'
+      ? 'Vedi allenamento'
       : todayWorkout.kind === 'cardio'
         ? 'Vedi seduta'
         : todayWorkout.kind === 'rest'
@@ -449,7 +438,9 @@ export default function HomeScreen() {
               <ThemedText style={styles.squareHeading} numberOfLines={1}>
                 Allenamento
               </ThemedText>
-              <MonoLabel style={{ fontSize: 9 }}>{viewDate === today ? 'Oggi' : shortDate}</MonoLabel>
+              <MonoLabel style={{ fontSize: 9 }} numberOfLines={1}>
+                {`${viewDate === today ? 'Oggi' : shortDate}${todayWorkout.kind === 'workout' ? ` · ${todayWorkout.minutes} min` : ''}`}
+              </MonoLabel>
               <View style={styles.squareIconWrap}>
                 {/* Black on the light page, white on the black one, with the glyph in the opposite colour. */}
                 <View style={[styles.squareIcon, { backgroundColor: theme.text }]}>
@@ -459,23 +450,16 @@ export default function HomeScreen() {
               <ThemedText style={styles.squareTitle} numberOfLines={1}>
                 {todayWorkout.kind === 'workout' || todayWorkout.kind === 'cardio' ? todayWorkout.title : todayWorkout.kind === 'rest' ? 'Riposo' : 'Nessun piano'}
               </ThemedText>
-              {todayWorkout.kind === 'workout' ? (
-                <ThemedText style={styles.squareSub} themeColor="textSecondary" numberOfLines={1}>
-                  {todayWorkout.minutes} min · {todayWorkout.exercisesDone}/{todayWorkout.exercisesTotal} esercizi
-                </ThemedText>
-              ) : null}
-              {todayWorkout.kind === 'workout' ? (
-                <SquareDoneSwitch done={viewWorkoutDone} onChange={setViewWorkoutDone} title={todayWorkout.title} disabled={viewDate > today} />
-              ) : (
-                <Pressable
-                  onPress={openWorkout}
-                  accessibilityRole="button"
-                  accessibilityLabel={workoutButtonLabel}
-                  style={({ pressed }) => [styles.squareButton, gradientStyle('burn'), { opacity: pressed ? 0.85 : 1 }]}>
-                  <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
-                  <Icon name="chevronRight" size={12} color="#FFFFFF" />
-                </Pressable>
-              )}
+              {/* Same pill as "Vedi ricetta" beside it, in the orange of the Bruciate card. */}
+              <PressableScale
+                onPress={openWorkout}
+                scaleTo={0.97}
+                accessibilityRole="button"
+                accessibilityLabel={workoutButtonLabel}
+                style={[styles.squareButton, gradientStyle('burn')]}>
+                <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>{workoutButtonLabel}</ThemedText>
+                <Icon name="chevronRight" size={12} color="#FFFFFF" />
+              </PressableScale>
             </View>
           </Pressable>
         </View>
@@ -625,8 +609,7 @@ const styles = StyleSheet.create({
   squareIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   squareIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   squareTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
-  squareSub: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  squareButton: { marginTop: 8, height: 40, overflow: 'hidden', borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
   squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   datePill: { flex: 1, height: 50, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 14 },
   datePillTitle: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
