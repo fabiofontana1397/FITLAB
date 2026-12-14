@@ -302,12 +302,8 @@ export default function HomeScreen() {
   const eatenTarget = calorieTarget > 0 ? calorieTarget : fullDay.total;
   const eatenLeft = Math.max(0, eatenTarget - eatenKcal);
   const eatenBadge = isFutureDay ? '—' : eatenKcal === 0 ? 'Da iniziare' : eatenKcal <= eatenTarget * 1.05 ? 'In linea' : 'Oltre';
-  const openWorkout = () =>
-    todayWorkout.kind === 'none'
-      ? router.navigate('/plans')
-      : todayWorkout.kind === 'rest'
-        ? router.navigate('/training')
-        : router.push({ pathname: '/workout-detail', params: { date: viewDate } });
+  // "Vedi allenamento" (and the rest of the box) goes to the Allenamento page; with no plan yet, to Piani.
+  const openWorkout = () => (todayWorkout.kind === 'none' ? router.navigate('/plans') : router.navigate('/training'));
   const workoutButtonLabel =
     todayWorkout.kind === 'workout'
       ? 'Vedi allenamento'
