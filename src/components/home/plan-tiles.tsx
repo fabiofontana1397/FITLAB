@@ -147,11 +147,11 @@ function MealCircle() {
 function SquareButton({ label, onPress, mark = false }: { label: string; onPress: () => void; mark?: boolean }) {
   return (
     <PressableScale onPress={onPress} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={label} style={[styles.squareButton, gradientStyle('eat')]}>
-      {mark ? <BrandMark height={9} color="#FFFFFF" /> : null}
+      {mark ? <BrandMark height={10} color="#FFFFFF" /> : null}
       <ThemedText style={[styles.squareButtonText, { color: '#FFFFFF' }]} numberOfLines={1}>
         {label}
       </ThemedText>
-      {mark ? null : <Icon name="chevronRight" size={12} color="#FFFFFF" />}
+      {mark ? null : <Icon name="chevronRight" size={13} color="#FFFFFF" />}
     </PressableScale>
   );
 }
@@ -229,8 +229,8 @@ const styles = StyleSheet.create({
   squareWrap: { flex: 1 },
   // Same size as the Assunte / Bruciate cards above.
   square: { height: 188, borderRadius: 26, padding: 16, gap: 2 },
-  squareButton: { marginTop: 8, height: 34, overflow: 'hidden', borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
-  squareButtonText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  squareButton: { marginTop: 8, height: 40, overflow: 'hidden', borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10 },
+  squareButtonText: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   squareHead: { flexDirection: 'row', alignItems: 'center' },
   squarePhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mealCircle: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
