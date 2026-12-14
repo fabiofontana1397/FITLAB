@@ -2,7 +2,9 @@
 // products by name or barcode). Every food it returns is already per 100 g
 // and cached in public.food_items, so it can be logged (meal_entries.food_id
 // FK) and read back on any device.
-import type { FoodItem } from '@/lib/mock/food-database';
+import { Image } from 'expo-image';
+
+import { registerExternalFoods, type FoodItem } from '@/lib/mock/food-database';
 import { supabase } from '@/lib/supabase/client';
 import { useExternalFoodsStore } from '@/store/external-foods-store';
 
@@ -46,17 +48,97 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+// ---------------------------------------------------------------------------
+// Search-as-you-type over our database, made to feel instant:
+//  - every answer is kept in memory (query → foods), so backspacing or typing
+//    the same word again shows the products with no round trip;
+//  - the same query asked twice while the first is in flight shares one request;
+//  - while the server answers "pasta", the products already found for "past" or
+//    "pas" that still match are shown at once (instantSearchResults), so the
+//    list never goes blank between keystrokes;
+//  - the photos of the first results are prefetched, so rows appear with them;
+//  - searched products are only registered in memory: they are written to the
+//    device's storage when one is opened (rememberFood), not on every keystroke,
+//    which on the web version blocked typing while a growing JSON was saved.
+// ---------------------------------------------------------------------------
+
+const normaliseQuery = (q: string) => q.trim().toLowerCase().replace(/\s+/g, ' ');
+const CACHE_MAX = 120;
+const cache = new Map<string, FoodItem[]>();
+const inflight = new Map<string, Promise<FoodItem[]>>();
+const PREFETCH_PHOTOS = 10;
+
+function cachePut(key: string, foods: FoodItem[]) {
+  cache.delete(key);
+  cache.set(key, foods);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+}
+
+function prefetchPhotos(foods: FoodItem[]) {
+  const uris = foods.slice(0, PREFETCH_PHOTOS).map((f) => f.imageUrl).filter((u): u is string => !!u);
+  if (uris.length > 0) Image.prefetch(uris, 'memory-disk').catch(() => {});
+}
+
+const haystack = (f: FoodItem) => `${f.name} ${f.brand ?? ''}`.toLowerCase();
+
+/**
+ * What can be shown right now for a query, with no network: the cached answer
+ * for it, else the cached answer of its longest typed prefix narrowed to the
+ * products that contain every word. `exact` says whether it is the real answer.
+ */
+export function instantSearchResults(query: string): { foods: FoodItem[]; exact: boolean } | null {
+  const key = normaliseQuery(query);
+  if (!key) return null;
+  const hit = cache.get(key);
+  if (hit) return { foods: hit, exact: true };
+  const words = key.split(' ').filter((w) => w.length > 0);
+  for (let n = key.length - 1; n >= 3; n--) {
+    const base = cache.get(key.slice(0, n).trim());
+    if (!base) continue;
+    return { foods: base.filter((f) => words.every((w) => haystack(f).includes(w))), exact: false };
+  }
+  return null;
+}
+
 /**
  * Packaged products matching a name, from our own database (public.food_items,
  * filled in bulk from Open Food Facts by scripts/off-import). A plain Postgres
  * query, so it is safe to call while the person types.
  */
-export async function searchFoodDatabase(query: string, max = 30): Promise<FoodItem[]> {
-  const { data, error } = await supabase.rpc('search_foods', { q: query, max_results: max });
-  if (error) throw error;
-  const items = ((data ?? []) as Raw[]).map(toFood);
-  useExternalFoodsStore.getState().remember(items);
-  return items;
+export function searchFoodDatabase(query: string, max = 30): Promise<FoodItem[]> {
+  const key = normaliseQuery(query);
+  const hit = cache.get(key);
+  if (hit) return Promise.resolve(hit);
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const request = (async () => {
+    const { data, error } = await supabase.rpc('search_foods', { q: key, max_results: max });
+    if (error) throw error;
+    const items = ((data ?? []) as Raw[]).map(toFood);
+    registerExternalFoods(items);
+    cachePut(key, items);
+    prefetchPhotos(items);
+    return items;
+  })().finally(() => inflight.delete(key));
+  inflight.set(key, request);
+  return request;
+}
+
+/**
+ * Opens the connection (and refreshes the session token if needed) when the
+ * search sheet appears, so the first real search does not pay for it.
+ */
+let warmedAt = 0;
+export function warmUpFoodSearch() {
+  if (Date.now() - warmedAt < 60_000) return;
+  warmedAt = Date.now();
+  supabase.rpc('search_foods', { q: 'zzqx', max_results: 1 }).then(() => {}, () => {});
+}
+
+/** Keeps a product on the device (findFood resolves it after a restart): call it when the person opens or logs it. */
+export function rememberFood(food: FoodItem) {
+  if (food.source === 'fitlab' || !food.source) return;
+  useExternalFoodsStore.getState().remember([food]);
 }
 
 export type OnlineSearchResult = {
@@ -74,7 +156,8 @@ export type OnlineSearchResult = {
 export async function searchOnlineFoods(query: string): Promise<OnlineSearchResult> {
   const { foods, rateLimited } = await call<{ foods?: Raw[]; rateLimited?: boolean }>({ action: 'search', query });
   const items = (foods ?? []).map(toFood);
-  useExternalFoodsStore.getState().remember(items);
+  registerExternalFoods(items);
+  prefetchPhotos(items);
   return { foods: items, rateLimited: !!rateLimited };
 }
 
