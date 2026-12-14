@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
   detailName: {
     fontSize: 22,
     lineHeight: 27,
-    fontWeight: '800',
+    fontWeight: '600',
     letterSpacing: -0.4,
   },
   per100: {
@@ -1022,7 +1022,7 @@ const styles = StyleSheet.create({
   per100Kcal: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: '700',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   per100Macro: {
@@ -1033,7 +1033,7 @@ const styles = StyleSheet.create({
   per100Value: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
+    fontWeight: '400',
     fontVariant: ['tabular-nums'],
   },
   detailSub: {
@@ -1057,7 +1057,7 @@ const styles = StyleSheet.create({
   scoreValue: {
     fontSize: 18,
     lineHeight: 22,
-    fontWeight: '800',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   scoreText: {
@@ -1068,7 +1068,7 @@ const styles = StyleSheet.create({
   scoreLabel: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   scoreReasonsRow: {
     flexDirection: 'row',
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   quantityCard: {
     flexDirection: 'row',
@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
     width: 52,
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'right',
     padding: 0,
     ...webNoOutline,
@@ -1152,7 +1152,7 @@ const styles = StyleSheet.create({
   gramsUnit: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   summary: {
     paddingHorizontal: 16,
@@ -1173,7 +1173,7 @@ const styles = StyleSheet.create({
   summaryKcalValue: {
     fontSize: 32,
     lineHeight: 38,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
@@ -1212,7 +1212,7 @@ const styles = StyleSheet.create({
   summaryMacroValue: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: '600',
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
   footer: {
@@ -1229,7 +1229,7 @@ const styles = StyleSheet.create({
   ctaLabel: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   deleteLink: {
     alignSelf: 'center',
