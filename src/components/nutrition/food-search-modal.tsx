@@ -1,22 +1,24 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { BarcodeScanner } from '@/components/nutrition/barcode-scanner';
 import { FoodThumb } from '@/components/nutrition/food-thumb';
-import { MonoLabel, gradientStyle } from '@/components/orra/orra';
+import { MonoLabel } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
 import { AppTextInput } from '@/components/ui/app-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { SheetScreen } from '@/components/ui/sheet-screen';
-import { HorizontalScrollDefaults, ListDefaults, ScrollDefaults } from '@/constants/scroll';
+import { HorizontalScrollDefaults, ListDefaults } from '@/constants/scroll';
 import { Layout } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { lookupBarcode, searchFoodDatabase, searchOnlineFoods } from '@/lib/api/food-search';
 import { hapticSelection, hapticSuccess, hapticToggle } from '@/lib/haptics';
 import { FOOD_DATABASE, findFood, searchFood, type FoodItem } from '@/lib/mock/food-database';
+import { foodScore, type FoodScoreLevel } from '@/lib/nutrition/food-score';
 import { useFavoriteFoodsStore } from '@/store/favorite-foods-store';
 import { useNutritionStore, type MealSlot } from '@/store/nutrition-store';
 
@@ -29,6 +31,11 @@ const SEARCH_DEBOUNCE_MS = 250;
 const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 /** How far the − and + buttons move the quantity. */
 const GRAMS_STEP = 10;
+/** Below this window height (iPhone SE, mini) the detail leaves out the values per 100 g so the page still fits without scrolling. */
+const ROOMY_MIN_HEIGHT = 760;
+/** The score ring on the detail. */
+const SCORE_RING = 54;
+const SCORE_STROKE = 5;
 /** Height of the fade under the chips. */
 const FADE_HEIGHT = 22;
 
@@ -115,12 +122,18 @@ export function FoodSearchModal({ visible, slot, date, editEntry, onClose, onSav
  *    Recenti selector, the category chips (Carboidrati, Proteine, Grassi, then
  *    the others) and the foods, which scroll under the chips with a fade; each
  *    food has a star to put it among the Preferiti. A tap on a food opens
- * 2. its detail — a big picture, the name, "Quantità" with − / +, the calories
- *    and macros for that quantity, the values per 100 g and "Aggiungi al pasto".
+ * 2. its detail, on one page without scrolling — the picture beside the name,
+ *    the FitLab score, "Quantità" with − / +, the calories and macros for that
+ *    quantity, the values per 100 g and "Aggiungi al pasto" (solid orange).
  * Editing a logged food opens straight on step 2.
  */
 function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSearchModalProps, 'visible'>) {
   const theme = useTheme();
+  const roomy = useWindowDimensions().height >= ROOMY_MIN_HEIGHT;
+  // The detail is one page without scrolling; only when it cannot fit (a very small screen, large text) does it scroll.
+  const [detailHeight, setDetailHeight] = useState(0);
+  const [detailContentHeight, setDetailContentHeight] = useState(0);
+  const detailOverflows = detailHeight > 0 && detailContentHeight > detailHeight + 1;
   const entries = useNutritionStore((s) => s.entries);
   const addEntry = useNutritionStore((s) => s.addEntry);
   const updateEntry = useNutritionStore((s) => s.updateEntry);
@@ -294,7 +307,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
   // ── Step 2: the food's detail ────────────────────────────────────────────
   if (selected) {
     const rows: { label: string; value: string }[] = [
-      { label: 'Calorie', value: `${Math.round(selected.kcal100)} kcal` },
+      { label: 'Kcal', value: `${Math.round(selected.kcal100)}` },
       { label: 'Proteine', value: `${fmt(selected.protein100)} g` },
       { label: 'Carboidrati', value: `${fmt(selected.carbs100)} g` },
       { label: 'Grassi', value: `${fmt(selected.fats100)} g` },
@@ -321,16 +334,29 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
           <FavoriteStar active={favorite} name={selected.name} onPress={() => toggleFavorite(selected.id)} />
         </View>
 
-        <ScrollView {...ScrollDefaults} style={styles.flex} contentContainerStyle={styles.detailContent}>
+        {/* One page without scrolling: the food, its score, the quantity, the calories and macros, the values per 100 g. */}
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.detailContent}
+          scrollEnabled={detailOverflows}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          onLayout={(e) => setDetailHeight(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_, h) => setDetailContentHeight(h)}>
           <View style={styles.hero}>
-            <FoodThumb foodId={selected.id} variant="display" />
-            <ThemedText style={styles.detailName} accessibilityRole="header">
-              {selected.name}
-            </ThemedText>
-            <ThemedText style={styles.detailSub} themeColor="textTertiary">
-              {Math.round(selected.kcal100)} kcal / 100 g
-            </ThemedText>
+            <FoodThumb foodId={selected.id} variant="hero" />
+            <View style={styles.heroText}>
+              <ThemedText style={styles.detailName} numberOfLines={2} accessibilityRole="header">
+                {selected.name}
+              </ThemedText>
+              <ThemedText style={styles.detailSub} themeColor="textTertiary">
+                {selected.brand ? `${selected.brand} · ` : ''}
+                {Math.round(selected.kcal100)} kcal / 100 g
+              </ThemedText>
+            </View>
           </View>
+
+          <FoodScoreCard food={selected} />
 
           <FlatCard radius={20} style={styles.quantityCard}>
             <ThemedText style={styles.cardTitle}>Quantità</ThemedText>
@@ -341,7 +367,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 accessibilityRole="button"
                 accessibilityLabel={`Meno ${GRAMS_STEP} grammi`}
                 style={[styles.stepButton, { backgroundColor: theme.text }, !validGrams && styles.disabled]}>
-                <Icon name="minusSign" size={22} color={theme.background} />
+                <Icon name="minusSign" size={20} color={theme.background} />
               </Pressable>
               <View style={styles.gramsWrap}>
                 <AppTextInput
@@ -359,7 +385,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
                 accessibilityRole="button"
                 accessibilityLabel={`Più ${GRAMS_STEP} grammi`}
                 style={[styles.stepButton, { backgroundColor: theme.text }]}>
-                <Icon name="plus" size={22} color={theme.background} />
+                <Icon name="plus" size={20} color={theme.background} />
               </Pressable>
             </View>
           </FlatCard>
@@ -394,17 +420,24 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
             </View>
           </FlatCard>
 
-          <FlatCard radius={20} style={styles.valuesCard}>
-            <ThemedText style={styles.cardTitle}>Valori per 100 g</ThemedText>
-            {rows.map((row, i) => (
-              <View key={row.label} style={[styles.valueRow, { borderTopColor: theme.border }, i === 0 && styles.valueRowFirst]}>
-                <ThemedText style={styles.valueLabel} themeColor="textSecondary">
-                  {row.label}
-                </ThemedText>
-                <ThemedText style={styles.valueText}>{row.value}</ThemedText>
+          {/* The values per 100 g on one line; left out on short screens (SE), where the page would not fit. */}
+          {roomy ? (
+            <FlatCard radius={20} style={styles.valuesCard}>
+              <MonoLabel>Valori per 100 g</MonoLabel>
+              <View style={styles.valuesRow}>
+                {rows.map((row) => (
+                  <View key={row.label} style={styles.valueCell} accessible accessibilityLabel={`${row.label} ${row.value} ogni 100 grammi`}>
+                    <ThemedText style={styles.valueLabel} themeColor="textSecondary" numberOfLines={1}>
+                      {row.label}
+                    </ThemedText>
+                    <ThemedText style={styles.valueText} numberOfLines={1}>
+                      {row.value}
+                    </ThemedText>
+                  </View>
+                ))}
               </View>
-            ))}
-          </FlatCard>
+            </FlatCard>
+          ) : null}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -412,7 +445,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
             onPress={handleSave}
             disabled={!validGrams}
             accessibilityRole="button"
-            style={[styles.cta, gradientStyle('burn'), !validGrams && styles.disabled]}>
+            style={[styles.cta, { backgroundColor: theme.accent }, !validGrams && styles.disabled]}>
             <ThemedText style={[styles.ctaLabel, { color: theme.onAccent }]}>{editEntry ? 'Salva modifiche' : 'Aggiungi al pasto'}</ThemedText>
           </Pressable>
           {editEntry ? (
@@ -600,10 +633,13 @@ function FoodRow({ food, favorite, onOpen, onToggleFavorite }: { food: FoodItem;
           <ThemedText style={styles.rowName} numberOfLines={2}>
             {food.name}
           </ThemedText>
-          <ThemedText style={styles.rowSub} themeColor="textTertiary">
-            {food.brand ? `${food.brand} · ` : ''}
-            {Math.round(food.kcal100)} kcal / 100 g
-          </ThemedText>
+          <View style={styles.rowSubLine}>
+            <ScorePill food={food} />
+            <ThemedText style={[styles.rowSub, styles.rowSubText]} themeColor="textTertiary" numberOfLines={1}>
+              {food.brand ? `${food.brand} · ` : ''}
+              {Math.round(food.kcal100)} kcal / 100 g
+            </ThemedText>
+          </View>
         </View>
         <FavoriteStar active={favorite} name={food.name} onPress={onToggleFavorite} />
         <View style={[styles.plusCircle, { borderColor: theme.success }]}>
@@ -611,6 +647,83 @@ function FoodRow({ food, favorite, onOpen, onToggleFavorite }: { food: FoodItem;
         </View>
       </FlatCard>
     </Pressable>
+  );
+}
+
+/** The colour of a score level: green when it suits the diet, yellow in moderation, red to limit. */
+function useScoreColor(level: FoodScoreLevel): string {
+  const theme = useTheme();
+  return level === 'ottimo' || level === 'buono' ? theme.success : level === 'discreto' ? theme.brandYellow : theme.danger;
+}
+
+/** The FitLab score of a food in a list row: a dot and the number, before its calories. */
+function ScorePill({ food }: { food: FoodItem }) {
+  const score = useMemo(() => foodScore(food), [food]);
+  const color = useScoreColor(score.level);
+  return (
+    <View style={styles.scorePill} accessible accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}`}>
+      <View style={[styles.scorePillDot, { backgroundColor: color }]} />
+      <ThemedText style={styles.scorePillText}>{score.value}</ThemedText>
+    </View>
+  );
+}
+
+/**
+ * The FitLab score on a food's detail: how well it suits a diet, 0–100 (lib/nutrition/food-score.ts),
+ * as a ring with the number, the verdict and at most two reasons.
+ */
+function FoodScoreCard({ food }: { food: FoodItem }) {
+  const theme = useTheme();
+  const score = useMemo(() => foodScore(food), [food]);
+  const color = useScoreColor(score.level);
+  const r = (SCORE_RING - SCORE_STROKE) / 2;
+  const circumference = 2 * Math.PI * r;
+  return (
+    <FlatCard radius={20} style={styles.scoreCard}>
+      <View
+        style={styles.scoreRing}
+        accessible
+        accessibilityLabel={`Score FitLab ${score.value} su 100, ${score.label}${score.reasons.length ? `: ${score.reasons.join(', ')}` : ''}`}>
+        <Svg width={SCORE_RING} height={SCORE_RING} style={StyleSheet.absoluteFill}>
+          <Circle cx={SCORE_RING / 2} cy={SCORE_RING / 2} r={r} stroke={theme.backgroundElement} strokeWidth={SCORE_STROKE} fill="none" />
+          <Circle
+            cx={SCORE_RING / 2}
+            cy={SCORE_RING / 2}
+            r={r}
+            stroke={color}
+            strokeWidth={SCORE_STROKE}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={circumference * (1 - score.value / 100)}
+            transform={`rotate(-90 ${SCORE_RING / 2} ${SCORE_RING / 2})`}
+          />
+        </Svg>
+        <ThemedText style={styles.scoreValue}>{score.value}</ThemedText>
+      </View>
+      <View style={styles.scoreText} importantForAccessibility="no-hide-descendants">
+        <MonoLabel>Score FitLab</MonoLabel>
+        <ThemedText style={styles.scoreLabel} numberOfLines={1}>
+          {score.label}
+        </ThemedText>
+        {score.reasons.length ? (
+          <View style={styles.scoreReasonsRow}>
+            {score.reasons.map((reason, i) => (
+              <View key={reason} style={styles.scoreReasonsRow}>
+                {i > 0 ? (
+                  <ThemedText style={styles.scoreReasons} themeColor="textTertiary">
+                    ·
+                  </ThemedText>
+                ) : null}
+                <ThemedText style={styles.scoreReasons} themeColor="textSecondary" numberOfLines={1}>
+                  {reason}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </FlatCard>
   );
 }
 
@@ -789,6 +902,14 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     fontWeight: '700',
   },
+  rowSubLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rowSubText: {
+    flexShrink: 1,
+  },
   rowSub: {
     fontSize: 14,
     lineHeight: 18,
@@ -823,27 +944,86 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   detailContent: {
+    flexGrow: 1,
     paddingHorizontal: PAGE_PADDING,
-    paddingBottom: 24,
-    gap: 14,
+    paddingTop: 4,
+    gap: 12,
   },
   hero: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: 14,
+  },
+  heroText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   detailName: {
-    marginTop: 10,
-    fontSize: 28,
-    lineHeight: 36,
+    fontSize: 24,
+    lineHeight: 29,
     fontWeight: '800',
-    letterSpacing: -0.5,
-    textAlign: 'center',
+    letterSpacing: -0.4,
   },
   detailSub: {
-    fontSize: 16,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
+  },
+  scoreCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  scoreRing: {
+    width: SCORE_RING,
+    height: SCORE_RING,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scoreValue: {
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  scoreText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  scoreLabel: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '700',
+  },
+  scoreReasonsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    overflow: 'hidden',
+  },
+  scoreReasons: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  scorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  scorePillDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  scorePillText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   cardTitle: {
     fontSize: 17,
@@ -855,7 +1035,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   stepper: {
     flexDirection: 'row',
@@ -863,9 +1043,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -892,8 +1072,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   summary: {
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 10,
   },
   summaryTop: {
     flexDirection: 'row',
@@ -907,8 +1088,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   summaryKcalValue: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 32,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
@@ -953,28 +1134,26 @@ const styles = StyleSheet.create({
   },
   valuesCard: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 6,
+    paddingVertical: 12,
+    gap: 8,
   },
-  valueRow: {
+  valuesRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 11,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  valueRowFirst: {
-    marginTop: 10,
+  valueCell: {
+    flex: 1,
+    gap: 1,
   },
   valueLabel: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '500',
   },
   valueText: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '500',
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   footer: {
     paddingHorizontal: PAGE_PADDING,
