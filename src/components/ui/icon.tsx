@@ -154,6 +154,8 @@ const ICONS = {
   moon: { set: 'ion', name: 'moon' },
   chevronUp: { set: 'ion', name: 'chevron-up' },
   download: { set: 'ion', name: 'download-outline' },
+  share: { set: 'ion', name: 'share-outline' },
+  copy: { set: 'ion', name: 'copy-outline' },
   refresh: { set: 'ion', name: 'refresh-outline' },
   swap: { set: 'ion', name: 'swap-vertical' },
   lock: { set: 'ion', name: 'lock-closed-outline' },

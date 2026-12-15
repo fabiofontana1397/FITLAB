@@ -1,6 +1,8 @@
-import { Modal, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { DishPhoto, DishPlaceholder } from '@/components/nutrition/dish-photo';
+import { DishPhoto, DishPlaceholder, mealImageUri } from '@/components/nutrition/dish-photo';
+import { StickerSharePopup } from '@/components/share/sticker-share-popup';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { ListGroup } from '@/components/ui/list-group';
@@ -11,6 +13,8 @@ import { dishImage } from '@/lib/planning/fitlab/dish-images';
 import { recipeForDish, WEIGHT_BASIS_NOTE } from '@/lib/planning/fitlab/recipes';
 import type { PlanMeal } from '@/lib/planning/types';
 import { appLocale } from '@/lib/i18n/locale';
+import { openPopup } from '@/lib/open-popup';
+import { canMakeStickers } from '@/lib/share/share-image';
 
 const MEAL_PHOTO = 232;
 
@@ -41,6 +45,7 @@ function MealRecipeContent({ meal, onClose }: { meal: PlanMeal; onClose: () => v
   const photo = dishImage(meal.recipe?.dishId, meal.items.map((i) => i.name));
   const recipe = recipeForDish(meal.recipe?.dishId);
   const title = meal.recipe?.name ?? meal.label;
+  const [shareOpen, setShareOpen] = useState(false);
 
   const numbers: { label: string; value: string }[] = [
     ...(meal.totalKcal > 0 ? [{ label: 'kcal', value: meal.totalKcal.toLocaleString(appLocale()) }] : []),
@@ -54,7 +59,22 @@ function MealRecipeContent({ meal, onClose }: { meal: PlanMeal; onClose: () => v
   ];
 
   return (
-    <SheetScreen title={title} eyebrow={`${meal.label} · ${meal.time}`} onClose={onClose} contentContainerStyle={styles.content}>
+    <SheetScreen
+      title={title}
+      eyebrow={`${meal.label} · ${meal.time}`}
+      onClose={onClose}
+      contentContainerStyle={styles.content}
+      headerAction={
+        canMakeStickers && meal.totalKcal > 0 ? (
+          <Pressable
+            onPress={() => openPopup(() => setShareOpen(true))}
+            accessibilityRole="button"
+            accessibilityLabel="Condividi la ricetta nelle storie"
+            style={({ pressed }) => [styles.shareButton, { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 }]}>
+            <Icon name="share" size={19} color={theme.text} />
+          </Pressable>
+        ) : null
+      }>
       <View style={styles.hero}>{photo ? <DishPhoto image={photo} size={MEAL_PHOTO} radius={28} /> : <DishPlaceholder size={MEAL_PHOTO} radius={28} />}</View>
 
       {recipe ? (
@@ -117,6 +137,25 @@ function MealRecipeContent({ meal, onClose }: { meal: PlanMeal; onClose: () => v
           </ThemedText>
         </>
       ) : null}
+      {canMakeStickers ? (
+        <StickerSharePopup
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          subtitle="Il piatto del tuo piano, da incollare in una storia."
+          fileName={`fitlab-${(meal.recipe?.dishId ?? meal.slotId).replace(/[^a-z0-9-]/gi, '-')}`}
+          initialStyle="card"
+          toggles={meal.macros ? [{ id: 'macros', label: 'Mostra i macro', initial: true }] : []}
+          build={(_, t) => ({
+            kind: 'dish',
+            slotLabel: meal.label,
+            name: title,
+            kcal: meal.totalKcal,
+            macros: meal.macros ? { protein: meal.macros.protein, carbs: meal.macros.carbs, fats: meal.macros.fats } : null,
+            imageUrl: photo ? (mealImageUri(photo, true) ?? null) : null,
+            showMacros: t.macros ?? false,
+          })}
+        />
+      ) : null}
     </SheetScreen>
   );
 }
@@ -124,6 +163,7 @@ function MealRecipeContent({ meal, onClose }: { meal: PlanMeal; onClose: () => v
 const styles = StyleSheet.create({
   content: { gap: Spacing.four },
   hero: { alignItems: 'center' },
+  shareButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   intro: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   facts: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   factItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
