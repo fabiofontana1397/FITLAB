@@ -1,4 +1,4 @@
-// Calories and macros from a photo of a meal: client for the analyze-meal Edge Function.
+// Calories and macros from a photo of a meal: client for the analyze-meal Edge Function (Gemini, no Claude credits).
 // The model recognises the foods on the plate, estimates their grams and matches them to the FitLab catalogue;
 // foods the catalogue does not have come back with values per 100 g, already saved in food_items (source 'photo')
 // so they can be logged and read back on any device like every other food.
@@ -83,8 +83,11 @@ export async function analyzeMealPhoto(photo: MealPhoto): Promise<MealPhotoResul
     }
     if (status === 404) throw new Error('Il riconoscimento da foto non è ancora attivo sul server.');
     if (status === 401) throw new Error('Sessione scaduta: esci e rientra, poi riprova.');
+    if (status === 429 || detail === 'daily_limit') throw new Error('Hai raggiunto le foto dei pasti di oggi. Domani potrai usarle di nuovo; intanto cerca gli alimenti per nome.');
+    if (status === 503) throw new Error('Il riconoscimento da foto è molto richiesto in questo momento. Riprova tra un minuto.');
     if (/troppo grande/i.test(detail)) throw new Error('La foto è troppo grande. Riprova con una foto normale del piatto.');
-    if (/credit|billing|rate_limit|overloaded/i.test(detail)) throw new Error('Il riconoscimento da foto non è disponibile in questo momento. Riprova più tardi.');
+    if (/GEMINI_API_KEY/i.test(detail)) throw new Error('Il riconoscimento da foto non è ancora configurato sul server.');
+    if (/quota|billing|rate/i.test(detail)) throw new Error('Il riconoscimento da foto non è disponibile in questo momento. Riprova più tardi.');
     throw new Error('Non riesco ad analizzare la foto. Riprova tra poco.');
   }
   const raw = data as { dish?: string; items?: { foodId: string; grams: number; confidence: MealPhotoItem['confidence']; food?: Raw }[] };

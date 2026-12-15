@@ -27,6 +27,3 @@ export const PHOTO_ANALYSIS_MODEL = 'claude-sonnet-5';
 // Reading a workout card or a diet from a photo/PDF: the cheapest model with vision and structured outputs
 // (about $0.001 per scan, ~20x less than Sonnet). It runs only when the person picks a file.
 export const WORKOUT_CARD_MODEL = 'claude-haiku-5-5';
-// Calories and macros from a photo of a meal: the same cheap vision model, with the FitLab catalogue cached in the
-// system prompt. Runs only when the person takes a photo of their plate.
-export const MEAL_PHOTO_MODEL = WORKOUT_CARD_MODEL;
