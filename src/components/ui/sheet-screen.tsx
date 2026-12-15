@@ -75,6 +75,8 @@ export type SheetScreenProps = {
   /** No large title: the content starts right under the close button, for a sheet whose content says what it is
    * (the "Data e ora" calendar) and needs the height. `title` is still read out as the sheet's name. */
   hideTitle?: boolean;
+  /** A round button beside the close button (e.g. share), drawn the same way. */
+  headerAction?: React.ReactNode;
 };
 
 /**
@@ -89,7 +91,7 @@ export type SheetScreenProps = {
  * same way on iOS, Android and web rather than leaving the sheet to each
  * platform's own modal presentation.
  */
-export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = '/', contentContainerStyle, onClose, scroll = true, footer, hideTitle = false }: SheetScreenProps) {
+export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = '/', contentContainerStyle, onClose, scroll = true, footer, hideTitle = false, headerAction }: SheetScreenProps) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
@@ -215,6 +217,7 @@ export function SheetScreen({ title, eyebrow, leading, children, fallbackHref = 
           <SheetGrabber top={8} />
 
           <GlassCloseButton onPress={close} size={CLOSE_SIZE} style={styles.closeButton} />
+          {headerAction ? <View style={styles.headerAction}>{headerAction}</View> : null}
 
           {scroll ? (
             <Animated.View style={[styles.scroll, bodyStyle]}>
@@ -313,6 +316,12 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     fontWeight: '500',
     letterSpacing: -1.4,
+  },
+  headerAction: {
+    position: 'absolute',
+    top: CLOSE_INSET,
+    right: CLOSE_INSET + CLOSE_SIZE + 10,
+    zIndex: 2,
   },
   closeButton: {
     position: 'absolute',

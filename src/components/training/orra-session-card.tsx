@@ -28,6 +28,8 @@ export type OrraSessionCardProps = {
   kcal: number;
   /** "Da fare | Fatto" (today and the past days). */
   onToggle?: (done: boolean) => void;
+  /** Once done: a "Condividi" pill that opens the session's sticker for a story. */
+  onShare?: () => void;
   /** A day still to come: "Anticipa" in place of the switch. */
   onSwap?: () => void;
 };
@@ -40,7 +42,7 @@ export type OrraSessionCardProps = {
  * On "Fatto" the white thumb glides across and the kcal fade in next to the name, counting up from 0; the name never
  * moves. A success haptic on the tap. "Da fare" takes it back. A session done already shows its kcal as they are.
  */
-export function OrraSessionCard({ heading, monthIndex, title, minutes, exerciseCount, progress, done, kcal, onToggle, onSwap }: OrraSessionCardProps) {
+export function OrraSessionCard({ heading, monthIndex, title, minutes, exerciseCount, progress, done, kcal, onToggle, onSwap, onShare }: OrraSessionCardProps) {
   const reduceMotion = useReducedMotion();
   const [animate, setAnimate] = useState(false);
   const [trackW, setTrackW] = useState(0);
@@ -121,6 +123,18 @@ export function OrraSessionCard({ heading, monthIndex, title, minutes, exerciseC
             {exerciseCount} {exerciseCount === 1 ? 'esercizio' : 'esercizi'}
           </ThemedText>
         </View>
+        {done && onShare ? (
+          <Animated.View entering={animate && !reduceMotion ? FadeIn.duration(260).delay(200) : undefined} exiting={reduceMotion ? undefined : FadeOut.duration(150)} style={styles.shareWrap}>
+            <Pressable
+              onPress={onShare}
+              accessibilityRole="button"
+              accessibilityLabel={`Condividi ${title} nelle storie`}
+              style={({ pressed }) => [styles.share, { opacity: pressed ? 0.8 : 1 }]}>
+              <Icon name="share" size={13} color="#111111" />
+              <ThemedText style={styles.shareText}>Condividi</ThemedText>
+            </Pressable>
+          </Animated.View>
+        ) : null}
       </View>
 
       <View style={styles.foot}>
@@ -170,6 +184,10 @@ const styles = StyleSheet.create({
   kcalValue: { minWidth: 30, textAlign: 'right', fontSize: 15, lineHeight: 19, fontWeight: '600', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
   kcalUnit: { fontSize: 12, lineHeight: 19, color: 'rgba(255,255,255,0.85)' },
   meta: { marginTop: 4, flexDirection: 'row', gap: 14 },
+  // Over the row's right end, so the row (and the card) keeps its height when the pill comes in.
+  shareWrap: { position: 'absolute', right: 0, top: -5 },
+  share: { height: 28, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 5 },
+  shareText: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: '#111111' },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   foot: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   segments: { flex: 1, flexDirection: 'row', gap: 4, height: 4 },

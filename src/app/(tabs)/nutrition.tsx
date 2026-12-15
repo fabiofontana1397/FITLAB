@@ -6,6 +6,9 @@ import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValu
 
 import { openPopup } from '@/lib/open-popup';
 import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
+import { DayCompleteCard } from '@/components/share/day-complete-card';
+import { StickerSharePopup } from '@/components/share/sticker-share-popup';
+import { canMakeStickers } from '@/lib/share/share-image';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
 import { MealCard } from '@/components/nutrition/meal-card';
 import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
@@ -83,6 +86,7 @@ function CalorieTracking() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [recipeMeal, setRecipeMeal] = useState<PlanMeal | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const theme = useTheme();
   // Every meal opens showing its foods; tapping a meal's header folds it.
   const [foldedSlots, setFoldedSlots] = useState<MealSlot[]>([]);
@@ -180,6 +184,12 @@ function CalorieTracking() {
     { key: 'carbs' as const, label: 'C', color: '#FFFFFF', target: macroTargets.carbs },
     { key: 'fats' as const, label: 'G', color: '#FFFFFF', target: macroTargets.fats },
   ];
+  // The day is complete when every meal has something logged and the calories are within 5% of the goal: then it can
+  // be shared as a sticker in an Instagram story (web only: the sticker is drawn on a canvas).
+  const mealsDone = mealSlots.map((meta) => entriesForSlot(entries, meta.id, selectedDate).length > 0);
+  const dayComplete =
+    canMakeStickers && selectedDate <= today && mealSlots.length > 0 && mealsDone.every(Boolean) && calorieTarget > 0 && Math.abs(calorieRatio - 1) <= 0.05;
+  const stickerDate = new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', '').toUpperCase();
   const appScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const heroColor = appScheme === 'dark' ? HERO_DARK : HERO_LIGHT;
   useHeroStatusBar();
@@ -219,6 +229,12 @@ function CalorieTracking() {
           />
         </View>
       </ColorSchemeOverride.Provider>
+
+      {dayComplete ? (
+        <View style={styles.dayComplete}>
+          <DayCompleteCard kcal={totals.kcal} target={calorieTarget} onShare={() => openPopup(() => setShareOpen(true))} />
+        </View>
+      ) : null}
 
       <View style={styles.mealsHeader}>
         <ThemedText style={styles.sectionTitle}>{mealsHeading}</ThemedText>
@@ -278,6 +294,33 @@ function CalorieTracking() {
       <FoodLogExportPopup visible={exportOpen} onClose={() => setExportOpen(false)} selectedDate={selectedDate} targetFor={targetFor} />
 
       <MealRecipeSheet meal={recipeMeal} onClose={() => setRecipeMeal(null)} />
+
+      {dayComplete ? (
+        <StickerSharePopup
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          subtitle="La tua giornata in target, da incollare in una storia."
+          fileName={`fitlab-giornata-${selectedDate}`}
+          toggles={[
+            { id: 'macros', label: 'Mostra i macro', initial: true },
+            { id: 'target', label: 'Mostra l’obiettivo kcal', initial: true },
+          ]}
+          build={(_, t) => ({
+            kind: 'day',
+            dateLabel: stickerDate,
+            kcal: totals.kcal,
+            target: calorieTarget,
+            macros: [
+              { label: 'Proteine', grams: totals.protein, target: macroTargets.protein },
+              { label: 'Carbo', grams: totals.carbs, target: macroTargets.carbs },
+              { label: 'Grassi', grams: totals.fats, target: macroTargets.fats },
+            ],
+            meals: mealSlots.map((meta, i) => ({ short: meta.label.slice(0, 3), done: mealsDone[i] })),
+            showMacros: t.macros,
+            showTarget: t.target,
+          })}
+        />
+      ) : null}
 
       <FoodSearchModal
         visible={activeSlot != null}
@@ -561,6 +604,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: '500',
   },
+  dayComplete: { marginTop: 18 },
   mealsHeader: {
     marginTop: 18,
     marginBottom: 8,

@@ -15,6 +15,8 @@ import { TabHeader } from '@/components/tab-header';
 import { MonoLabel, StatPill } from '@/components/orra/orra';
 import { useCountUp } from '@/components/energy-guide/use-play-value';
 import { OrraSessionCard } from '@/components/training/orra-session-card';
+import { StickerSharePopup } from '@/components/share/sticker-share-popup';
+import { canMakeStickers } from '@/lib/share/share-image';
 import { DoneSwitch } from '@/components/training/done-switch';
 import { LogActivityModal } from '@/components/training/log-activity-modal';
 import { LoggedActivitiesCard } from '@/components/training/logged-activities-card';
@@ -59,6 +61,8 @@ function PlanTraining() {
   const addActivityEntry = useActivityLogStore((s) => s.addEntry);
   const [isLogActivityVisible, setLogActivityVisible] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // The date whose session is being shared as a sticker.
+  const [shareDate, setShareDate] = useState<string | null>(null);
   // The session whose exercises are unfolded under its box (one at a time).
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const swaps = useTrainingSwapStore((s) => s.swaps);
@@ -279,6 +283,7 @@ function PlanTraining() {
                     kcal={plannedSessionKcal(day, ctx)}
                     onToggle={date <= today ? (next) => next !== done && toggleDayComplete(date) : undefined}
                     onSwap={date > today ? () => swapWithToday(date) : undefined}
+                    onShare={canMakeStickers ? () => openPopup(() => setShareDate(date)) : undefined}
                   />
                   <View style={styles.exercisesHead}>
                     <ThemedText style={styles.exercisesTitle} accessibilityRole="header">
@@ -344,6 +349,40 @@ function PlanTraining() {
         onSelectDate={selectDateFromCalendar}
         onClose={() => setCalendarOpen(false)}
       />
+
+      {canMakeStickers && trainingPlan ? (
+        <StickerSharePopup
+          visible={shareDate != null}
+          onClose={() => setShareDate(null)}
+          subtitle="La seduta fatta, da incollare in una storia."
+          fileName={`fitlab-seduta-${shareDate ?? today}`}
+          initialStyle="card"
+          variants={[
+            { id: 'card', label: 'Scheda' },
+            { id: 'numbers', label: 'Solo numeri' },
+          ]}
+          toggles={[{ id: 'week', label: 'Mostra la settimana', initial: true }]}
+          build={(variant, t) => {
+            const date = shareDate ?? today;
+            const day = dayPlanOf(date);
+            const label = new Date(`${date}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+            return {
+              kind: 'workout',
+              dateLabel: label.charAt(0).toUpperCase() + label.slice(1),
+              title: day?.title ?? 'Allenamento',
+              minutes: plannedSessionMinutes(day, ctx),
+              kcal: day ? plannedSessionKcal(day, ctx) : 0,
+              exercises: (day?.exercises ?? []).length,
+              sets: (day?.exercises ?? []).reduce((n, ex) => n + (ex.sets ?? 0), 0),
+              weekDone,
+              weekPlanned,
+              week: viewedWeekDates.map((d) => (dayPlanOf(d)?.type === 'workout' ? (isDayComplete(d) ? 'done' : 'todo') : 'rest')),
+              showWeek: t.week,
+              numbersOnly: variant === 'numbers',
+            };
+          }}
+        />
+      ) : null}
 
       <LogActivityModal
         visible={isLogActivityVisible}
