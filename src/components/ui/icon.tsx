@@ -2,6 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   Apple,
   Bean,
+  Camera,
   BicepsFlexed,
   CircleCheck,
   Carrot,
@@ -54,6 +55,8 @@ const LUCIDE_ICONS = {
   crosshair: Crosshair,
   water: GlassWater,
   barcode: ScanBarcode,
+  // The camera next to the barcode in "Aggiungi alimento": calories and macros from a photo of the plate.
+  mealPhoto: Camera,
   mealSun: Coffee,
   mealMidday: Utensils,
   mealMoon: ConciergeBell,

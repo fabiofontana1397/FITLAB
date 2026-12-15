@@ -8,7 +8,7 @@ import { registerExternalFoods, type FoodItem } from '@/lib/mock/food-database';
 import { supabase } from '@/lib/supabase/client';
 import { useExternalFoodsStore } from '@/store/external-foods-store';
 
-type Raw = {
+export type Raw = {
   id: string;
   name: string;
   brand?: string | null;
@@ -44,7 +44,7 @@ const optNum = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-function toFood(r: Raw): FoodItem {
+export function toFood(r: Raw): FoodItem {
   return {
     id: r.id,
     name: r.name,
@@ -57,7 +57,7 @@ function toFood(r: Raw): FoodItem {
     defaultPortionG: Number(r.defaultPortionG ?? r.default_portion_g) || 100,
     barcode: r.barcode ?? null,
     imageUrl: r.imageUrl ?? r.image_url ?? null,
-    source: r.source === 'fatsecret' ? 'fatsecret' : 'openfoodfacts',
+    source: r.source === 'fatsecret' ? 'fatsecret' : r.source === 'photo' ? 'photo' : 'openfoodfacts',
     fiber100: optNum(r.fiber100) ?? undefined,
     sugars100: optNum(r.sugars100),
     satFat100: optNum(r.satFat100 ?? r.sat_fat100),

@@ -1,8 +1,9 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { BarcodeScanner } from '@/components/nutrition/barcode-scanner';
 import { FoodScoreSheet, useScoreColor } from '@/components/nutrition/food-score-sheet';
@@ -16,6 +17,7 @@ import { SheetScreen } from '@/components/ui/sheet-screen';
 import { HorizontalScrollDefaults, ListDefaults } from '@/constants/scroll';
 import { Layout } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { analyzeMealPhoto, pickMealPhoto, type MealPhotoItem } from '@/lib/api/meal-photo';
 import { instantSearchResults, lookupBarcode, rememberFood, searchFoodDatabase, searchOnlineFoods, warmUpFoodSearch } from '@/lib/api/food-search';
 import { hapticSelection, hapticSuccess, hapticToggle } from '@/lib/haptics';
 import { FOOD_DATABASE, findFood, searchFood, type FoodItem } from '@/lib/mock/food-database';
@@ -143,6 +145,13 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
   const [hint, setHint] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
+  /** A photo of the meal: being read, or its foods to check before they are logged. */
+  const [photo, setPhoto] = useState<
+    | { uri: string; status: 'analyzing' }
+    | { uri: string; status: 'review'; dish: string; items: MealPhotoItem[] }
+    | null
+  >(null);
+  const photoRequest = useRef(0);
   /** Packaged products for the current search, from our database (the bundled catalogue answers instantly, these follow as the person types). */
   const [remote, setRemote] = useState<{ query: string; foods: FoodItem[] } | null>(null);
   /** Live Open Food Facts results, asked only with the keyboard's search key (products the database does not have yet). */
@@ -281,6 +290,55 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
     } finally {
       setLookingUp(false);
     }
+  };
+
+  const handlePhoto = async () => {
+    setHint(null);
+    let picked;
+    try {
+      picked = await pickMealPhoto();
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : 'Non riesco ad aprire la fotocamera.');
+      return;
+    }
+    if (!picked) return;
+    hapticSelection();
+    const request = ++photoRequest.current;
+    setPhoto({ uri: picked.uri, status: 'analyzing' });
+    try {
+      const result = await analyzeMealPhoto(picked);
+      if (request !== photoRequest.current) return;
+      if (result.items.length === 0) {
+        setPhoto(null);
+        setHint('Non vedo alimenti in questa foto. Riprova inquadrando il piatto dall’alto.');
+        return;
+      }
+      hapticSuccess();
+      setPhoto({ uri: picked.uri, status: 'review', dish: result.dish, items: result.items });
+    } catch (err) {
+      if (request !== photoRequest.current) return;
+      setPhoto(null);
+      setHint(err instanceof Error ? err.message : 'Non riesco ad analizzare la foto. Riprova tra poco.');
+    }
+  };
+
+  const cancelPhoto = () => {
+    photoRequest.current++;
+    setPhoto(null);
+  };
+
+  const setPhotoItems = (update: (items: MealPhotoItem[]) => MealPhotoItem[]) =>
+    setPhoto((p) => (p && p.status === 'review' ? { ...p, items: update(p.items) } : p));
+
+  const savePhotoMeal = () => {
+    if (!slot || !photo || photo.status !== 'review' || photo.items.length === 0) return;
+    for (const item of photo.items) {
+      rememberFood(item.food);
+      addEntry(slot, item.food.id, item.grams, date);
+    }
+    hapticSuccess();
+    onClose();
+    onSaved?.();
   };
 
   const bump = (delta: number) => {
@@ -458,6 +516,40 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
     );
   }
 
+  // ── Photo of the meal ────────────────────────────────────────────────────
+  if (photo?.status === 'analyzing') {
+    return (
+      <SheetScreen title="Foto del pasto" {...sheetProps}>
+        <View style={styles.scanWrap}>
+          <PhotoScanning uri={photo.uri} />
+          <ThemedText style={styles.photoStatus}>Riconosco gli alimenti…</ThemedText>
+          <ThemedText style={styles.photoStatusSub} themeColor="textTertiary">
+            Stimo grammi, calorie e macro di ogni alimento nel piatto.
+          </ThemedText>
+          <Pressable onPress={cancelPhoto} accessibilityRole="button" style={styles.deleteLink}>
+            <ThemedText>Annulla</ThemedText>
+          </Pressable>
+        </View>
+      </SheetScreen>
+    );
+  }
+
+  if (photo?.status === 'review') {
+    return (
+      <PhotoReview
+        uri={photo.uri}
+        dish={photo.dish}
+        items={photo.items}
+        sheetProps={sheetProps}
+        onBack={cancelPhoto}
+        onRetake={handlePhoto}
+        onChangeGrams={(index, grams) => setPhotoItems((items) => items.map((it, i) => (i === index ? { ...it, grams } : it)))}
+        onRemove={(index) => setPhotoItems((items) => items.filter((_, i) => i !== index))}
+        onSave={savePhotoMeal}
+      />
+    );
+  }
+
   // ── Barcode scanner ──────────────────────────────────────────────────────
   if (scanning) {
     return (
@@ -507,16 +599,25 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
           ) : null}
         </View>
         {searching ? null : (
-          <Pressable
-            onPress={() => {
-              setHint(null);
-              setScanning(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Scansiona il codice a barre"
-            style={[styles.barcodeButton, { backgroundColor: theme.backgroundElement }]}>
-            <Icon name="barcode" size={26} color={theme.text} />
-          </Pressable>
+          <>
+            <Pressable
+              onPress={() => {
+                setHint(null);
+                setScanning(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Scansiona il codice a barre"
+              style={[styles.barcodeButton, { backgroundColor: theme.backgroundElement }]}>
+              <Icon name="barcode" size={26} color={theme.text} />
+            </Pressable>
+            <Pressable
+              onPress={handlePhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Fotografa il piatto per stimare calorie e macro"
+              style={[styles.barcodeButton, { backgroundColor: theme.backgroundElement }]}>
+              <Icon name="mealPhoto" size={24} color={theme.text} />
+            </Pressable>
+          </>
         )}
       </View>
       {hint ? (
@@ -771,6 +872,179 @@ function FavoriteStar({ active, name, onPress }: { active: boolean; name: string
   );
 }
 
+/** The photo while it is read: rounded, with a soft light line that sweeps down over the plate. */
+function PhotoScanning({ uri }: { uri: string }) {
+  const theme = useTheme();
+  const [height, setHeight] = useState(0);
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    sweep.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.cubic) }), -1, true);
+  }, [sweep]);
+  const lineStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sweep.value * Math.max(0, height - 80) }] }));
+  return (
+    <View style={[styles.photoFrame, { backgroundColor: theme.backgroundElement }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+      <Animated.View pointerEvents="none" style={[styles.photoSweep, lineStyle]}>
+        <LinearGradient colors={['#FFFFFF00', '#FFFFFF59', '#FFFFFF00']} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+    </View>
+  );
+}
+
+type PhotoReviewProps = {
+  uri: string;
+  dish: string;
+  items: MealPhotoItem[];
+  sheetProps: { onClose: () => void; scroll: false; contentContainerStyle: object };
+  onBack: () => void;
+  onRetake: () => void;
+  onChangeGrams: (index: number, grams: number) => void;
+  onRemove: (index: number) => void;
+  onSave: () => void;
+};
+
+/**
+ * What the photo found, to check before it is logged: the plate and the dish's name, its calories and macros
+ * (as on a food's detail: kcal big, one bar split by colour), then each food with its grams (− / +) and an ×
+ * to drop it, and "Aggiungi al pasto". The totals follow every change.
+ */
+function PhotoReview({ uri, dish, items, sheetProps, onBack, onRetake, onChangeGrams, onRemove, onSave }: PhotoReviewProps) {
+  const theme = useTheme();
+  const totals = items.reduce(
+    (acc, { food, grams }) => {
+      const r = grams / 100;
+      return { kcal: acc.kcal + food.kcal100 * r, protein: acc.protein + food.protein100 * r, carbs: acc.carbs + food.carbs100 * r, fats: acc.fats + food.fats100 * r };
+    },
+    { kcal: 0, protein: 0, carbs: 0, fats: 0 }
+  );
+  const macros = [
+    { label: 'Proteine', value: totals.protein, kcal: totals.protein * 4, color: theme.accent },
+    { label: 'Carboidrati', value: totals.carbs, kcal: totals.carbs * 4, color: theme.brandGreen },
+    { label: 'Grassi', value: totals.fats, kcal: totals.fats * 9, color: theme.brandYellow },
+  ];
+  const macroKcal = macros.reduce((sum, m) => sum + m.kcal, 0);
+  const totalGrams = items.reduce((sum, i) => sum + i.grams, 0);
+
+  return (
+    <SheetScreen title="Foto del pasto" {...sheetProps}>
+      <View style={styles.detailHeader}>
+        <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Indietro" style={styles.iconButton}>
+          <Icon name="arrowBack" size={26} color={theme.text} />
+        </Pressable>
+        <Pressable onPress={onRetake} hitSlop={8} accessibilityRole="button" accessibilityLabel="Scatta un'altra foto" style={styles.retake}>
+          <Icon name="mealPhoto" size={18} color={theme.text} />
+          <ThemedText style={styles.retakeLabel}>Rifai</ThemedText>
+        </Pressable>
+      </View>
+
+      <ScrollView style={styles.flex} contentContainerStyle={styles.photoContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <Image source={{ uri }} style={[styles.photoThumb, { backgroundColor: theme.backgroundElement }]} contentFit="cover" accessibilityIgnoresInvertColors />
+          <View style={styles.heroText}>
+            <MonoLabel>Stima da foto</MonoLabel>
+            <ThemedText style={styles.detailName} numberOfLines={2} accessibilityRole="header">
+              {dish || 'Il tuo pasto'}
+            </ThemedText>
+            <ThemedText style={styles.detailSub} themeColor="textTertiary" numberOfLines={1}>
+              {items.length} {items.length === 1 ? 'alimento' : 'alimenti'} · {Math.round(totalGrams)} g
+            </ThemedText>
+          </View>
+        </View>
+
+        <FlatCard radius={20} style={styles.summary}>
+          <View style={styles.summaryTop}>
+            <View>
+              <MonoLabel>Calorie</MonoLabel>
+              <View style={styles.summaryKcalRow}>
+                <ThemedText style={styles.summaryKcalValue}>{Math.round(totals.kcal)}</ThemedText>
+                <ThemedText style={styles.summaryKcalUnit} themeColor="textSecondary">kcal</ThemedText>
+              </View>
+            </View>
+          </View>
+          <View style={[styles.summaryBar, { backgroundColor: theme.backgroundElement }]}>
+            {macroKcal > 0 ? macros.map((m) => (m.kcal > 0 ? <View key={m.label} style={{ flex: m.kcal, backgroundColor: m.color }} /> : null)) : null}
+          </View>
+          <View style={styles.summaryMacros}>
+            {macros.map((macro) => (
+              <View key={macro.label} style={styles.summaryMacro} accessible accessibilityLabel={`${macro.label} ${Math.round(macro.value)} grammi`}>
+                <View style={styles.summaryMacroLabelRow}>
+                  <View style={[styles.summaryDot, { backgroundColor: macro.color }]} />
+                  <MonoLabel numberOfLines={1}>{macro.label}</MonoLabel>
+                </View>
+                <ThemedText style={styles.summaryMacroValue}>{Math.round(macro.value)} g</ThemedText>
+              </View>
+            ))}
+          </View>
+        </FlatCard>
+
+        <MonoLabel style={styles.photoListLabel}>Alimenti nel piatto</MonoLabel>
+        {items.map((item, index) => (
+          <FlatCard key={`${item.food.id}-${index}`} radius={20} style={styles.photoRow}>
+            <FoodThumb foodId={item.food.id} variant="row" />
+            <View style={styles.rowText}>
+              <ThemedText style={styles.photoRowName} numberOfLines={2}>
+                {item.food.name}
+              </ThemedText>
+              <ThemedText style={styles.rowSub} themeColor="textTertiary" numberOfLines={1}>
+                {Math.round((item.food.kcal100 * item.grams) / 100)} kcal{item.confidence === 'bassa' ? ' · da verificare' : ''}
+              </ThemedText>
+            </View>
+            <View style={styles.photoStepper}>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  onChangeGrams(index, Math.max(GRAMS_STEP, item.grams - GRAMS_STEP));
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.food.name}: meno ${GRAMS_STEP} grammi`}
+                style={[styles.photoStep, { backgroundColor: theme.text }]}>
+                <Icon name="minusSign" size={14} color={theme.background} />
+              </Pressable>
+              <ThemedText style={styles.photoGrams}>{item.grams} g</ThemedText>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  onChangeGrams(index, item.grams + GRAMS_STEP);
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.food.name}: più ${GRAMS_STEP} grammi`}
+                style={[styles.photoStep, { backgroundColor: theme.text }]}>
+                <Icon name="plus" size={14} color={theme.background} />
+              </Pressable>
+            </View>
+            <Pressable
+              onPress={() => {
+                hapticToggle(false);
+                onRemove(index);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Togli ${item.food.name}`}
+              style={styles.photoRemove}>
+              <Icon name="close" size={16} color={theme.textTertiary} />
+            </Pressable>
+          </FlatCard>
+        ))}
+        <ThemedText style={styles.photoNote} themeColor="textTertiary">
+          Valori stimati dalla foto: controlla le grammature prima di aggiungere.
+        </ThemedText>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Pressable
+          onPress={onSave}
+          disabled={items.length === 0}
+          accessibilityRole="button"
+          style={[styles.cta, { backgroundColor: theme.accent }, items.length === 0 && styles.disabled]}>
+          <ThemedText style={[styles.ctaLabel, { color: theme.onAccent }]}>Aggiungi al pasto</ThemedText>
+        </Pressable>
+      </View>
+    </SheetScreen>
+  );
+}
+
 const styles = StyleSheet.create({
   // The sheet gives its content no side padding and no gap: the list, the chips and the detail lay themselves out.
   sheetContent: {
@@ -820,6 +1094,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scanWrap: { flex: 1, paddingHorizontal: PAGE_PADDING, paddingBottom: 24, gap: 12 },
+  // Photo of the meal
+  photoFrame: { width: '100%', aspectRatio: 4 / 5, maxHeight: 440, alignSelf: 'center', borderRadius: 28, overflow: 'hidden' },
+  photoSweep: { position: 'absolute', left: 0, right: 0, top: 0, height: 80 },
+  photoStatus: { marginTop: 8, textAlign: 'center', fontSize: 17, fontWeight: '600' },
+  photoStatusSub: { textAlign: 'center', fontSize: 13, lineHeight: 18, paddingHorizontal: 24 },
+  photoContent: { paddingHorizontal: PAGE_PADDING, paddingBottom: 16, gap: 12 },
+  photoThumb: { width: 72, height: 72, borderRadius: 18 },
+  photoListLabel: { marginTop: 4 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  photoRowName: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  photoStepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  photoStep: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  photoGrams: { minWidth: 46, textAlign: 'center', fontSize: 14, fontVariant: ['tabular-nums'] },
+  photoRemove: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  photoNote: { fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 2 },
+  retake: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 8 },
+  retakeLabel: { fontSize: 15, fontWeight: '600' },
   barcodeButton: {
     width: 48,
     height: 48,
