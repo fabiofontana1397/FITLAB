@@ -17,7 +17,7 @@ export type FoodItem = {
   barcode?: string | null;
   /** Front-of-pack photo of an Open Food Facts product (remote URL). */
   imageUrl?: string | null;
-  source?: 'fitlab' | 'openfoodfacts' | 'fatsecret';
+  source?: 'fitlab' | 'openfoodfacts' | 'fatsecret' | 'photo';
   /** Open Food Facts products, for the FitLab score (lib/nutrition/food-score.ts): per 100 g sugars, saturated fat, salt,
    *  fruit / vegetables / nuts %, their Nutri-Score (points and letter), additives (tags like "en:e471") and organic label. */
   sugars100?: number | null;
