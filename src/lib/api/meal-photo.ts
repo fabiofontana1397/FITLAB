@@ -22,16 +22,22 @@ export type MealPhotoResult = { dish: string; items: MealPhotoItem[] };
 export type MealPhoto = { uri: string; base64: string; mediaType: string };
 
 /** Longest side sent to the model: enough to recognise a plate, far less to upload than a 12 MP photo. */
-const MAX_SIDE = 1280;
+const MAX_SIDE = 1024;
+
+/** A photo just taken: its uri shows at once, its bytes for the server are prepared while the popup is already up. */
+export type PickedMealPhoto = { uri: string; prepare: () => Promise<MealPhoto> };
 
 /**
  * Takes the photo. On iPhone (app) the camera opens straight away; on the web version the browser's own sheet
  * offers "Scatta foto" and the photo library in one tap. Returns null if the person cancels.
+ * Nothing heavy happens here: on the web the picker no longer turns the full photo into base64 (seconds on an
+ * iPhone for a 12 MP shot), so the analysis popup can open the moment the photo is chosen.
  */
-export async function pickMealPhoto(): Promise<MealPhoto | null> {
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: Platform.OS === 'web' ? 0.9 : 0.4, base64: true, exif: false };
+export async function pickMealPhoto(): Promise<PickedMealPhoto | null> {
+  const web = Platform.OS === 'web';
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: web ? 1 : 0.4, base64: !web, exif: false };
   let result: ImagePicker.ImagePickerResult;
-  if (Platform.OS === 'web') {
+  if (web) {
     result = await ImagePicker.launchImageLibraryAsync(options);
   } else {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -40,29 +46,49 @@ export async function pickMealPhoto(): Promise<MealPhoto | null> {
   }
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
-  if (Platform.OS === 'web') {
-    const small = await downscaleOnWeb(asset.uri);
-    if (small) return small;
-  }
-  const base64 = asset.base64 ?? (asset.uri.startsWith('data:') ? asset.uri.split(',')[1] : null);
-  if (!base64) throw new Error('Non riesco a leggere la foto.');
-  return { uri: asset.uri, base64, mediaType: asset.mimeType ?? 'image/jpeg' };
+  return {
+    uri: asset.uri,
+    prepare: async () => {
+      if (web) {
+        const small = await downscaleOnWeb(asset.uri);
+        if (small) return small;
+      }
+      const base64 = asset.base64 ?? (asset.uri.startsWith('data:') ? asset.uri.split(',')[1] : null);
+      if (!base64) throw new Error('Non riesco a leggere la foto.');
+      return { uri: asset.uri, base64, mediaType: asset.mimeType ?? 'image/jpeg' };
+    },
+  };
 }
 
-/** Redraws the photo at most MAX_SIDE wide as a JPEG, in the browser. */
+/** Redraws the photo at most MAX_SIDE wide as a JPEG, in the browser (decoded off the main thread when it can). */
 async function downscaleOnWeb(uri: string): Promise<MealPhoto | null> {
   try {
-    const img = new window.Image();
-    img.src = uri;
-    await img.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    let source: CanvasImageSource;
+    let width: number;
+    let height: number;
+    if (typeof createImageBitmap === 'function') {
+      const blob = await (await fetch(uri)).blob();
+      const bitmap = await createImageBitmap(blob);
+      source = bitmap;
+      width = bitmap.width;
+      height = bitmap.height;
+    } else {
+      const img = new window.Image();
+      img.src = uri;
+      await img.decode();
+      source = img;
+      width = img.naturalWidth;
+      height = img.naturalHeight;
+    }
+    const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.naturalWidth * scale);
-    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    if ('close' in source && typeof source.close === 'function') source.close();
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
     return { uri: dataUrl, base64: dataUrl.split(',')[1], mediaType: 'image/jpeg' };
   } catch {
     return null;

@@ -306,7 +306,9 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
     const request = ++photoRequest.current;
     setPhoto({ uri: picked.uri, status: 'analyzing' });
     try {
-      const result = await analyzeMealPhoto(picked);
+      const ready = await picked.prepare();
+      if (request !== photoRequest.current) return;
+      const result = await analyzeMealPhoto(ready);
       if (request !== photoRequest.current) return;
       if (result.items.length === 0) {
         setPhoto(null);
@@ -522,10 +524,7 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
       <SheetScreen title="Foto del pasto" {...sheetProps}>
         <View style={styles.scanWrap}>
           <PhotoScanning uri={photo.uri} />
-          <ThemedText style={styles.photoStatus}>Riconosco gli alimenti…</ThemedText>
-          <ThemedText style={styles.photoStatusSub} themeColor="textTertiary">
-            Stimo grammi, calorie e macro di ogni alimento nel piatto.
-          </ThemedText>
+          <PhotoStatus />
           <Pressable onPress={cancelPhoto} accessibilityRole="button" style={styles.deleteLink}>
             <ThemedText>Annulla</ThemedText>
           </Pressable>
@@ -888,6 +887,32 @@ function PhotoScanning({ uri }: { uri: string }) {
         <LinearGradient colors={['#FFFFFF00', '#FFFFFF59', '#FFFFFF00']} style={StyleSheet.absoluteFill} />
       </Animated.View>
     </View>
+  );
+}
+
+/** What is happening while the photo is read, one step after the other, so the wait never looks stuck. */
+const PHOTO_STEPS = [
+  { title: 'Carico la foto…', after: 0 },
+  { title: 'Riconosco gli alimenti…', after: 1200 },
+  { title: 'Stimo i grammi…', after: 3500 },
+  { title: 'Calcolo calorie e macro…', after: 6000 },
+];
+
+function PhotoStatus() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = PHOTO_STEPS.slice(1).map((s, i) => setTimeout(() => setStep(i + 1), s.after));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return (
+    <>
+      <ThemedText style={styles.photoStatus} accessibilityLiveRegion="polite">
+        {PHOTO_STEPS[step].title}
+      </ThemedText>
+      <ThemedText style={styles.photoStatusSub} themeColor="textTertiary">
+        Stimo grammi, calorie e macro di ogni alimento nel piatto.
+      </ThemedText>
+    </>
   );
 }
 

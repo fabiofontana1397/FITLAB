@@ -27,9 +27,9 @@ const INSTRUCTIONS = `Sei il nutrizionista di FitLab. Ricevi la foto di un pasto
 Come lavorare:
 - Elenca ogni alimento visibile nel piatto (e nei piatti/bicchieri accanto se fanno parte del pasto), compresi i condimenti evidenti (olio, burro, salse, formaggio grattugiato). Non inventare alimenti che non si vedono; un filo d'olio su pasta o verdure condite è normale, mettilo se il piatto appare condito.
 - Stima il peso in grammi usando come riferimento le dimensioni di piatto (piano ~26 cm, fondo ~22 cm), posate, mani, bicchieri, confezioni. Sii realistico: una porzione da ristorante di pasta è ~110-130 g a secco, un petto di pollo ~150-200 g cotto.
-- Abbina ogni alimento all'alimento del CATALOGO più adatto (campo catalogId = l'id esatto del catalogo, stringa vuota se non c'è). Se nel catalogo il nome dice "(a secco)" o "(a crudo)", i grammi vanno dati in quel modo: pasta cotta ÷ 2,2 = pasta a secco; riso cotto ÷ 2,7 = riso a secco; carne o pesce cotti ÷ 0,75 = a crudo; legumi lessati ÷ 2,5 = legumi secchi (se nel catalogo esistono i legumi già cotti o in scatola, usa quelli con il peso cotto).
-- Un piatto composto che non si può scomporre bene (lasagna, pizza, panino farcito, torta, sushi misto, kebab) va come un solo alimento con catalogId vuoto, il suo nome italiano comune e la tua stima dei valori per 100 g. Usa catalogId vuoto anche quando il catalogo non ha nulla di adatto. In quel caso category è il gruppo prevalente.
-- I valori per 100 g (kcal100, protein100, carbs100, fats100) compilali sempre, anche quando c'è un catalogId (servono come controllo); kcal coerenti con i macro (4/4/9).
+- Abbina ogni alimento all'alimento del CATALOGO più adatto (campo ref = il numero della riga del catalogo, stringa vuota se non c'è). Se nel catalogo il nome dice "(a secco)" o "(a crudo)", i grammi vanno dati in quel modo: pasta cotta ÷ 2,2 = pasta a secco; riso cotto ÷ 2,7 = riso a secco; carne o pesce cotti ÷ 0,75 = a crudo; legumi lessati ÷ 2,5 = legumi secchi (se nel catalogo esistono i legumi già cotti o in scatola, usa quelli con il peso cotto).
+- Un piatto composto che non si può scomporre bene (lasagna, pizza, panino farcito, torta, sushi misto, kebab) va come un solo alimento con ref vuoto, il suo nome italiano comune e la tua stima dei valori per 100 g. Usa ref vuoto anche quando il catalogo non ha nulla di adatto. In quel caso category è il gruppo prevalente.
+- I valori per 100 g (kcal100, protein100, carbs100, fats100) servono solo quando ref è vuoto: kcal coerenti con i macro (4/4/9). Quando ref è pieno metti 0 in tutti e quattro (i valori li prende l'app dal catalogo).
 - confidence: "alta" se l'alimento e la quantità sono chiari, "media" se la quantità è incerta, "bassa" se anche l'alimento è incerto.
 - dish: un nome breve del piatto in italiano (es. "Pasta al pomodoro con insalata").
 - Se nella foto non c'è cibo, items vuoto e dish stringa vuota.
@@ -45,7 +45,7 @@ const SCHEMA = {
         type: 'object',
         properties: {
           name: { type: 'string' },
-          catalogId: { type: 'string', description: 'id esatto del catalogo, oppure stringa vuota se non c\'è' },
+          ref: { type: 'string', description: 'numero della riga del catalogo, oppure stringa vuota' },
           grams: { type: 'number' },
           category: { type: 'string', enum: [...CATEGORIES] },
           kcal100: { type: 'number' },
@@ -54,7 +54,7 @@ const SCHEMA = {
           fats100: { type: 'number' },
           confidence: { type: 'string', enum: ['alta', 'media', 'bassa'] },
         },
-        required: ['name', 'catalogId', 'grams', 'category', 'kcal100', 'protein100', 'carbs100', 'fats100', 'confidence'],
+        required: ['name', 'ref', 'grams', 'category', 'kcal100', 'protein100', 'carbs100', 'fats100', 'confidence'],
         additionalProperties: false,
       },
     },
@@ -65,7 +65,7 @@ const SCHEMA = {
 
 type ModelItem = {
   name: string;
-  catalogId: string;
+  ref: string;
   grams: number;
   category: (typeof CATEGORIES)[number];
   kcal100: number;
@@ -77,18 +77,30 @@ type ModelItem = {
 
 type CatalogRow = { id: string; name: string };
 
+// Each food is sent as "<row number>|<name>" and the model answers with the number: far fewer tokens than the ids
+// in both directions, which is most of the wait.
+
 /** The FitLab catalogue, read once per warm instance: it only changes with a deploy of the seed. */
 let catalogCache: { rows: CatalogRow[]; text: string } | null = null;
+let catalogLoading: Promise<{ rows: CatalogRow[]; text: string }> | null = null;
 
-async function loadCatalog() {
-  if (catalogCache) return catalogCache;
-  const db = createServiceRoleClient();
-  const { data, error } = await db.from('food_items').select('id, name').eq('source', 'fitlab').order('id');
-  if (error) throw error;
-  const rows = (data ?? []) as CatalogRow[];
-  catalogCache = { rows, text: rows.map((r) => `${r.id} | ${r.name}`).join('\n') };
-  return catalogCache;
+function loadCatalog() {
+  if (catalogCache) return Promise.resolve(catalogCache);
+  catalogLoading ??= (async () => {
+    const db = createServiceRoleClient();
+    const { data, error } = await db.from('food_items').select('id, name').eq('source', 'fitlab').order('id');
+    if (error) throw error;
+    const rows = (data ?? []) as CatalogRow[];
+    catalogCache = { rows, text: rows.map((r, i) => `${i + 1}|${r.name}`).join('\n') };
+    return catalogCache;
+  })().finally(() => {
+    catalogLoading = null;
+  });
+  return catalogLoading;
 }
+
+// Read the catalogue as soon as the instance boots, while the first request is still on its way.
+loadCatalog().catch(() => {});
 
 const clamp = (n: unknown, min: number, max: number) => {
   const v = Number(n);
@@ -101,7 +113,7 @@ async function photoFoodId(name: string, values: number[]): Promise<string> {
   const slug = name
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 40);
@@ -185,21 +197,16 @@ Deno.serve(async (req: Request) => {
     if (!IMAGE_TYPES.includes(mediaType)) throw new Error('Formato immagine non supportato');
     if (base64.length > MAX_BASE64_LENGTH) throw new Error('Foto troppo grande');
 
-    const catalog = await loadCatalog();
-    const known = new Set(catalog.rows.map((r) => r.id));
-
-    // The daily limit, counted on the Rome day.
+    // Catalogue and daily limit (counted on the Rome day) together.
     const db = createServiceRoleClient();
-    const romeMidnight = startOfRomeDay();
-    const { count, error: countError } = await db
-      .from('meal_photo_scans')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .gte('created_at', romeMidnight.toISOString());
+    const [catalog, { count, error: countError }] = await Promise.all([
+      loadCatalog(),
+      db.from('meal_photo_scans').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', startOfRomeDay().toISOString()),
+    ]);
     if (countError) throw countError;
     if ((count ?? 0) >= DAILY_LIMIT) return jsonResponse({ error: 'daily_limit', limit: DAILY_LIMIT }, { status: 429 });
 
-    const system = `${INSTRUCTIONS}\n\nCATALOGO (id | nome):\n${catalog.text}`;
+    const system = `${INSTRUCTIONS}\n\nCATALOGO (riga|nome):\n${catalog.text}`;
     const prompt = note?.trim() ? `Stima il pasto. Nota dell'utente: ${note.trim().slice(0, 200)}` : 'Stima il pasto.';
     // One retry when the answer can't be read as JSON (rare, but a cut or malformed answer would lose the photo).
     let parsed: { dish: string; items: ModelItem[] } | null = null;
@@ -209,14 +216,15 @@ Deno.serve(async (req: Request) => {
       if (!parsed) console.error(`analyze-meal: unreadable answer (attempt ${attempt + 1}):`, text.slice(0, 600));
     }
     if (!parsed) throw new Error('unreadable_answer');
-    await db.from('meal_photo_scans').insert({ user_id: user.id });
+    const counted = db.from('meal_photo_scans').insert({ user_id: user.id });
 
     const items: { foodId: string; grams: number; confidence: ModelItem['confidence']; food?: Record<string, unknown> }[] = [];
     const newFoods: Record<string, unknown>[] = [];
     for (const it of parsed.items ?? []) {
       const grams = Math.round(clamp(it.grams, 1, 2000));
-      if (it.catalogId && known.has(it.catalogId)) {
-        items.push({ foodId: it.catalogId, grams, confidence: it.confidence });
+      const row = catalog.rows[Number.parseInt(String(it.ref ?? '').trim(), 10) - 1];
+      if (row) {
+        items.push({ foodId: row.id, grams, confidence: it.confidence });
         continue;
       }
       const protein100 = round1(clamp(it.protein100, 0, 100));
@@ -234,6 +242,7 @@ Deno.serve(async (req: Request) => {
       items.push({ foodId: id, grams, confidence: it.confidence, food });
     }
 
+    await counted;
     if (newFoods.length > 0) {
       const { error } = await db.from('food_items').upsert(
         newFoods.map((f) => ({
