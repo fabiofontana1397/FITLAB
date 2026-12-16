@@ -68,7 +68,7 @@ export function FitLabChartDemo({ day, play }: FitLabChartDemoProps) {
 function toneColor(tone: ExplainTone, theme: ReturnType<typeof useTheme>): string {
   switch (tone) {
     case 'burned':
-      return theme.brandGreen;
+      return theme.accent;
     case 'goal':
       return theme.balanceGoalScale[2];
     case 'surplus':
