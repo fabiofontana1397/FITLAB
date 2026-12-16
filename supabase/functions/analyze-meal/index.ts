@@ -138,8 +138,9 @@ async function askGemini(system: string, imageBase64: string, mediaType: string,
         responseMimeType: 'application/json',
         responseJsonSchema: SCHEMA,
         temperature: 0.2,
-        maxOutputTokens: 2000,
-        thinkingConfig: { thinkingLevel: 'low' },
+        // Thinking tokens count against this budget: with a tight one a plate with many foods came back cut off.
+        maxOutputTokens: 8192,
+        thinkingConfig: { thinkingLevel: 'minimal' },
       },
     }),
   });
@@ -150,8 +151,24 @@ async function askGemini(system: string, imageBase64: string, mediaType: string,
     .filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought)
     .map((p: { text: string }) => p.text)
     .join('');
-  if (!text) throw new Error(`No text from Gemini (finishReason: ${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? 'unknown'})`);
+  const finish = data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? 'unknown';
+  if (!text) throw new Error(`No text from Gemini (finishReason: ${finish})`);
+  if (finish !== 'STOP') console.warn(`Gemini finishReason ${finish}`);
   return text;
+}
+
+/** The JSON object in Gemini's answer, tolerant of code fences and text around it; null if it can't be read. */
+function parseMeal(text: string): { dish: string; items: ModelItem[] } | null {
+  const cleaned = text.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    return parsed && Array.isArray(parsed.items) ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -182,14 +199,17 @@ Deno.serve(async (req: Request) => {
     if (countError) throw countError;
     if ((count ?? 0) >= DAILY_LIMIT) return jsonResponse({ error: 'daily_limit', limit: DAILY_LIMIT }, { status: 429 });
 
-    const text = await askGemini(
-      `${INSTRUCTIONS}\n\nCATALOGO (id | nome):\n${catalog.text}`,
-      base64,
-      mediaType,
-      note?.trim() ? `Stima il pasto. Nota dell'utente: ${note.trim().slice(0, 200)}` : 'Stima il pasto.',
-    );
+    const system = `${INSTRUCTIONS}\n\nCATALOGO (id | nome):\n${catalog.text}`;
+    const prompt = note?.trim() ? `Stima il pasto. Nota dell'utente: ${note.trim().slice(0, 200)}` : 'Stima il pasto.';
+    // One retry when the answer can't be read as JSON (rare, but a cut or malformed answer would lose the photo).
+    let parsed: { dish: string; items: ModelItem[] } | null = null;
+    for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+      const text = await askGemini(system, base64, mediaType, prompt);
+      parsed = parseMeal(text);
+      if (!parsed) console.error(`analyze-meal: unreadable answer (attempt ${attempt + 1}):`, text.slice(0, 600));
+    }
+    if (!parsed) throw new Error('unreadable_answer');
     await db.from('meal_photo_scans').insert({ user_id: user.id });
-    const parsed = JSON.parse(text) as { dish: string; items: ModelItem[] };
 
     const items: { foodId: string; grams: number; confidence: ModelItem['confidence']; food?: Record<string, unknown> }[] = [];
     const newFoods: Record<string, unknown>[] = [];
