@@ -32,8 +32,8 @@ export function CalorieComparisonChart({ eatenKcal, burnedKcal, play }: CalorieC
       style={styles.root}
       accessible
       accessibilityLabel={`Esempio: calorie assunte ${formatKcal(eatenKcal)}, calorie consumate ${formatKcal(burnedKcal)}. Differenza ${formatSignedKcal(balance)} kcal.`}>
-      <BarRow icon="utensils" label="Assunte" sub="cibi e bevande" color={theme.accent} kcal={eatenKcal} share={eatenKcal / scaleMax} play={play} delay={0} />
-      <BarRow icon="flameLine" label="Consumate" sub="tutta la giornata" color={theme.brandGreen} kcal={burnedKcal} share={burnedKcal / scaleMax} play={play} delay={140} />
+      <BarRow icon="utensils" label="Assunte" sub="cibi e bevande" color={theme.brandGreen} kcal={eatenKcal} share={eatenKcal / scaleMax} play={play} delay={0} />
+      <BarRow icon="flameLine" label="Consumate" sub="tutta la giornata" color={theme.accent} kcal={burnedKcal} share={burnedKcal / scaleMax} play={play} delay={140} />
       <View style={[styles.diffRow, { borderTopColor: theme.border }]}>
         <ThemedText style={styles.diffLabel} themeColor="textSecondary">
           Assunte − consumate

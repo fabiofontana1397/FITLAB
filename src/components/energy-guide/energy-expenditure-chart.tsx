@@ -24,7 +24,7 @@ export type EnergyExpenditureChartProps = {
 
 /**
  * Page 2: where the day's expenditure comes from, split and coloured exactly
- * like Home's "Bruciate" bar: green for the day, the lighter part metabolism
+ * like Home's "Bruciate" card: orange for burned energy, the lighter part metabolism
  * (resting + everyday movement), the deeper part activity (training and
  * logged exercise). The total is the sum of the two and nothing else.
  */
@@ -38,8 +38,8 @@ export function EnergyExpenditureChart({ basalKcal, movementKcal, play }: Energy
   const movementWidth = usePlayValue(movementShare, play, 380);
   const basalStyle = useAnimatedStyle(() => ({ width: `${basalWidth.value * 100}%` }));
   const movementStyle = useAnimatedStyle(() => ({ width: `${movementWidth.value * 100}%` }));
-  const basalColor = alpha(theme.brandGreen, 0.42);
-  const movementColor = theme.brandGreen;
+  const basalColor = alpha(theme.accent, 0.42);
+  const movementColor = theme.accent;
 
   return (
     <View
@@ -47,7 +47,7 @@ export function EnergyExpenditureChart({ basalKcal, movementKcal, play }: Energy
       accessible
       accessibilityLabel={`Esempio: consumo totale ${formatKcal(totalKcal)} kcal, di cui metabolismo ${formatKcal(basalKcal)} (${Math.round(basalShare * 100)}%) e attività ${formatKcal(movementKcal)} (${Math.round(movementShare * 100)}%).`}>
       <View style={styles.totalRow}>
-        <Icon name="flameLine" size={22} color={theme.brandGreen} />
+        <Icon name="flameLine" size={22} color={theme.accent} />
         <ThemedText style={styles.totalLabel} themeColor="textSecondary">
           Consumo totale
         </ThemedText>

@@ -5,6 +5,8 @@
  * Every sticker is drawn in "design units" (a story is 360 wide) and rendered at SCALE, so the PNG is sharp once
  * Instagram scales it up. The fonts are the app's own (Inter Tight, JetBrains Mono), already loaded on the page.
  */
+import { Asset } from 'expo-asset';
+
 import { MARK_PATH, MARK_VIEWBOX_H, MARK_VIEWBOX_W } from '@/components/ui/brand-mark';
 import { formatKcal } from '@/lib/format-kcal';
 
@@ -173,20 +175,34 @@ function drawMark(ctx: Ctx, x: number, y: number, h: number, color: string) {
   return (MARK_VIEWBOX_W * h) / MARK_VIEWBOX_H;
 }
 
-/** The FitLab logo: the mark and "FITLAB" in letter-spaced semibold. */
+// The official logo artwork, the same files the app shows (see BrandWordmark).
+const LOGO_WHITE = require('@/assets/images/fitlab-logo-white.webp');
+const LOGO_BLACK = require('@/assets/images/fitlab-logo-black.webp');
+const LOGO_RATIO = 1000 / 167;
+const logos: { white: HTMLImageElement | null; black: HTMLImageElement | null } = { white: null, black: null };
+
+async function loadLogos() {
+  if (logos.white && logos.black) return;
+  const [white, black] = await Promise.all([LOGO_WHITE, LOGO_BLACK].map((m) => loadImage(Asset.fromModule(m).uri)));
+  logos.white = white;
+  logos.black = black;
+}
+
+/** The FitLab logo, `h` tall at its mark: the official artwork, or the mark alone if the artwork didn't load. */
 function drawLogo(ctx: Ctx, x: number, y: number, h: number, color: string, align: 'left' | 'center' = 'left') {
-  font(ctx, F.bold, h * 1.02);
-  const word = 'FITLAB';
-  const spacing = h * 0.12;
-  const wordW = [...word].reduce((a, c) => a + ctx.measureText(c).width, 0) + spacing * (word.length - 1);
+  const img = color.toUpperCase() === INK ? logos.black : logos.white;
+  const lh = h * 1.05;
+  const lw = lh * LOGO_RATIO;
+  if (img) {
+    const x0 = align === 'center' ? x - lw / 2 : x;
+    const prev = ctx.shadowBlur;
+    ctx.drawImage(img, x0, y, lw, lh);
+    ctx.shadowBlur = prev;
+    return lw;
+  }
   const markW = (MARK_VIEWBOX_W * h) / MARK_VIEWBOX_H;
-  const total = markW + h * 0.45 + wordW;
-  const x0 = align === 'center' ? x - total / 2 : x;
-  drawMark(ctx, x0, y, h, color);
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'alphabetic';
-  spaced(ctx, word, x0 + markW + h * 0.45, y + h * 0.9, spacing);
-  return total;
+  drawMark(ctx, align === 'center' ? x - markW / 2 : x, y, h, color);
+  return markW;
 }
 
 function check(ctx: Ctx, cx: number, cy: number, r: number, fill: string, stroke: string, done = true) {
@@ -567,7 +583,7 @@ function dishPlan(d: DishStickerData, style: StickerStyle, img: HTMLImageElement
 
 /** Draws a sticker and returns it as a PNG blob (web only). */
 export async function renderSticker(data: StickerData, style: StickerStyle): Promise<Blob> {
-  await loadFonts();
+  await Promise.all([loadFonts(), loadLogos()]);
   const canvas = document.createElement('canvas');
   const measure = canvas.getContext('2d')!;
   const img = data.kind === 'dish' && data.imageUrl ? await loadImage(data.imageUrl) : null;
