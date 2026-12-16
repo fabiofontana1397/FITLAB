@@ -69,6 +69,8 @@ export type EnergyDetailsPopupProps = {
   balanceKcal: number;
   /** Weekly balance goal (negative = deficit goal) and what was done so far. */
   weeklyGoalKcal: number;
+  /** The shown day's own balance goal (its intake target minus its estimated expenditure). */
+  dayGoalKcal?: number;
   weeklySoFarKcal: number;
   weeklyProgress: number;
   isToday: boolean;
@@ -93,6 +95,7 @@ export function EnergyDetailsPopup({
   eatenKcal,
   balanceKcal,
   weeklyGoalKcal,
+  dayGoalKcal,
   weeklySoFarKcal,
   weeklyProgress,
   isToday,
@@ -108,7 +111,7 @@ export function EnergyDetailsPopup({
   const dayWord = isToday ? 'Oggi' : 'In questo giorno';
 
   // How today's balance sits against the daily target for this goal.
-  const delta = balanceKcal - dailyGoalKcal;
+  const delta = balanceKcal - (dayGoalKcal ?? dailyGoalKcal);
   let verdict: string;
   if (eatenKcal <= 0) {
     verdict = 'Non hai ancora registrato pasti: il saldo si aggiorna man mano che li inserisci.';

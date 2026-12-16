@@ -181,8 +181,12 @@ export default function HomeScreen() {
   });
   const basalKcal = energy.resting + energy.everyday;
   const trainingBurnKcal = energy.exercise;
-  const burnedKcal = energy.total;
+  // Burned so far (accrues hour by hour today) and the day's end-of-day estimate. The estimate only grows past
+  // the plan when more has actually been burned, so it never drops back as the day goes on.
+  const burnedSoFarKcal = energy.total;
+  const burnedKcal = viewDate === today ? Math.max(fullDay.total, burnedSoFarKcal) : burnedSoFarKcal;
   const eatenKcal = todaysTotals.kcal;
+  // Balance and goal share one base — the end-of-day estimate — so intake target, burned and goal always add up.
   const balanceKcal = calorieBalance(eatenKcal, burnedKcal);
   // A day that hasn't happened yet has nothing to read: the gauge stays grey and every figure empty.
   const isFutureDay = viewDate > today;
@@ -242,7 +246,7 @@ export default function HomeScreen() {
     burned: {
       icon: 'flame',
       title: 'Calorie bruciate',
-      body: `Una stima delle calorie che il tuo corpo ha bruciato oggi: metabolismo basale (BMR) più attività quotidiana (${formatKcal(basalKcal)} kcal), a cui si aggiungono l'allenamento svolto e le attività registrate (${formatKcal(trainingBurnKcal)} kcal). Basale e attività quotidiana si sommano un po' alla volta dall'ora della tua colazione a quella della cena: a cena trovi il conto della giornata intera. Insieme alle calorie assunte determina il tuo bilancio energetico verso l'obiettivo.`,
+      body: `Una stima delle calorie che il tuo corpo ha bruciato oggi: metabolismo basale (BMR) più attività quotidiana (${formatKcal(basalKcal)} kcal), a cui si aggiungono l'allenamento svolto e le attività registrate (${formatKcal(trainingBurnKcal)} kcal). Il numero grande è la stima di fine giornata, la stessa usata per l'obiettivo e il bilancio; sotto trovi quanto hai già bruciato finora. La stima sale solo se ti muovi più del previsto. Insieme alle calorie assunte determina il tuo bilancio energetico verso l'obiettivo.`,
     },
     eaten: {
       icon: 'utensils',
@@ -266,8 +270,11 @@ export default function HomeScreen() {
     fullDayBurnedKcal: d.fullDayExpenditureKcal,
   }));
   const dailyGoalKcal = weeklyGoalKcal / 7;
+  // The shown day's own goal: its intake target minus its estimated expenditure, so "Obiettivo" = Assunte target − Bruciate.
+  // Falls back to the weekly share only when no intake target exists.
+  const dayGoalKcal = calorieTarget > 0 ? Math.round(calorieTarget - burnedKcal) : dailyGoalKcal;
   // The gauge's semi-ring reads today's balance against the same daily goal the "Obiettivo" column shows.
-  const balanceReading = readBalance({ eatenKcal: isFutureDay ? 0 : eatenKcal, burnedKcal: isFutureDay ? 0 : burnedKcal, goalKcal: dailyGoalKcal });
+  const balanceReading = readBalance({ eatenKcal: isFutureDay ? 0 : eatenKcal, burnedKcal: isFutureDay ? 0 : burnedKcal, goalKcal: dayGoalKcal });
   const balanceCaption = captionFor(balanceReading);
   // The goal bar reads the same balance against the goal itself; the gap from the plan splits into intake (vs. the day's calorie target) and burned.
   const band = goalBand({
@@ -281,8 +288,8 @@ export default function HomeScreen() {
   const balanceA11y = isFutureDay
     ? 'Giorno non ancora iniziato: nessun dato.'
     : balanceReading.status === 'missing'
-      ? `Nessun pasto registrato. Bruciate ${formatKcal(burnedKcal)} kcal. Obiettivo ${formatSignedKcal(dailyGoalKcal)} kcal.`
-      : `Bilancio ${formatSignedKcal(balanceKcal)} kcal, ${balanceCaption}. Obiettivo ${formatSignedKcal(dailyGoalKcal)} kcal. Bruciate ${formatKcal(burnedKcal)}, assunte ${formatKcal(eatenKcal)} kcal.`;
+      ? `Nessun pasto registrato. Bruciate ${formatKcal(burnedKcal)} kcal. Obiettivo ${formatSignedKcal(dayGoalKcal)} kcal.`
+      : `Bilancio ${formatSignedKcal(balanceKcal)} kcal, ${balanceCaption}. Obiettivo ${formatSignedKcal(dayGoalKcal)} kcal. Bruciate ${formatKcal(burnedKcal)}, assunte ${formatKcal(eatenKcal)} kcal.`;
 
   // design-new (orra) figures for the top of the page.
   const dayIsOn = viewPlanDay?.type === 'workout' || viewPlanDay?.type === 'cardio';
@@ -354,7 +361,7 @@ export default function HomeScreen() {
         copy={bandCopy}
         inactive={isFutureDay}
         value={isFutureDay ? '—' : formatSignedKcal(balanceKcal)}
-        goalText={isFutureDay ? '—' : `${formatSignedKcal(dailyGoalKcal)} kcal`}
+        goalText={isFutureDay ? '—' : `${formatSignedKcal(dayGoalKcal)} kcal`}
         onPress={openGuide}
         onGoalPress={() => setDetailsFocus('day')}
         accessibilityLabel={balanceA11y}
@@ -391,7 +398,9 @@ export default function HomeScreen() {
           <ThemedText style={[orraText.cardFigure, styles.cardFigure]} numberOfLines={1} adjustsFontSizeToFit>
             {isFutureDay ? '—' : formatKcal(shownBurned)}
           </ThemedText>
-          <ThemedText style={orraText.cardSub}>kcal {viewDate === today ? 'oggi' : 'nel giorno'}</ThemedText>
+          <ThemedText style={orraText.cardSub}>
+            {viewDate === today && !isFutureDay ? `kcal stimate · ${formatKcal(burnedSoFarKcal)} finora` : 'kcal nel giorno'}
+          </ThemedText>
           <View style={styles.cardFootRow}>
             <ThemedText style={[orraText.cardFoot, { flex: 1 }]} numberOfLines={1}>
               {burnFoot}
@@ -400,7 +409,7 @@ export default function HomeScreen() {
               <Icon name="plus" size={16} color={Orra.burn.base} />
             </Pressable>
           </View>
-          <DashedBar progress={isFutureDay ? 0 : shownBurned / Math.max(1, fullDay.total)} segments={12} />
+          <DashedBar progress={isFutureDay ? 0 : burnedSoFarKcal / Math.max(1, burnedKcal)} segments={12} />
         </GradientCard>
       </View>
 
@@ -526,6 +535,7 @@ export default function HomeScreen() {
         eatenKcal={isFutureDay ? 0 : eatenKcal}
         balanceKcal={isFutureDay ? 0 : balanceKcal}
         weeklyGoalKcal={weeklyGoalKcal}
+        dayGoalKcal={isFutureDay ? undefined : dayGoalKcal}
         weeklySoFarKcal={weeklySoFarKcal}
         weeklyProgress={weeklyProgress}
         averageBalanceKcal={averageBalance}
