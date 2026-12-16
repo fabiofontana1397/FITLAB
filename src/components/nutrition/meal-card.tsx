@@ -13,6 +13,15 @@ import { hapticTap } from '@/lib/haptics';
 import { findFood } from '@/lib/mock/food-database';
 import { macrosForEntry, type MealFoodEntry } from '@/store/nutrition-store';
 
+export type AddFoodMode = 'search' | 'scan' | 'photo';
+
+/** The three ways to add a food, side by side and the same size, under the meal's foods. */
+const ADD_OPTIONS: { mode: AddFoodMode; icon: IconName; label: string; a11y: string }[] = [
+  { mode: 'search', icon: 'search', label: 'Cerca', a11y: 'Cerca un alimento' },
+  { mode: 'scan', icon: 'barcode', label: 'Codice', a11y: 'Scansiona il codice a barre' },
+  { mode: 'photo', icon: 'mealPhoto', label: 'Foto', a11y: 'Fotografa il piatto per stimare calorie e macro' },
+];
+
 type Totals = { kcal: number; protein: number; carbs: number; fats: number };
 
 export type MealCardProps = {
@@ -25,7 +34,8 @@ export type MealCardProps = {
   onEditEntry: (entry: MealFoodEntry) => void;
   /** A food swiped to the left and deleted. */
   onDeleteEntry: (entry: MealFoodEntry) => void;
-  onAddFood: () => void;
+  /** How to add a food: search the database, scan a barcode or take a photo of the plate. */
+  onAddFood: (mode: AddFoodMode) => void;
 };
 
 // Opening eases out (quick start, soft landing); closing is shorter and eases in-out so it never feels sluggish.
@@ -44,7 +54,7 @@ const MACROS = [
  * - a plain icon and the meal's name on the left; its kcal in green on the right;
  * - P / C / G of the meal on one line, each with its line glyph;
  * - the foods, each with its picture, grams, kcal and P · C · G, separated by
- *   hairlines, then a full-width "+ Aggiungi alimento" outline button.
+ *   hairlines, then three equal buttons to add a food: Cerca, Codice (barcode), Foto (photo of the plate).
  * Tapping the header folds the foods away.
  */
 export function MealCard({ label, icon, entries, totals, expanded, onToggle, onEditEntry, onDeleteEntry, onAddFood }: MealCardProps) {
@@ -121,18 +131,24 @@ export function MealCard({ label, icon, entries, totals, expanded, onToggle, onE
               </View>
             );
           })}
-          <Pressable
-            onPress={() => {
-              hapticTap();
-              onAddFood();
-            }}
-            accessibilityRole="button"
-            style={[styles.addButton, { borderColor: 'transparent', backgroundColor: theme.backgroundSelected }, entries.length > 0 && styles.addButtonAfterRows]}>
-            <Icon name="plus" size={18} color={theme.textSecondary} />
-            <ThemedText style={styles.addLabel} themeColor="textSecondary">
-              Aggiungi alimento
-            </ThemedText>
-          </Pressable>
+          <View style={[styles.addRow, entries.length > 0 && styles.addButtonAfterRows]}>
+            {ADD_OPTIONS.map((option) => (
+              <Pressable
+                key={option.mode}
+                onPress={() => {
+                  hapticTap();
+                  onAddFood(option.mode);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}: ${option.a11y}`}
+                style={({ pressed }) => [styles.addButton, { backgroundColor: theme.backgroundSelected }, pressed && styles.addPressed]}>
+                <Icon name={option.icon} size={19} color={theme.text} />
+                <ThemedText style={styles.addLabel} themeColor="textSecondary" numberOfLines={1}>
+                  {option.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </Animated.View>
     </FlatCard>
@@ -240,21 +256,26 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     letterSpacing: 0.4,
   },
+  addRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
   addButton: {
+    flex: 1,
     height: 46,
     borderRadius: 23,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 14,
   },
+  addPressed: { opacity: 0.6 },
   addButtonAfterRows: {
     marginTop: 6,
   },
   addLabel: {
-    fontSize: 15,
+    fontSize: 14,
     lineHeight: 20,
     fontWeight: '500',
   },
