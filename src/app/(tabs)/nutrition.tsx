@@ -184,11 +184,16 @@ function CalorieTracking() {
     { key: 'carbs' as const, label: 'C', color: '#FFFFFF', target: macroTargets.carbs },
     { key: 'fats' as const, label: 'G', color: '#FFFFFF', target: macroTargets.fats },
   ];
-  // The day is complete when every meal has something logged and the calories are within 5% of the goal: then it can
-  // be shared as a sticker in an Instagram story (web only: the sticker is drawn on a canvas).
+  // The day is complete when the main meals (breakfast, lunch, dinner) all have something logged and the calories are
+  // within 10% of the goal; snacks are optional. Then Nutrizione says so and offers the day as a sticker for an Instagram
+  // story (web only: the sticker is drawn on a canvas). Any day with food logged can be shared from the meals' header.
+  const MAIN_MEALS: MealSlot[] = ['colazione', 'pranzo', 'cena'];
   const mealsDone = mealSlots.map((meta) => entriesForSlot(entries, meta.id, selectedDate).length > 0);
-  const dayComplete =
-    canMakeStickers && selectedDate <= today && mealSlots.length > 0 && mealsDone.every(Boolean) && calorieTarget > 0 && Math.abs(calorieRatio - 1) <= 0.05;
+  const mainMeals = mealSlots.filter((meta) => MAIN_MEALS.includes(meta.id));
+  const mainDone = mainMeals.length > 0 && mainMeals.every((meta) => entriesForSlot(entries, meta.id, selectedDate).length > 0);
+  const dayLogged = mealsDone.some(Boolean);
+  const dayComplete = canMakeStickers && selectedDate <= today && mainDone && calorieTarget > 0 && Math.abs(calorieRatio - 1) <= 0.1;
+  const canShareDay = canMakeStickers && selectedDate <= today && dayLogged;
   const stickerDate = new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', '').toUpperCase();
   const appScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const heroColor = appScheme === 'dark' ? HERO_DARK : HERO_LIGHT;
@@ -238,6 +243,19 @@ function CalorieTracking() {
 
       <View style={styles.mealsHeader}>
         <ThemedText style={styles.sectionTitle}>{mealsHeading}</ThemedText>
+        {canShareDay ? (
+          <Pressable
+            onPress={() => {
+              hapticSelection();
+              openPopup(() => setShareOpen(true));
+            }}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Condividi la giornata"
+            style={({ pressed }) => [styles.downloadButton, styles.shareDayButton, { opacity: pressed ? 0.5 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+            <Icon name="share" size={21} color={theme.text} />
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => {
             hapticSelection();
@@ -295,11 +313,11 @@ function CalorieTracking() {
 
       <MealRecipeSheet meal={recipeMeal} onClose={() => setRecipeMeal(null)} />
 
-      {dayComplete ? (
+      {canShareDay ? (
         <StickerSharePopup
           visible={shareOpen}
           onClose={() => setShareOpen(false)}
-          subtitle="La tua giornata in target, da incollare in una storia."
+          subtitle={dayComplete ? 'La tua giornata in target, da incollare in una storia.' : 'La tua giornata, da incollare in una storia.'}
           fileName={`fitlab-giornata-${selectedDate}`}
           toggles={[
             { id: 'macros', label: 'Mostra i macro', initial: true },
@@ -318,6 +336,7 @@ function CalorieTracking() {
             meals: mealSlots.map((meta, i) => ({ short: meta.label.slice(0, 3), done: mealsDone[i] })),
             showMacros: t.macros,
             showTarget: t.target,
+            complete: dayComplete,
           })}
         />
       ) : null}
@@ -618,6 +637,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.2,
   },
+  // Beside the download button, at the header's right end.
+  shareDayButton: { marginLeft: 'auto', marginRight: 6 },
   downloadButton: {
     width: 32,
     height: 32,
