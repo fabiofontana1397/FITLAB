@@ -23,6 +23,8 @@ export type DayStickerData = {
   meals: { short: string; done: boolean }[];
   showMacros: boolean;
   showTarget: boolean;
+  /** Main meals logged and calories near the goal: "Dieta rispettata"; otherwise just "La mia giornata". */
+  complete: boolean;
 };
 
 export type WorkoutStickerData = {
@@ -306,11 +308,11 @@ function dayPlan(d: DayStickerData, style: StickerStyle): Plan {
       }
       let y = pad;
       if (style !== 'transparent') {
-        mono(ctx, 'Dieta rispettata', pad, y + 12, 8.5, 'rgba(255,255,255,0.8)');
-        badge(ctx, W - pad, y + 1, pct >= 95 && pct <= 105 ? 'In target' : `${pct}%`);
+        mono(ctx, d.complete ? 'Dieta rispettata' : 'La mia giornata', pad, y + 12, 8.5, 'rgba(255,255,255,0.8)');
+        badge(ctx, W - pad, y + 1, d.complete ? 'In target' : `${pct}%`);
         y += top;
       } else {
-        mono(ctx, `Dieta rispettata · ${d.dateLabel}`, pad, y + 10, 9, light);
+        mono(ctx, `${d.complete ? 'Dieta rispettata' : 'La mia giornata'} · ${d.dateLabel}`, pad, y + 10, 9, light);
         y += 12;
       }
       ctx.fillStyle = light;

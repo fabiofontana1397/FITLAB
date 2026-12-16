@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { formatKcal } from '@/lib/format-kcal';
 
 /**
- * Nutrizione, once the day is complete (every meal logged, calories within 5% of the goal): a dark box above the
+ * Nutrizione, once the day is complete (breakfast, lunch and dinner logged, calories within 10% of the goal): a dark box above the
  * meals that says so and opens the sticker to share in a story.
  */
 export function DayCompleteCard({ kcal, target, onShare }: { kcal: number; target: number; onShare: () => void }) {
@@ -22,7 +22,7 @@ export function DayCompleteCard({ kcal, target, onShare }: { kcal: number; targe
         </Svg>
       </View>
       <ThemedText style={styles.body}>
-        Tutti i pasti tracciati e {formatKcal(kcal)} kcal su {formatKcal(target)}: il {pct}% del target.
+        Colazione, pranzo e cena tracciati e {formatKcal(kcal)} kcal su {formatKcal(target)}: il {pct}% del target.
       </ThemedText>
       <Pressable
         onPress={onShare}
