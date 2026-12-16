@@ -12,6 +12,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { LaunchOverlay, useLaunchReveal } from '@/components/motion/launch-overlay';
 import { WelcomeTransition } from '@/components/motion/welcome-transition';
 
+import { PwaInstall } from '@/components/pwa-install';
 import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -244,6 +245,8 @@ export default function RootLayout() {
       </AuthGate>
       </Animated.View>
       <WebChrome />
+      {/* Web: offline start (service worker) and the "Aggiungi alla schermata Home" invitation. */}
+      <PwaInstall />
       <WelcomeTransition />
       {/* Keeps the iPhone "Calorie di oggi" widget in step with the app (no-op elsewhere). */}
       <WidgetSync />
