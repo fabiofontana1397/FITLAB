@@ -17,7 +17,7 @@ import { SheetScreen } from '@/components/ui/sheet-screen';
 import { HorizontalScrollDefaults, ListDefaults } from '@/constants/scroll';
 import { Layout } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { analyzeMealPhoto, pickMealPhoto, type MealPhotoItem } from '@/lib/api/meal-photo';
+import { analyzeMealPhoto, pickMealPhoto, type MealPhotoItem, type PickedMealPhoto } from '@/lib/api/meal-photo';
 import { instantSearchResults, lookupBarcode, rememberFood, searchFoodDatabase, searchOnlineFoods, warmUpFoodSearch } from '@/lib/api/food-search';
 import { hapticSelection, hapticSuccess, hapticToggle } from '@/lib/haptics';
 import { FOOD_DATABASE, findFood, searchFood, type FoodItem } from '@/lib/mock/food-database';
@@ -99,6 +99,11 @@ export type FoodSearchModalProps = {
   onClose: () => void;
   /** Called after a food is saved (not on cancel), e.g. to move to Nutrizione once logged from Home. */
   onSaved?: () => void;
+  /** Opens straight on the barcode scanner (the "Codice" button of a meal in Nutrizione). */
+  startWithScanner?: boolean;
+  /** A photo of the plate already taken (the "Foto" button of a meal): the sheet opens on its analysis. The photo
+   * is taken before the sheet opens because the browser only shows its camera sheet right after a tap. */
+  initialPhoto?: PickedMealPhoto | null;
 };
 
 /** A number with one decimal at most and an Italian comma: 13,4. */
@@ -110,11 +115,21 @@ function fmt(n: number): string {
  * the screen opens (see below) — remounting it is what resets the search,
  * the step and the grams back to defaults (or to the entry being edited) on
  * each open, without syncing that reset through an effect. */
-export function FoodSearchModal({ visible, slot, date, editEntry, onClose, onSaved }: FoodSearchModalProps) {
+export function FoodSearchModal({ visible, slot, date, editEntry, onClose, onSaved, startWithScanner, initialPhoto }: FoodSearchModalProps) {
+  const mode = initialPhoto ? 'photo' : startWithScanner ? 'scan' : 'add';
   return (
     // The sheet animates itself (as Profilo and Promemoria do), so the Modal only has to be transparent.
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <FoodSearchForm key={visible ? (editEntry?.id ?? 'add') : 'closed'} slot={slot} date={date} editEntry={editEntry} onClose={onClose} onSaved={onSaved} />
+      <FoodSearchForm
+        key={visible ? (editEntry?.id ?? mode) : 'closed'}
+        slot={slot}
+        date={date}
+        editEntry={editEntry}
+        onClose={onClose}
+        onSaved={onSaved}
+        startWithScanner={startWithScanner}
+        initialPhoto={initialPhoto}
+      />
     </Modal>
   );
 }
@@ -130,7 +145,7 @@ export function FoodSearchModal({ visible, slot, date, editEntry, onClose, onSav
  *    quantity, the values per 100 g and "Aggiungi al pasto" (solid orange).
  * Editing a logged food opens straight on step 2.
  */
-function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSearchModalProps, 'visible'>) {
+function FoodSearchForm({ slot, date, editEntry, onClose, onSaved, startWithScanner, initialPhoto }: Omit<FoodSearchModalProps, 'visible'>) {
   const theme = useTheme();
   const compact = useWindowDimensions().height < COMPACT_BELOW_HEIGHT;
   const entries = useNutritionStore((s) => s.entries);
@@ -143,14 +158,14 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View_>(() => ({ kind: 'tab', id: favoriteIds.length > 0 ? 'preferiti' : 'recenti' }));
   const [hint, setHint] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(!!startWithScanner && !editEntry);
   const [lookingUp, setLookingUp] = useState(false);
   /** A photo of the meal: being read, or its foods to check before they are logged. */
   const [photo, setPhoto] = useState<
     | { uri: string; status: 'analyzing' }
     | { uri: string; status: 'review'; dish: string; items: MealPhotoItem[] }
     | null
-  >(null);
+  >(() => (initialPhoto && !editEntry ? { uri: initialPhoto.uri, status: 'analyzing' } : null));
   const photoRequest = useRef(0);
   /** Packaged products for the current search, from our database (the bundled catalogue answers instantly, these follow as the person types). */
   const [remote, setRemote] = useState<{ query: string; foods: FoodItem[] } | null>(null);
@@ -303,6 +318,10 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
     }
     if (!picked) return;
     hapticSelection();
+    readPhoto(picked);
+  };
+
+  const readPhoto = async (picked: PickedMealPhoto) => {
     const request = ++photoRequest.current;
     setPhoto({ uri: picked.uri, status: 'analyzing' });
     try {
@@ -323,6 +342,15 @@ function FoodSearchForm({ slot, date, editEntry, onClose, onSaved }: Omit<FoodSe
       setHint(err instanceof Error ? err.message : 'Non riesco ad analizzare la foto. Riprova tra poco.');
     }
   };
+
+  // Opened from the "Foto" button of a meal: the photo is already taken, read it right away.
+  const startedWithPhoto = useRef(false);
+  useEffect(() => {
+    if (!initialPhoto || startedWithPhoto.current) return;
+    startedWithPhoto.current = true;
+    readPhoto(initialPhoto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancelPhoto = () => {
     photoRequest.current++;

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { openPopup } from '@/lib/open-popup';
@@ -10,6 +10,7 @@ import { DayCompleteCard } from '@/components/share/day-complete-card';
 import { StickerSharePopup } from '@/components/share/sticker-share-popup';
 import { canMakeStickers } from '@/lib/share/share-image';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
+import { pickMealPhoto, type PickedMealPhoto } from '@/lib/api/meal-photo';
 import { MealCard } from '@/components/nutrition/meal-card';
 import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
 import { HEADER_LIST_TOP, ScreenScroll } from '@/components/screen-scroll';
@@ -81,6 +82,8 @@ function CalorieTracking() {
   const dietPlan = usePlanStore((s) => s.dietPlan);
   const [activeSlot, setActiveSlot] = useState<MealSlot | null>(null);
   const [editingEntry, setEditingEntry] = useState<MealFoodEntry | null>(null);
+  /** How "Aggiungi alimento" opens: on the list, on the barcode scanner, or on a photo already taken. */
+  const [addStart, setAddStart] = useState<{ scanner?: boolean; photo?: PickedMealPhoto } | null>(null);
   const today = daysAgoISO(0);
   const [selectedDate, setSelectedDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -286,13 +289,26 @@ function CalorieTracking() {
               }}
               onEditEntry={(entry) => {
                 setEditingEntry(entry);
+                setAddStart(null);
                 setActiveSlot(meta.id);
               }}
               onDeleteEntry={(entry) => {
                 removeEntry(entry.id);
               }}
-              onAddFood={() => {
+              onAddFood={(mode) => {
                 setEditingEntry(null);
+                if (mode === 'photo') {
+                  // The camera opens on this very tap (the browser allows it only here); the sheet opens with the photo.
+                  pickMealPhoto()
+                    .then((photo) => {
+                      if (!photo) return;
+                      setAddStart({ photo });
+                      setActiveSlot(meta.id);
+                    })
+                    .catch((err) => Alert.alert(err instanceof Error ? err.message : 'Non riesco ad aprire la fotocamera.'));
+                  return;
+                }
+                setAddStart(mode === 'scan' ? { scanner: true } : null);
                 setActiveSlot(meta.id);
               }}
             />
@@ -346,9 +362,12 @@ function CalorieTracking() {
         slot={activeSlot}
         date={selectedDate}
         editEntry={editingEntry}
+        startWithScanner={!!addStart?.scanner}
+        initialPhoto={addStart?.photo ?? null}
         onClose={() => {
           setActiveSlot(null);
           setEditingEntry(null);
+          setAddStart(null);
         }}
       />
     </ScreenScroll>
