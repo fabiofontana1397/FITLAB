@@ -169,7 +169,7 @@ export function GoalRing({ band, copy, value, goalText, inactive = false, onPres
   }, [focused, noReading, targetDeg, startDeg, reduceMotion, ang]);
 
   const goodText = theme.balanceGoalScale[3];
-  const toneColor = copy.tone === 'good' ? goodText : copy.tone === 'warn' ? theme.accent : theme.textSecondary;
+  const toneColor = copy.tone === 'good' ? goodText : copy.tone === 'mild' ? theme.warning : copy.tone === 'warn' ? theme.accent : theme.textSecondary;
   const messageColor = copy.tone === 'good' ? goodText : theme.text;
   const chipBg = (() => {
     const c = rgbOf(toneColor);

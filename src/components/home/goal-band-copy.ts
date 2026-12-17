@@ -12,7 +12,7 @@ export type GoalBandCopy = {
   message: string;
   /** What the gap mostly depends on (intake or burned), when there is one. */
   cause: string | null;
-  tone: 'good' | 'warn' | 'neutral';
+  tone: 'good' | 'mild' | 'warn' | 'neutral';
 };
 
 const BASE: Record<Exclude<GoalBandState, 'missing'>, { badge: string; message: string; tone: 'good' | 'warn' }> = {
@@ -23,6 +23,15 @@ const BASE: Record<Exclude<GoalBandState, 'missing'>, { badge: string; message: 
   surplusShort: { badge: 'Surplus insufficiente', message: 'Sei ancora lontano dal surplus calorico desiderato', tone: 'warn' },
 };
 
+// Just past the green zone (the bar's champagne strips): named gently, so the
+// badge never says "eccessivo" while the marker still sits next to the goal.
+const MILD: Partial<Record<GoalBandState, { badge: string; message: string }>> = {
+  surplus: { badge: 'Lieve surplus', message: 'Poco sopra il tuo obiettivo' },
+  deficit: { badge: 'Lieve deficit', message: 'Poco sotto il tuo obiettivo' },
+  deficitShort: { badge: 'Deficit quasi raggiunto', message: 'Sei vicino al deficit desiderato' },
+  surplusShort: { badge: 'Surplus quasi raggiunto', message: 'Sei vicino al surplus desiderato' },
+};
+
 export function goalBandCopy(band: GoalBand, { hasMeals, future }: { hasMeals: boolean; future: boolean }): GoalBandCopy {
   if (future) return { badge: 'Nessun dato', message: 'Giorno non ancora iniziato.', cause: null, tone: 'neutral' };
   if (band.state === 'missing') {
@@ -30,6 +39,7 @@ export function goalBandCopy(band: GoalBand, { hasMeals, future }: { hasMeals: b
       ? { badge: 'Dati insufficienti', message: 'Mancano le calorie bruciate per leggere il bilancio.', cause: null, tone: 'neutral' }
       : { badge: 'Nessun pasto', message: 'Registra un pasto per vedere il bilancio rispetto al tuo obiettivo.', cause: null, tone: 'neutral' };
   }
+  if (band.severity === 'mild' && MILD[band.state]) return { ...(MILD[band.state] as typeof BASE.surplus), tone: 'mild', cause: causeText(band) };
   return { ...BASE[band.state], cause: causeText(band) };
 }
 

@@ -47,7 +47,7 @@ export function buildCalorieWidgetProps({
     value: missing ? '—' : formatSignedKcal(reading.balanceKcal),
     goal: `${formatSignedKcal(dailyGoalKcal)} kcal`,
     badge: copy.badge,
-    tone: copy.tone,
+    tone: copy.tone === 'mild' ? 'neutral' : copy.tone,
     marker: missing ? -1 : Math.round(band.position * mid) + mid,
     stripsLight: strips('light'),
     stripsDark: strips('dark'),
