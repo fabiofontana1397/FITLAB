@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { PressableScale } from '@/components/motion/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
+import { DoneSwitch } from '@/components/training/done-switch';
 import { FlatCard } from '@/components/ui/flat-card';
 import { Icon } from '@/components/ui/icon';
 import { Layout } from '@/constants/theme';
@@ -13,11 +13,13 @@ export type MissedWorkout = {
   title: string;
   minutes: number;
   kcal: number;
+  /** Marked done from this card in this visit: stays listed, so the switch can take it back. */
+  done?: boolean;
 };
 
 export type MissedWorkoutsCardProps = {
   workouts: MissedWorkout[];
-  /** Marks the session of that day as done (trained but not tracked). */
+  /** Toggles the session of that day done / to do (trained but not tracked). */
   onRecover: (date: string) => void;
   /** Opens the session's sheet. */
   onOpen: (date: string) => void;
@@ -31,7 +33,7 @@ function dayLabel(date: string): string {
 
 /**
  * "Da recuperare": the planned workouts of the last days that were not done,
- * newest first, each with a "Fatto" button that marks that day done (trained
+ * newest first, each with a small "Da fare | Fatto" switch (quieter than the day's session) that marks that day done (trained
  * but not tracked). A missed workout used
  * to be reachable only by finding its day in the week; this puts it in front
  * of the user, quietly, so today's workout stays the main thing on the page.
@@ -72,17 +74,12 @@ export function MissedWorkoutsCard({ workouts, onRecover, onOpen }: MissedWorkou
             </View>
           </Pressable>
 
-          <PressableScale
-            onPress={() => onRecover(workout.date)}
-            haptic="press"
-            scaleTo={0.95}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-            accessibilityRole="button"
-            accessibilityLabel={`Segna come fatto: ${workout.title} di ${dayLabel(workout.date)}`}
-            style={[styles.recover, { backgroundColor: theme.accentSoft }]}>
-            <Icon name="check" size={13} color={theme.accent} />
-            <ThemedText style={[styles.recoverLabel, { color: theme.accent }]}>Fatto</ThemedText>
-          </PressableScale>
+          <DoneSwitch
+            compact
+            done={!!workout.done}
+            onChange={() => onRecover(workout.date)}
+            title={`${workout.title} di ${dayLabel(workout.date)}`}
+          />
         </View>
       ))}
     </FlatCard>
@@ -144,18 +141,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 17,
     fontWeight: '500',
-  },
-  recover: {
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  recoverLabel: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '700',
   },
 });

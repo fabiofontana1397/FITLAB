@@ -23,18 +23,24 @@ export type DoneSwitchProps = {
   testID?: string;
   /** design-new: drawn on the orange session card — a dark see-through track, a white thumb, white labels. */
   onBrand?: boolean;
+  /** A small, quiet version for secondary rows (e.g. "Da recuperare"): less emphasis than the day's session. */
+  compact?: boolean;
 };
+
+const COMPACT_HEIGHT = 32;
+const COMPACT_INSET = 3;
 
 /**
  * "Da fare | Fatto": a two-position iOS-style switch for a session. The thumb is dragged (or a side tapped) and slides
  * over with a spring; on "Fatto" it turns green with white text. The state always reads at a glance, and the same
  * switch takes the mark back.
  */
-export function DoneSwitch({ done, onChange, title, testID, onBrand }: DoneSwitchProps) {
+export function DoneSwitch({ done, onChange, title, testID, onBrand, compact }: DoneSwitchProps) {
   const theme = useTheme();
+  const inset = compact ? COMPACT_INSET : INSET;
   const dark = useColorScheme() === 'dark';
   const [width, setWidth] = useState(0);
-  const run = Math.max(0, (width - INSET * 2) / 2);
+  const run = Math.max(0, (width - inset * 2) / 2);
   // 0 = Da fare, 1 = Fatto; follows the finger while dragging.
   const pos = useSharedValue(done ? 1 : 0);
   // What the gesture handlers read while the finger is down: shared values, kept in step with the props below.
@@ -81,7 +87,7 @@ export function DoneSwitch({ done, onChange, title, testID, onBrand }: DoneSwitc
         onPanResponderRelease: (e, g) => {
           if (!movedSV.get()) {
             // A tap: the side touched decides.
-            commit(e.nativeEvent.locationX > runSV.get() + INSET);
+            commit(e.nativeEvent.locationX > runSV.get() + inset);
             return;
           }
           const r = runSV.get() || 1;
@@ -95,8 +101,11 @@ export function DoneSwitch({ done, onChange, title, testID, onBrand }: DoneSwitc
       }),
     // commit/onChange are read at call time; the shared values are stable handles.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onChange]
+    [onChange, inset]
   );
+
+  const iconSize = compact ? 12 : 16;
+  const labelStyle = compact ? styles.labelCompact : styles.label;
 
   const thumbBase = onBrand ? '#FFFFFF' : dark ? theme.backgroundSelected : '#FFFFFF';
   const thumbStyle = useAnimatedStyle(() => ({
@@ -119,31 +128,40 @@ export function DoneSwitch({ done, onChange, title, testID, onBrand }: DoneSwitc
       accessibilityState={{ checked: done }}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={() => commit(!done)}
-      style={[styles.track, { backgroundColor: onBrand ? 'rgba(0,0,0,0.26)' : theme.backgroundElement }, onBrand && { marginTop: 0, height: 46, borderRadius: 23 }]}
+      style={[
+        styles.track,
+        { backgroundColor: onBrand ? 'rgba(0,0,0,0.26)' : theme.backgroundElement },
+        onBrand && { marginTop: 0, height: 46, borderRadius: 23 },
+        compact && styles.trackCompact,
+      ]}
       {...pan.panHandlers}>
       {width > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={[styles.thumb, onBrand && { height: 38, borderRadius: 19 }, { width: run, boxShadow: '0px 3px 10px rgba(0,0,0,0.10)' }, Platform.OS === 'web' ? ({ cursor: 'grab' } as object) : null, thumbStyle]}
+          style={[
+            styles.thumb,
+            onBrand && { height: 38, borderRadius: 19 },
+            compact && styles.thumbCompact,
+            { width: run, boxShadow: compact ? '0px 1px 4px rgba(0,0,0,0.10)' : '0px 3px 10px rgba(0,0,0,0.10)' }, Platform.OS === 'web' ? ({ cursor: 'grab' } as object) : null, thumbStyle]}
         />
       ) : null}
       <View pointerEvents="none" style={styles.side}>
         <Animated.View style={[styles.sideInner, leftStyle]}>
-          <Icon name="dumbbellFill" size={18} color={onBrand ? '#111111' : theme.text} />
-          <ThemedText style={[styles.label, onBrand && { color: '#111111' }]}>Da fare</ThemedText>
+          {compact ? null : <Icon name="dumbbellFill" size={18} color={onBrand ? '#111111' : theme.text} />}
+          <ThemedText style={[labelStyle, onBrand && { color: '#111111' }]}>Da fare</ThemedText>
         </Animated.View>
       </View>
       <View pointerEvents="none" style={styles.side}>
         <Animated.View style={[styles.sideInner, rightStyle]}>
-          <Icon name="check" size={16} strokeWidth={2.6} color={onBrand ? '#FFFFFF' : theme.textSecondary} />
-          <ThemedText style={[styles.label, onBrand && { color: '#FFFFFF' }]} themeColor="textSecondary">
+          <Icon name="check" size={iconSize} strokeWidth={2.6} color={onBrand ? '#FFFFFF' : theme.textSecondary} />
+          <ThemedText style={[labelStyle, onBrand && { color: '#FFFFFF' }]} themeColor="textSecondary">
             Fatto
           </ThemedText>
         </Animated.View>
         {/* White on the green thumb once it sits there. */}
         <Animated.View style={[styles.sideInner, StyleSheet.absoluteFill, rightOnGreen]}>
-          <Icon name="check" size={16} strokeWidth={2.6} color="#FFFFFF" />
-          <ThemedText style={[styles.label, { color: '#FFFFFF' }]}>Fatto</ThemedText>
+          <Icon name="check" size={iconSize} strokeWidth={2.6} color="#FFFFFF" />
+          <ThemedText style={[labelStyle, { color: '#FFFFFF' }]}>Fatto</ThemedText>
         </Animated.View>
       </View>
     </View>
@@ -169,4 +187,12 @@ const styles = StyleSheet.create({
   side: { flex: 1 },
   sideInner: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  trackCompact: { marginTop: 0, width: 132, height: COMPACT_HEIGHT, borderRadius: COMPACT_HEIGHT / 2, padding: COMPACT_INSET },
+  thumbCompact: {
+    top: COMPACT_INSET,
+    left: COMPACT_INSET,
+    height: COMPACT_HEIGHT - COMPACT_INSET * 2,
+    borderRadius: (COMPACT_HEIGHT - COMPACT_INSET * 2) / 2,
+  },
+  labelCompact: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 });
