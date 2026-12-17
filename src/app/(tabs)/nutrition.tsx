@@ -13,7 +13,8 @@ import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
 import { pickMealPhoto, type PickedMealPhoto } from '@/lib/api/meal-photo';
 import { MealCard } from '@/components/nutrition/meal-card';
 import { MealRecipeSheet } from '@/components/nutrition/meal-recipe-sheet';
-import { HEADER_LIST_TOP, ScreenScroll } from '@/components/screen-scroll';
+import { LinearGradient } from 'expo-linear-gradient';
+import { HEADER_LIST_TOP, HERO_PAINTS_ITSELF, ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { DayCalendarModal } from '@/components/ui/day-calendar-modal';
 import { Icon } from '@/components/ui/icon';
@@ -58,6 +59,7 @@ const HERO_EMBER_LOCATIONS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
 const HERO_RING_TRACK = 'rgba(255,255,255,0.28)';
 const HERO_CALORIE_BAR = '#FFFFFF';
 const HERO_PADDING_TOP = 6;
+const HERO_PULL_EXTRA = 800;
 
 /** Italian thousands-separated magnitude ("2.254"), hand-rolled for the
  * same reason as Home's: toLocaleString(appLocale()) doesn't reliably group on
@@ -225,6 +227,13 @@ function CalorieTracking() {
       <ColorSchemeOverride.Provider value="dark">
         {/* The hero draws no background: ScreenScroll paints the gradient behind it, as a box that shrinks into the
             pinned strip as the page scrolls. Clipped, so its content never spills past the box's bottom edge. */}
+        <View style={styles.heroWrap}>
+        {HERO_PAINTS_ITSELF ? (
+          // Web: the gradient scrolls with the hero itself, so it never drifts out of step (see HERO_PAINTS_ITSELF).
+          <View style={[styles.heroPaint, { backgroundColor: heroColor, pointerEvents: 'none' }]}>
+            <LinearGradient colors={[heroColor, ...HERO_EMBER]} locations={HERO_EMBER_LOCATIONS} style={styles.heroPaintGradient} />
+          </View>
+        ) : null}
         <View style={styles.hero} onLayout={(e) => heroHeight.set(e.nativeEvent.layout.height)}>
           <CalorieHero
             scrollOffset={scrollOffset}
@@ -235,6 +244,7 @@ function CalorieTracking() {
             rings={macroRings}
             onRingsLayout={(y) => ringsTop.set(HERO_PADDING_TOP + y)}
           />
+        </View>
         </View>
       </ColorSchemeOverride.Provider>
 
@@ -349,7 +359,6 @@ function CalorieTracking() {
               { label: 'Carbo', grams: totals.carbs, target: macroTargets.carbs },
               { label: 'Grassi', grams: totals.fats, target: macroTargets.fats },
             ],
-            meals: mealSlots.map((meta, i) => ({ short: meta.label.slice(0, 3), done: mealsDone[i] })),
             showMacros: t.macros,
             showTarget: t.target,
             complete: dayComplete,
@@ -527,9 +536,30 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   // Full width: it steps out of the page gutter and up to meet the header, which shares its colour.
-  hero: {
+  heroWrap: {
     marginHorizontal: -SCREEN_PADDING,
     marginTop: -HEADER_LIST_TOP,
+  },
+  // Web only: the hero's gradient, with its top colour running on above it for a pull past the top.
+  heroPaint: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    top: -HERO_PULL_EXTRA,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  heroPaintGradient: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    top: HERO_PULL_EXTRA,
+  },
+  hero: {
     paddingHorizontal: SCREEN_PADDING + 4,
     paddingTop: HERO_PADDING_TOP,
     paddingBottom: 22,

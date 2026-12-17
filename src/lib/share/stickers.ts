@@ -19,8 +19,6 @@ export type DayStickerData = {
   kcal: number;
   target: number;
   macros: { label: string; grams: number; target: number }[];
-  /** The day's meals, short ("COL") and whether something was logged. */
-  meals: { short: string; done: boolean }[];
   showMacros: boolean;
   showTarget: boolean;
   /** Main meals logged and calories near the goal: "Dieta rispettata"; otherwise just "La mia giornata". */
@@ -207,30 +205,6 @@ function drawLogo(ctx: Ctx, x: number, y: number, h: number, color: string, alig
   return markW;
 }
 
-function check(ctx: Ctx, cx: number, cy: number, r: number, fill: string, stroke: string, done = true) {
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  if (done) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.43, cy + r * 0.03);
-    ctx.lineTo(cx - r * 0.13, cy + r * 0.33);
-    ctx.lineTo(cx + r * 0.45, cy - r * 0.28);
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = r * 0.24;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = fill;
-    ctx.globalAlpha *= 0.5;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.globalAlpha /= 0.5;
-  }
-}
-
 function dumbbell(ctx: Ctx, cx: number, cy: number, w: number, color: string) {
   const s = w / 22;
   ctx.save();
@@ -293,7 +267,6 @@ function dayPlan(d: DayStickerData, style: StickerStyle): Plan {
   const top = style === 'transparent' ? 0 : 32;
   let h = pad + top + 108;
   if (d.showMacros) h += 54;
-  if (d.meals.length) h += 46;
   h += 30 + pad;
   const light = '#FFFFFF';
   return {
@@ -355,16 +328,6 @@ function dayPlan(d: DayStickerData, style: StickerStyle): Plan {
           ctx.shadowBlur = prevShadow;
         });
         y += 54;
-      }
-      if (d.meals.length) {
-        const n = d.meals.length;
-        const slot = inner / n;
-        d.meals.forEach((m, i) => {
-          const cx = pad + slot * i + slot / 2;
-          check(ctx, cx, y + 12, 7, light, style === 'card' ? '#2C6B57' : style === 'dark' ? '#1C1C1E' : INK, m.done);
-          mono(ctx, m.short, cx, y + 34, 7.5, 'rgba(255,255,255,0.85)', 'center');
-        });
-        y += 46;
       }
       if (style === 'transparent') drawLogo(ctx, pad, y + 6, 12, light);
       else {

@@ -33,6 +33,12 @@ export const HEADER_FADE_HEIGHT = 18;
 const SLAB_EXTRA = 800;
 /** Gradient hero: the last stretch of the shrink (px) over which the pinned strip's content fades in. */
 const SHRINK_CONTENT_FADE = 44;
+/**
+ * Gradient hero on the web: the page paints the hero's gradient itself, inside the scrolled content. Safari scrolls
+ * on its own thread and sends scroll events late, so a box that follows the scroll from JS lags a frame or more behind
+ * the content and the green slides out of step with it. The pinned strip then sits still and only fades in.
+ */
+export const HERO_PAINTS_ITSELF = Platform.OS === 'web';
 /** …and the list's own top padding in that mode (the header already ends with its margin). */
 export const HEADER_LIST_TOP = 4;
 
@@ -155,11 +161,13 @@ export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(fu
     'worklet';
     const H = heroH.value;
     if (H <= 0) return { transform: [{ translateY: -(SLAB_EXTRA + 2000) }] };
-    const h = Math.max(H - scrollY.value, pinnedHeight.value);
+    const h = HERO_PAINTS_ITSELF ? pinnedHeight.value : Math.max(H - scrollY.value, pinnedHeight.value);
     return { transform: [{ translateY: h - (H + SLAB_EXTRA) }] };
   };
   const slabGradientStyle = useAnimatedStyle(() => {
     const H = heroH.value;
+    // On the web the strip shows the hero's own bottom, unsqueezed: the same pixels the hero had there.
+    if (HERO_PAINTS_ITSELF) return { height: H, transform: [{ translateY: 0 }, { scaleY: 1 }] };
     const h = H > 0 ? Math.max(H - scrollY.value, pinnedHeight.value) : 0;
     const k = H > 0 ? h / H : 1;
     return { height: H, transform: [{ translateY: (H * (1 - k)) / 2 }, { scaleY: k }] };
@@ -254,7 +262,7 @@ export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(fu
         </View>
       ) : null}
       <View style={[styles.region, topSurface ? styles.regionClipped : null]} onLayout={header ? (e) => setRegionTop(e.nativeEvent.layout.y) : undefined}>
-      {shrink && topSurfaceGradient ? (
+      {shrink && topSurfaceGradient && !HERO_PAINTS_ITSELF ? (
         <Animated.View style={[styles.slab, { backgroundColor: topSurfaceGradient.colors[0], pointerEvents: 'none' }, slabFrameStyle]}>
           <Animated.View style={[styles.slabGradient, slabGradientStyle]}>
             <LinearGradient colors={topSurfaceGradient.colors} locations={topSurfaceGradient.locations} style={StyleSheet.absoluteFill} />
