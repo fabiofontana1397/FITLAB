@@ -93,7 +93,7 @@ export function BalanceStrip({
     transform: [{ translateX: Math.min(Math.max(pos.value * (stripW + GAP) + stripW / 2 - 40, -12), rowW - 68) }],
   }));
 
-  const chipColor = copy.tone === 'good' ? theme.success : copy.tone === 'warn' ? theme.accent : theme.textTertiary;
+  const chipColor = copy.tone === 'good' ? theme.success : copy.tone === 'mild' ? theme.warning : copy.tone === 'warn' ? theme.accent : theme.textTertiary;
 
   return (
     <View style={[styles.panel, bare ? styles.bare : { backgroundColor: theme.backgroundElevated }]}>

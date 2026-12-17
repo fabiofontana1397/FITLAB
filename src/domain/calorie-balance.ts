@@ -186,6 +186,12 @@ export type GoalBand = {
   /** Where the balance sits on the bar, −1 (surplus end) … +1 (deficit end), the goal at 0; `clamped` when the real value lies past an end. */
   position: number;
   clamped: boolean;
+  /**
+   * How far outside the green zone: 'mild' while the bar is still in its pale
+   * green / champagne stretch, 'strong' once it turns orange. Null on target.
+   * The badge reads this, so its words and the bar's colour always agree.
+   */
+  severity: 'mild' | 'strong' | null;
   /** Which of the two inputs mostly explains the gap from the plan (null when on target or unknown). */
   cause: GoalBandCause;
   /** The two parts of the gap: intake vs. its plan, and burned vs. its plan (kcal, signed as "actual − planned"). */
@@ -220,7 +226,9 @@ export function goalBand({
 }): GoalBand {
   const { goalKcal, balanceKcal, halfRangeKcal, goalKind } = reading;
   const toleranceKcal = acceptableRange(goalKcal);
-  const deltaKcal = balanceKcal - goalKcal;
+  // Read on the rounded figures the page shows (+164 vs +14 is a gap of 150),
+  // so a fraction of a kcal can never flip the state the numbers suggest.
+  const deltaKcal = Math.round(balanceKcal) - Math.round(goalKcal);
   const { position, clamped } = balancePosition(deltaKcal, halfRangeKcal);
   const plannedBurnedKcal = plannedEatenKcal - goalKcal;
   const eatenVsPlanKcal = eatenKcal - plannedEatenKcal;
@@ -232,6 +240,10 @@ export function goalBand({
   else if (deltaKcal > 0) state = goalKind === 'deficit' && balanceKcal <= BALANCE_SCALE.toleranceKcal ? 'deficitShort' : 'surplus';
   else state = goalKind === 'surplus' && balanceKcal >= -BALANCE_SCALE.toleranceKcal ? 'surplusShort' : 'deficit';
 
+  // Same boundary goalStripColors uses between the champagne and the orange strips.
+  const mildLimit = toleranceKcal + 0.25 * Math.max(0, halfRangeKcal - toleranceKcal);
+  const severity: GoalBand['severity'] = state === 'missing' || state === 'reached' ? null : Math.abs(deltaKcal) <= mildLimit ? 'mild' : 'strong';
+
   let cause: GoalBandCause = null;
   if (state !== 'missing' && state !== 'reached') {
     // Each input's push on the gap, in the gap's direction; only pushes the same way count.
@@ -242,5 +254,5 @@ export function goalBand({
     else if (Math.min(fromEaten, fromBurned) >= 0.4 * Math.max(fromEaten, fromBurned)) cause = 'both';
     else cause = fromEaten > fromBurned ? 'eaten' : 'burned';
   }
-  return { state, goalKcal, balanceKcal, deltaKcal, toleranceKcal, halfRangeKcal, position, clamped, cause, eatenVsPlanKcal, burnedVsPlanKcal };
+  return { state, goalKcal, balanceKcal, deltaKcal, toleranceKcal, halfRangeKcal, position, clamped, severity, cause, eatenVsPlanKcal, burnedVsPlanKcal };
 }

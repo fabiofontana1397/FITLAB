@@ -372,7 +372,7 @@ export default function HomeScreen() {
           <ThemedText style={orraText.cardSub}>/ {formatKcal(eatenTarget)} kcal</ThemedText>
           <View style={styles.cardFootRow}>
             <ThemedText style={[orraText.cardFoot, { flex: 1 }]} numberOfLines={1}>
-              {isFutureDay ? 'Giorno non iniziato' : `${formatKcal(shownEatenLeft)} kcal rimanenti`}
+              {isFutureDay ? 'Giorno non iniziato' : eatenKcal > eatenTarget ? `${formatKcal(eatenKcal - eatenTarget)} kcal oltre l'obiettivo` : `${formatKcal(shownEatenLeft)} kcal rimanenti`}
             </ThemedText>
             <Pressable onPress={() => openPopup(() => setRegisterMealOpen(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Registra pasto" style={styles.cardPlus}>
               <Icon name="plus" size={16} color={Orra.eat.base} />
