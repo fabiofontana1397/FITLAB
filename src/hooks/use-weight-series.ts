@@ -93,15 +93,24 @@ export type WeightZoom = 'S' | 'M' | '3M' | '6M' | 'A';
 /** How each zoom groups the weigh-ins and labels the x axis:
  * S = one slot per day, every day labelled with its weekday;
  * M = one slot per day, labels on each week's Monday ("24 nov");
- * 3M / 6M = one slot per week (the week's average), labels at each new month;
+ * 3M = one slot per week (the week's average), 6M = one slot per two weeks (their average), labels at each new month;
  * A = one slot per month (the month's average), every month labelled. */
-const ZOOM_SPEC: Record<WeightZoom, { unit: 'day' | 'week' | 'month'; window: number }> = {
+const ZOOM_SPEC: Record<WeightZoom, { unit: 'day' | 'week' | 'month'; window: number; weeks?: number }> = {
   S: { unit: 'day', window: 7 },
   M: { unit: 'day', window: 30 },
-  '3M': { unit: 'week', window: 13 },
-  '6M': { unit: 'week', window: 26 },
+  '3M': { unit: 'week', window: 13, weeks: 1 },
+  // Two weeks per bar: the same bar count covers twice the time, so 6M never reads the same as 3M.
+  '6M': { unit: 'week', window: 13, weeks: 2 },
   A: { unit: 'month', window: 12 },
 };
+
+/** A Monday every two-week bucket lines up on, so the buckets stay put from one day to the next. */
+const FORTNIGHT_ANCHOR = '2024-01-01';
+function fortnightOf(iso: string): string {
+  const monday = mondayOf(iso);
+  const weeks = Math.round((Date.parse(`${monday}T00:00:00Z`) - Date.parse(`${FORTNIGHT_ANCHOR}T00:00:00Z`)) / (7 * 86400000));
+  return addDaysISO(monday, -7 * (((weeks % 2) + 2) % 2));
+}
 
 /** Number of axis slots that fill the chart's width for a zoom (older slots are a scroll away). */
 export function weightZoomWindow(zoom: WeightZoom): number {
@@ -131,11 +140,12 @@ const monthLabel = (iso: string) => monthShortLabel(Number(iso.slice(0, 4)), Num
  * `tick` marks the slots whose label is drawn on the x axis. */
 export function useZoomWeightSeries(bodyEntries: BodyMetricSnapshot[], zoom: WeightZoom): WeightPoint[] {
   return useMemo<WeightPoint[]>(() => {
-    const { unit, window } = ZOOM_SPEC[zoom];
+    const { unit, window, weeks = 1 } = ZOOM_SPEC[zoom];
+    const stepDays = 7 * weeks;
     const today = daysAgoISO(0);
     const firstEntry = bodyEntries.reduce<string | null>((min, e) => (min == null || e.date < min ? e.date : min), null);
 
-    const slotOf = (iso: string) => (unit === 'day' ? iso : unit === 'week' ? mondayOf(iso) : `${monthKey(iso)}-01`);
+    const slotOf = (iso: string) => (unit === 'day' ? iso : unit === 'week' ? (weeks === 2 ? fortnightOf(iso) : mondayOf(iso)) : `${monthKey(iso)}-01`);
     const buckets = new Map<string, { sum: number; count: number }>();
     for (const e of bodyEntries) {
       const key = slotOf(e.date);
@@ -147,7 +157,7 @@ export function useZoomWeightSeries(bodyEntries: BodyMetricSnapshot[], zoom: Wei
 
     const lastSlot = slotOf(today);
     const windowStart =
-      unit === 'day' ? addDaysISO(lastSlot, -(window - 1)) : unit === 'week' ? addDaysISO(lastSlot, -7 * (window - 1)) : monthsBackISO(lastSlot, window - 1);
+      unit === 'day' ? addDaysISO(lastSlot, -(window - 1)) : unit === 'week' ? addDaysISO(lastSlot, -stepDays * (window - 1)) : monthsBackISO(lastSlot, window - 1);
     let slot = firstEntry != null && slotOf(firstEntry) < windowStart ? slotOf(firstEntry) : windowStart;
 
     const out: WeightPoint[] = [];
@@ -164,8 +174,8 @@ export function useZoomWeightSeries(bodyEntries: BodyMetricSnapshot[], zoom: Wei
         xLabel = formatDayMonth(slot).replace('.', '');
         tick = isoMondayIndex(slot) === 0;
       } else if (unit === 'week') {
-        // The month the week mostly falls in (its Thursday), labelled on the first week of each month.
-        const month = monthKey(addDaysISO(slot, 3));
+        // The month the week (or the two weeks) mostly falls in, labelled on the first slot of each month.
+        const month = monthKey(addDaysISO(slot, weeks === 2 ? 6 : 3));
         xLabel = monthLabel(`${month}-01`);
         tick = month !== prevMonth;
         prevMonth = month;
@@ -174,7 +184,7 @@ export function useZoomWeightSeries(bodyEntries: BodyMetricSnapshot[], zoom: Wei
         tick = true;
       }
       out.push({ xLabel, value, date: slot, tick });
-      slot = unit === 'day' ? addDaysISO(slot, 1) : unit === 'week' ? addDaysISO(slot, 7) : nextMonthISO(slot);
+      slot = unit === 'day' ? addDaysISO(slot, 1) : unit === 'week' ? addDaysISO(slot, stepDays) : nextMonthISO(slot);
     }
     // The first week of a scrolled-back series may start mid-month: never label it as if a month began there.
     if (unit === 'week' && out.length > 0 && isoMondayIndex(out[0].date) === 0 && Number(addDaysISO(out[0].date, 3).slice(8, 10)) > 7) out[0].tick = false;
