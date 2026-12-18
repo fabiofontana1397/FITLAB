@@ -134,8 +134,28 @@ function PlanTraining() {
 
   // Planned workouts of the last week that were not done, newest first (never from before the plan existed).
   const planStart = trainingPlan?.generatedAt.slice(0, 10);
-  // Sessions marked done from "Da recuperare" in this visit stay in the card, so its switch can undo the mark.
+  // A session marked done from "Da recuperare" stays a moment, so the switch can be seen flipping to Fatto, then leaves the card.
   const [recoveredDates, setRecoveredDates] = useState<string[]>([]);
+  const recoverTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => {
+    const timers = recoverTimers.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
+  const recoverMissed = (date: string) => {
+    const wasDone = isDayComplete(date);
+    toggleDayComplete(date);
+    clearTimeout(recoverTimers.current[date]);
+    if (wasDone) {
+      // Taken back before it left: back to a normal row.
+      setRecoveredDates((d) => d.filter((x) => x !== date));
+      return;
+    }
+    setRecoveredDates((d) => (d.includes(date) ? d : [...d, date]));
+    recoverTimers.current[date] = setTimeout(() => {
+      setRecoveredDates((d) => d.filter((x) => x !== date));
+      delete recoverTimers.current[date];
+    }, 900);
+  };
   const missedWorkouts: MissedWorkout[] = trainingPlan
     ? Array.from({ length: 7 }, (_, i) => addDaysISO(today, -(i + 1)))
         .filter(
@@ -239,10 +259,7 @@ function PlanTraining() {
           <Reveal index={2}>
             <MissedWorkoutsCard
               workouts={missedWorkouts}
-              onRecover={(date) => {
-                setRecoveredDates((d) => (d.includes(date) ? d : [...d, date]));
-                toggleDayComplete(date);
-              }}
+              onRecover={recoverMissed}
               onOpen={(date) => router.push({ pathname: '/workout-detail', params: { date } })}
             />
           </Reveal>

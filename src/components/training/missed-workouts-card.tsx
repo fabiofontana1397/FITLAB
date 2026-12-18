@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { DoneSwitch } from '@/components/training/done-switch';
@@ -13,7 +14,7 @@ export type MissedWorkout = {
   title: string;
   minutes: number;
   kcal: number;
-  /** Marked done from this card in this visit: stays listed, so the switch can take it back. */
+  /** Just marked done from this card: listed a moment longer, so the switch is seen flipping, then it leaves. */
   done?: boolean;
 };
 
@@ -34,13 +35,14 @@ function dayLabel(date: string): string {
 /**
  * "Da recuperare": the planned workouts of the last days that were not done,
  * newest first, each with a small "Da fare | Fatto" switch (quieter than the day's session) that marks that day done (trained
- * but not tracked). A missed workout used
+ * but not tracked); a session marked done then leaves the card. A missed workout used
  * to be reachable only by finding its day in the week; this puts it in front
  * of the user, quietly, so today's workout stays the main thing on the page.
  * Renders nothing when there is nothing to catch up on.
  */
 export function MissedWorkoutsCard({ workouts, onRecover, onOpen }: MissedWorkoutsCardProps) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   if (workouts.length === 0) return null;
 
   return (
@@ -53,7 +55,11 @@ export function MissedWorkoutsCard({ workouts, onRecover, onOpen }: MissedWorkou
       </View>
 
       {workouts.map((workout, i) => (
-        <View key={workout.date} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
+        <Animated.View
+          key={workout.date}
+          exiting={reduceMotion ? undefined : FadeOut.duration(220)}
+          layout={reduceMotion ? undefined : LinearTransition.duration(260)}
+          style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
           <Pressable
             onPress={() => onOpen(workout.date)}
             accessibilityRole="button"
@@ -80,7 +86,7 @@ export function MissedWorkoutsCard({ workouts, onRecover, onOpen }: MissedWorkou
             onChange={() => onRecover(workout.date)}
             title={`${workout.title} di ${dayLabel(workout.date)}`}
           />
-        </View>
+        </Animated.View>
       ))}
     </FlatCard>
   );
