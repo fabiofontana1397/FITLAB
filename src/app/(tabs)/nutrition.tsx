@@ -6,7 +6,6 @@ import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValu
 
 import { openPopup } from '@/lib/open-popup';
 import { FoodLogExportPopup } from '@/components/nutrition/food-log-export-popup';
-import { DayCompleteCard } from '@/components/share/day-complete-card';
 import { StickerSharePopup } from '@/components/share/sticker-share-popup';
 import { canMakeStickers } from '@/lib/share/share-image';
 import { FoodSearchModal } from '@/components/nutrition/food-search-modal';
@@ -248,11 +247,6 @@ function CalorieTracking() {
         </View>
       </ColorSchemeOverride.Provider>
 
-      {dayComplete ? (
-        <View style={styles.dayComplete}>
-          <DayCompleteCard kcal={totals.kcal} target={calorieTarget} onShare={() => openPopup(() => setShareOpen(true))} />
-        </View>
-      ) : null}
 
       <View style={styles.mealsHeader}>
         <ThemedText style={styles.sectionTitle}>{mealsHeading}</ThemedText>
@@ -464,6 +458,9 @@ function CalorieHero({
   // header softly instead of being cut by it; pulled past the top it stays put.
   const [height, setHeight] = useState(260);
   const parallaxStyle = useAnimatedStyle(() => {
+    // Web: the content scrolls with its box and nothing else (a scroll-driven effect lags there and left the green
+    // box empty while the page moved); the pinned strip takes over once the box has gone under the header.
+    if (HERO_PAINTS_ITSELF) return { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] };
     const y = Math.max(0, scrollOffset.value);
     return {
       // Gone a little before the box reaches the pinned strip, whose content fades in only after it.
@@ -672,7 +669,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: '500',
   },
-  dayComplete: { marginTop: 18 },
   mealsHeader: {
     marginTop: 18,
     marginBottom: 8,

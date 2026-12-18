@@ -126,9 +126,15 @@ export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(fu
   const heroH = heroHeight ?? noHeroHeight;
   const shrink = Boolean(topSurfaceGradient && heroHeight && pinned && header);
   const pinnedHeight = useSharedValue(120);
-  const shrinkP = useDerivedValue(() =>
-    heroH.value > 0 ? interpolate(heroH.value - scrollY.value, [pinnedHeight.value + SHRINK_CONTENT_FADE, pinnedHeight.value], [0, 1], 'clamp') : 0
-  );
+  const shrinkP = useDerivedValue(() => {
+    if (HERO_PAINTS_ITSELF) {
+      // Web: the strip (box and content together) comes in on a short fade of its own once the hero's bottom reaches
+      // it, instead of following the late scroll events frame by frame.
+      const on = heroH.value > 0 && heroH.value - scrollY.value <= pinnedHeight.value + 0.5;
+      return withTiming(on ? 1 : 0, { duration: 180 });
+    }
+    return heroH.value > 0 ? interpolate(heroH.value - scrollY.value, [pinnedHeight.value + SHRINK_CONTENT_FADE, pinnedHeight.value], [0, 1], 'clamp') : 0;
+  });
 
   // The pinned strip under the header: shown by the screen's own 0→1 progress; it only takes touches once visible.
   const noPinnedProgress = useSharedValue(0);
@@ -176,7 +182,7 @@ export const ScreenScroll = forwardRef<ScrollViewInstance, ScreenScrollProps>(fu
   const frontSlabStyle = useAnimatedStyle(() => ({
     height: heroH.value + SLAB_EXTRA,
     ...slabTransform(),
-    opacity: heroH.value > 0 && heroH.value - scrollY.value <= pinnedHeight.value + 0.5 ? 1 : 0,
+    opacity: HERO_PAINTS_ITSELF ? shrinkP.value : heroH.value > 0 && heroH.value - scrollY.value <= pinnedHeight.value + 0.5 ? 1 : 0,
   }));
   // Stopping half-way through the shrink settles to the nearer end (full box or strip), like iOS's large titles.
   const [collapseAt, setCollapseAt] = useState(0);
