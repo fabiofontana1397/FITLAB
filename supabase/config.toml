@@ -7,6 +7,10 @@ project_id = "fitlab"
 [functions.dispatch-notifications]
 verify_jwt = false
 
+# Called by the auth.users triggers (pg_net) with the cron bearer secret, not a user JWT (see migrations/0032).
+[functions.admin-notify]
+verify_jwt = false
+
 # Scriptable reads the widget with a secret link, no login (see functions/widget).
 [functions.widget]
 verify_jwt = false
