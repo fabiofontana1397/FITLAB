@@ -13,6 +13,16 @@ Stato al 19 dicembre 2026. Il codice è pronto per la prima build: restano i pas
 - `eas.json`: build `production` con numero di build automatico, `submit` con l'Apple ID di FitLab.
 - Coach AI: nessun accesso dall'app e risposte locali senza crediti (`EXPO_PUBLIC_AI_COACH` spento). Area admin protetta dal controllo `app_admins` lato server.
 
+- Notifiche nell'app nativa: promemoria locali programmati sul telefono (pasti, allenamento nei giorni della scheda, riepilogo della domenica, check-in), stessi testi e orari della versione web. Non serve la chiave APNs né il permesso push (`enableRemoteNotifications: false`).
+- Verificato il 19/12/2026: typecheck e lint senza errori, bundle iOS e web compilati, `expo prebuild` iOS riuscito (entitlement Sign in with Apple, HealthKit, App Group; widget generato).
+
+### Variabili da impostare su EAS prima della build
+Il file `.env` non è nel repository: senza queste variabili l'app nativa si blocca all'avvio. Usare gli stessi valori di Vercel (`eas env:create --environment production`):
+`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. Non servono nell'app nativa: `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `EXPO_PUBLIC_SOCIAL_LOGIN_WEB`; `EXPO_PUBLIC_AI_COACH` va lasciata spenta.
+
+### Configurazioni che richiedono l'account Apple (dopo l'iscrizione)
+- Sign in with Apple su Supabase: chiave `.p8`, Key ID e Team ID, come in `docs/SOCIAL-LOGIN.md` (anche i segreti per la revoca all'eliminazione dell'account).
+
 ### Da fare (in ordine)
 1. **Apple Developer Program** come persona fisica con l'Apple ID di FitLab (99 $/anno). Annotare il Team ID.
 2. ~~**Gemini a pagamento.**~~ Fatto il 19/12/2026: fatturazione attiva sul progetto Google AI Studio di FitLab, con credito prepagato e tetto di spesa mensile basso (i termini della Gemini API richiedono i servizi a pagamento per gli utenti UE/SEE, Svizzera e Regno Unito).
