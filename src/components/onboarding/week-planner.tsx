@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { practicedActivities } from '@/lib/questionnaire/schema';
 import { parseWeekPlan, toggleWeekPlan, weekPlanHas, type WeekActivity } from '@/lib/questionnaire/week-plan';
-import { recommendedSessions, RECOMMENDED_DAYS } from '@/lib/questionnaire/training-advice';
+import { longestStreak, recommendedSessions, RECOMMENDED_DAYS } from '@/lib/questionnaire/training-advice';
 
 const DAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
 const KIND: Record<WeekActivity, { label: string; icon: IconName }> = {
@@ -135,8 +135,18 @@ function GymWeek({ value, answers, onChange }: { value: unknown; answers: Record
   const rec = recommendedSessions(answers.goal, answers.gymSkillLevel);
   const days = DAYS.map((_, d) => weekPlanHas(value, d, 'gym'));
   const count = days.filter(Boolean).length;
-  const inRange = count >= rec.min && count <= rec.max;
-  const status = count === 0 ? 'Scegli i tuoi giorni' : inRange ? 'Nella fascia ideale' : count < rec.min ? `Ne consigliamo almeno ${rec.min}` : 'Tanti: cura il recupero';
+  const streak = longestStreak(days);
+  const inRange = count >= rec.min && count <= rec.max && streak < 4;
+  const status =
+    count === 0
+      ? 'Scegli i tuoi giorni'
+      : count > rec.max
+        ? 'Troppi: serve più recupero'
+        : count < rec.min
+          ? `Ne consigliamo almeno ${rec.min}`
+          : streak >= 4
+            ? 'Troppi giorni di fila: metti un riposo'
+            : 'Nella fascia ideale';
   const goal = GOAL_PHRASE[String(answers.goal)] ?? 'il tuo obiettivo';
 
   const useAdvice = () => {
@@ -151,7 +161,7 @@ function GymWeek({ value, answers, onChange }: { value: unknown; answers: Record
         <View style={{ flex: 1, gap: 4 }}>
           <MonoLabel color="rgba(255,255,255,0.55)">Consiglio FitLab</MonoLabel>
           <ThemedText style={styles.adviceText}>
-            {`Per ${goal} ti consigliamo ${rec.min === rec.max ? rec.min : `${rec.min}–${rec.max}`} allenamenti a settimana.`}
+            {`Per ${goal} ti consigliamo ${rec.min === rec.max ? rec.min : `${rec.min}–${rec.max}`} allenamenti a settimana, con i riposi in mezzo.`}
           </ThemedText>
           <Animated.View key={status} entering={FadeIn.duration(200)}>
             <ThemedText style={[styles.adviceStatus, { color: inRange ? '#8EE0A8' : 'rgba(255,255,255,0.7)' }]}>

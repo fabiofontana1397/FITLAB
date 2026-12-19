@@ -8,6 +8,7 @@ import { GlassSurface } from '@/components/glass/glass-surface';
 import { RevealBoundary } from '@/components/motion/reveal';
 import { SpringSheet, TimingExit } from '@/constants/motion';
 import { Radius, Spacing } from '@/constants/theme';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSoft } from '@/lib/haptics';
 
@@ -38,6 +39,8 @@ export function GlassPopup({ visible, onClose, children, style, maxWidth = POPUP
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
+  // With the keyboard up the sheet sits right on the keys: no home-indicator gap under it.
+  const keyboardOpen = useKeyboardOpen();
 
   // The Modal stays mounted for the exit animation: `visible` going false plays it, then the Modal goes.
   const [mounted, setMounted] = useState(visible);
@@ -72,7 +75,7 @@ export function GlassPopup({ visible, onClose, children, style, maxWidth = POPUP
             <GlassSurface
               level="overlay"
               radius={Radius.xlarge}
-              style={[styles.card, { backgroundColor: theme.surfacePopup }, style, styles.sheetEdge, { minHeight: height * MIN_HEIGHT_SHARE, paddingBottom: insets.bottom + Spacing.four }]}
+              style={[styles.card, { backgroundColor: theme.surfacePopup }, style, styles.sheetEdge, { minHeight: height * MIN_HEIGHT_SHARE, paddingBottom: keyboardOpen ? Spacing.three : insets.bottom + Spacing.four }]}
               swipeToDismiss={onClose}>
               {children}
             </GlassSurface>

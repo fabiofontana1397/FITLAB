@@ -1,8 +1,11 @@
 import { usePanelColor } from '@/hooks/use-panel-color';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
+  FadeInDown,
+  ZoomIn,
   useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
@@ -16,11 +19,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { BrandMark } from '@/components/ui/brand-mark';
-import { DashedBar, GradientCard, OrraBadge, ThinBar, orraText } from '@/components/orra/orra';
+import { GradientCard, OrraBadge, ThinBar, orraText } from '@/components/orra/orra';
 import { Orra } from '@/constants/theme';
 import { TimingQuick } from '@/constants/motion';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 
 /**
  * The steps `plan-store.generatePlans` actually performs, in order. The first
@@ -38,9 +42,100 @@ const PHASES = [
   { id: 'save', label: 'Salvataggio del piano', icon: 'download' as const },
 ];
 
-/** How many phases are complete: 2 while the AI call is in flight, all of
- * them once generatePlans has returned with a plan. Never interpolated. */
-const PHASES_DONE_WHILE_GENERATING = 2;
+/**
+ * How the build is shown: each step has its share of the bar and a minimum time on screen, so the percentage starts
+ * at 0 and climbs in one continuous, eased line — never a jump to a fixed number. The AI strategy step is the only
+ * one that waits for the real work: until generatePlans returns, its bar keeps creeping towards (never reaching) its
+ * end, so the screen is never frozen; once the plan is there it finishes and the last two steps run to 100%.
+ */
+const SHARES = [0.16, 0.2, 0.38, 0.16, 0.1];
+const MIN_MS = [950, 1100, 1700, 1000, 800];
+const GATE = 2;
+/** How fast the strategy bar creeps while the AI call is still running (ms for ~63% of the remaining way). */
+const CREEP_MS = 2600;
+/** The creep never goes past this share of the strategy step: the last bit waits for the real plan. */
+const CREEP_CAP = 0.9;
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+
+type Build = { phase: number; frac: number; total: number; finished: boolean };
+
+/** The build's clock: requestAnimationFrame on the JS thread, one small state per frame. */
+function useBuildProgress({ ready, failed, reduceMotion, onComplete }: { ready: boolean; failed: boolean; reduceMotion: boolean; onComplete?: () => void }): Build {
+  const [build, setBuild] = useState<Build>({ phase: 0, frac: 0, total: 0, finished: false });
+  const readyRef = useRef(ready);
+  const failedRef = useRef(failed);
+  const completeRef = useRef(onComplete);
+  useEffect(() => {
+    readyRef.current = ready;
+    failedRef.current = failed;
+    completeRef.current = onComplete;
+  }, [ready, failed, onComplete]);
+
+  useEffect(() => {
+    let raf = 0;
+    let done = false;
+    let phase = 0;
+    let phaseStart = performance.now();
+    // in the gated step: when the plan arrived and how far the creep had got by then
+    let readyAt: number | null = null;
+    let readyFrom = 0;
+    let creepFrac = 0;
+    const speed = reduceMotion ? 0.35 : 1;
+
+    const tick = (now: number) => {
+      if (done) return;
+      const elapsed = now - phaseStart;
+      const dur = MIN_MS[phase] * speed;
+      let frac: number;
+      if (phase === GATE && (!readyRef.current || failedRef.current)) {
+        // still waiting (or failed: the bar stays where it is)
+        if (!failedRef.current) creepFrac = CREEP_CAP * (1 - Math.exp(-elapsed / (CREEP_MS * speed)));
+        frac = creepFrac;
+      } else if (phase === GATE) {
+        if (readyAt == null) {
+          readyAt = now;
+          readyFrom = creepFrac;
+        }
+        // whatever is left of the step's minimum time, but at least a short, visible finish
+        const left = Math.max(450 * speed, dur - (readyAt - phaseStart));
+        frac = readyFrom + (1 - readyFrom) * easeInOut(clamp01((now - readyAt) / left));
+      } else {
+        frac = easeInOut(clamp01(elapsed / dur));
+      }
+
+      const before = SHARES.slice(0, phase).reduce((a, b) => a + b, 0);
+      const total = before + SHARES[phase] * frac;
+
+      if (frac >= 1) {
+        if (phase === SHARES.length - 1) {
+          done = true;
+          setBuild({ phase, frac: 1, total: 1, finished: true });
+          hapticSuccess();
+          setTimeout(() => completeRef.current?.(), reduceMotion ? 150 : 650);
+          return;
+        }
+        hapticSelection();
+        phase += 1;
+        phaseStart = now;
+        readyAt = null;
+        creepFrac = 0;
+        setBuild({ phase, frac: 0, total, finished: false });
+      } else {
+        setBuild({ phase, frac, total, finished: false });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      done = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [reduceMotion]);
+
+  return build;
+}
 
 export type PlanGenerationScreenProps = {
   isGenerating: boolean;
@@ -49,15 +144,19 @@ export type PlanGenerationScreenProps = {
   onRetry?: () => void;
   /** Lets the user into the app anyway; their answers are already saved. */
   onContinueAnyway?: () => void;
+  /** The bar has reached 100% with the plan ready: time to go in. */
+  onComplete?: () => void;
 };
 
-export function PlanGenerationScreen({ isGenerating, failed = false, onRetry, onContinueAnyway }: PlanGenerationScreenProps) {
+export function PlanGenerationScreen({ isGenerating, failed = false, onRetry, onContinueAnyway, onComplete }: PlanGenerationScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  // A failed run stops where the AI strategy call did: the two phases that
-  // genuinely completed before it stay complete, the rest never ran.
-  const done = isGenerating || failed ? PHASES_DONE_WHILE_GENERATING : PHASES.length;
-  const activeIndex = isGenerating ? PHASES_DONE_WHILE_GENERATING : -1;
+  const reduceMotion = useReducedMotion();
+  const build = useBuildProgress({ ready: !isGenerating, failed, reduceMotion, onComplete });
+  // The failure shows once the bar has reached the step that failed, not before.
+  const showFailed = failed && build.phase >= GATE;
+  const doneCount = build.finished ? PHASES.length : build.phase;
+  const pct = Math.round(build.total * 100);
 
   return (
     <ScrollView
@@ -68,53 +167,81 @@ export function PlanGenerationScreen({ isGenerating, failed = false, onRetry, on
       ]}
       showsVerticalScrollIndicator={false}>
       {/* design-new (orra): the two-tone title, the orange card with how far the build is, and one row per step. */}
-      <ThemedText style={styles.orraTitle}>
-        {failed ? 'Piano non' : 'Stiamo creando'}
-        <ThemedText style={styles.orraTitle} themeColor="textSecondary">{failed ? ' completato' : ' il tuo piano'}</ThemedText>
-      </ThemedText>
-      {failed ? (
-        <ThemedText type="default" themeColor="textSecondary">
-          Le tue risposte sono salvate: puoi riprovare subito oppure entrare e generare il piano più tardi dal tuo profilo.
+      <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(520).easing(Easing.out(Easing.cubic))}>
+        <ThemedText style={styles.orraTitle}>
+          {showFailed ? 'Piano non' : build.finished ? 'Il tuo piano' : 'Stiamo creando'}
+          <ThemedText style={styles.orraTitle} themeColor="textSecondary">{showFailed ? ' completato' : build.finished ? ' è pronto' : ' il tuo piano'}</ThemedText>
         </ThemedText>
+      </Animated.View>
+      {showFailed ? (
+        <Animated.View entering={FadeIn.duration(260)}>
+          <ThemedText type="default" themeColor="textSecondary">
+            Le tue risposte sono salvate: puoi riprovare subito oppure entrare e generare il piano più tardi dal tuo profilo.
+          </ThemedText>
+        </Animated.View>
       ) : null}
 
-      <GradientCard tone="burn" style={styles.orraCard}>
-        <View style={styles.orraCardTop}>
-          <View style={styles.orraCardBrand}>
-            <BrandMark height={14} color="#FFFFFF" />
-            <ThemedText style={orraText.cardTitle}>Piano FitLab</ThemedText>
+      <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(120).duration(560).easing(Easing.out(Easing.cubic))}>
+        <GradientCard tone="burn" style={styles.orraCard}>
+          <View style={styles.orraCardTop}>
+            <View style={styles.orraCardBrand}>
+              <BrandMark height={14} color="#FFFFFF" />
+              <ThemedText style={orraText.cardTitle}>Piano FitLab</ThemedText>
+            </View>
+            <OrraBadge label={`${doneCount}/${PHASES.length} fasi`} />
           </View>
-          <OrraBadge label={`${done}/${PHASES.length} fasi`} />
-        </View>
-        <ThemedText style={styles.orraPct}>
-          {Math.round((done / PHASES.length) * 100)}
-          <ThemedText style={styles.orraPctUnit}>%</ThemedText>
-        </ThemedText>
-        <DashedBar progress={done / PHASES.length} segments={PHASES.length * 3} />
-      </GradientCard>
+          <ThemedText style={styles.orraPct} accessibilityLabel={`${pct} per cento`}>
+            {pct}
+            <ThemedText style={styles.orraPctUnit}>%</ThemedText>
+          </ThemedText>
+          <SmoothDashes progress={build.total} segments={PHASES.length * 3} />
+        </GradientCard>
+      </Animated.View>
 
       <View style={styles.phases}>
-        {PHASES.map((phase, index) => (
-          <PhaseRow
-            key={phase.id}
-            label={phase.label}
-            icon={phase.icon}
-            state={failed && index === PHASES_DONE_WHILE_GENERATING ? 'failed' : index < done ? 'done' : index === activeIndex ? 'active' : 'pending'}
-          />
-        ))}
+        {PHASES.map((phase, index) => {
+          const state: PhaseState =
+            showFailed && index === GATE ? 'failed' : index < doneCount ? 'done' : index === build.phase && !showFailed ? 'active' : 'pending';
+          return (
+            <Animated.View
+              key={phase.id}
+              entering={reduceMotion ? undefined : FadeInDown.delay(220 + index * 70).duration(480).easing(Easing.out(Easing.cubic))}>
+              <PhaseRow label={phase.label} icon={phase.icon} state={state} progress={state === 'done' ? 1 : state === 'pending' ? 0 : build.frac} />
+            </Animated.View>
+          );
+        })}
       </View>
 
-      {failed ? (
-        <View style={styles.actions}>
+      {showFailed ? (
+        <Animated.View entering={FadeIn.duration(260)} style={styles.actions}>
           {onRetry ? <PrimaryButton label="Riprova" icon="refresh" onPress={onRetry} /> : null}
           {onContinueAnyway ? <PrimaryButton label="Entra comunque" variant="ghost" onPress={onContinueAnyway} /> : null}
-        </View>
+        </Animated.View>
       ) : null}
     </ScrollView>
   );
 }
 
-function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' | 'flame' | 'sparkle' | 'barbell' | 'download'; state: 'done' | 'active' | 'pending' | 'failed' }) {
+/** The card's segmented bar, filled continuously: the dash at the front fills part of its length as the build moves. */
+function SmoothDashes({ progress, segments }: { progress: number; segments: number }) {
+  const filled = clamp01(progress) * segments;
+  return (
+    <View style={styles.dashRow}>
+      {Array.from({ length: segments }, (_, i) => {
+        const f = clamp01(filled - i);
+        return (
+          <View key={i} style={styles.dash}>
+            <View style={[styles.dashFill, { width: `${f * 100}%` }]} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+type PhaseState = 'done' | 'active' | 'pending' | 'failed';
+
+function PhaseRow({ label, icon, state, progress }: { label: string; icon: 'checkCircle' | 'flame' | 'sparkle' | 'barbell' | 'download'; state: PhaseState; progress: number }) {
   const panel = usePanelColor();
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
@@ -123,7 +250,7 @@ function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' |
   useEffect(() => {
     if (state !== 'active' || reduceMotion) return;
     spin.value = 0;
-    spin.value = withRepeat(withTiming(1, { duration: 1400, easing: Easing.linear }), -1, false);
+    spin.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.linear }), -1, false);
   }, [state, reduceMotion, spin]);
 
   const opacity = useDerivedValue(
@@ -134,19 +261,21 @@ function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' |
   const rowStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
 
-  const color = state === 'failed' ? theme.danger : state === 'pending' ? theme.textTertiary : theme.accent;
-
   const status = state === 'done' ? 'Completato' : state === 'active' ? 'In corso' : state === 'failed' ? 'Errore' : 'In attesa';
   const dot = state === 'active' ? Orra.dot : state === 'done' ? theme.text : state === 'failed' ? theme.danger : theme.textTertiary;
   return (
     <Animated.View style={[styles.phaseRow, { backgroundColor: theme.backgroundElement }, rowStyle]} accessibilityRole="text">
       <View style={[styles.phaseIcon, { backgroundColor: panel }]}>
         {state === 'active' ? (
-          <Animated.View style={spinStyle}>
+          <Animated.View key="active" entering={reduceMotion ? undefined : FadeIn.duration(180)} style={spinStyle}>
             <Icon name="refresh" size={16} color="#FFFFFF" />
           </Animated.View>
+        ) : state === 'done' ? (
+          <Animated.View key="done" entering={reduceMotion ? undefined : ZoomIn.springify().damping(14).stiffness(220)}>
+            <Icon name="check" size={16} color="#FFFFFF" />
+          </Animated.View>
         ) : (
-          <Icon name={state === 'failed' ? 'alert' : state === 'done' ? 'check' : icon} size={16} color="#FFFFFF" />
+          <Icon name={state === 'failed' ? 'alert' : icon} size={16} color="#FFFFFF" />
         )}
       </View>
       <View style={{ flex: 1, gap: 6 }}>
@@ -154,12 +283,14 @@ function PhaseRow({ label, icon, state }: { label: string; icon: 'checkCircle' |
           <ThemedText style={styles.phaseLabel} numberOfLines={1}>
             {label}
           </ThemedText>
-          <ThemedText style={styles.phaseStatus} themeColor="textSecondary">
-            <ThemedText style={[styles.phaseStatus, { color: dot }]}>● </ThemedText>
-            {status}
-          </ThemedText>
+          <Animated.View key={status} entering={reduceMotion ? undefined : FadeIn.duration(220)}>
+            <ThemedText style={styles.phaseStatus} themeColor="textSecondary">
+              <ThemedText style={[styles.phaseStatus, { color: dot }]}>● </ThemedText>
+              {status}
+            </ThemedText>
+          </Animated.View>
         </View>
-        <ThinBar progress={state === 'done' ? 1 : state === 'active' ? 0.6 : 0} />
+        <ThinBar progress={progress} />
       </View>
     </Animated.View>
   );
@@ -235,6 +366,9 @@ const styles = StyleSheet.create({
     marginTop: -5,
   },
   phases: { gap: 8, width: '100%' },
+  dashRow: { flexDirection: 'row', gap: 4, height: 4 },
+  dash: { flex: 1, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.35)' },
+  dashFill: { height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' },
   track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: Radius.pill },
   phaseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20 },
