@@ -14,6 +14,11 @@ Stato al 19 dicembre 2026. Il codice è pronto per la prima build: restano i pas
 - Coach AI: nessun accesso dall'app e risposte locali senza crediti (`EXPO_PUBLIC_AI_COACH` spento). Area admin protetta dal controllo `app_admins` lato server.
 
 - Notifiche nell'app nativa: promemoria locali programmati sul telefono (pasti, allenamento nei giorni della scheda, riepilogo della domenica, check-in), stessi testi e orari della versione web. Non serve la chiave APNs né il permesso push (`enableRemoteNotifications: false`).
+- Funzioni prima solo web, ora anche nell'app nativa:
+  - sticker per le storie Instagram disegnati con Skia (stesso codice di disegno del web, adattatore in `src/lib/share/sticker-canvas.native.ts`), copiati negli appunti o condivisi;
+  - PDF (dieta, scheda, diario alimentare) creati come file e aperti nel foglio di condivisione (Salva su File, WhatsApp, Mail, Stampa);
+  - widget iOS nativi per tutte le varianti della versione web: Calorie di oggi, Assunte e bruciate, Calorie e macro, Allenamento di oggi (Avvia), Prossimo pasto (Traccia, Ricetta);
+  - foto delle ricette caricate dal sito pubblicato (`EXPO_PUBLIC_MEAL_IMAGE_BASE_URL` facoltativa).
 - Verificato il 19/12/2026: typecheck e lint senza errori, bundle iOS e web compilati, `expo prebuild` iOS riuscito (entitlement Sign in with Apple, HealthKit, App Group; widget generato).
 
 ### Variabili da impostare su EAS prima della build

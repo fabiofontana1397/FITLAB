@@ -7,7 +7,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MealImage } from '@/lib/planning/fitlab/dish-images';
 
-const BASE_URL = (process.env.EXPO_PUBLIC_MEAL_IMAGE_BASE_URL ?? '').replace(/\/$/, '');
+// The app (iOS/Android) loads the photos from the published site unless EXPO_PUBLIC_MEAL_IMAGE_BASE_URL says otherwise.
+const BASE_URL = (process.env.EXPO_PUBLIC_MEAL_IMAGE_BASE_URL || (Platform.OS === 'web' ? '' : 'https://fitlab-training.vercel.app')).replace(/\/$/, '');
 
 /** Where to load a photo from. The web app serves it itself; a native build
  * has no site to resolve a path against, so it needs the base URL (CDN or

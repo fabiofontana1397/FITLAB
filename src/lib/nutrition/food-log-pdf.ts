@@ -1,8 +1,8 @@
-import * as Print from 'expo-print';
+import { sharePdf } from '@/lib/share/share-pdf';
 
 import { PDF_LOGO_DATA_URI } from '@/lib/planning/pdf-logo';
 
-import { dayShort, dayTitle, fmtInt, type FoodLogExport } from './food-log-export';
+import { dayShort, dayTitle, exportFileName, fmtInt, type FoodLogExport } from './food-log-export';
 
 // Native build of the food-log PDF (the web build is food-log-pdf.web.ts: expo-print's web shim ignores `html`).
 // Ink on paper: fixed colours, never the app theme. Restrained on purpose — white page, black type, grey hairlines;
@@ -131,5 +131,5 @@ export function foodLogHtml(data: FoodLogExport): string {
 }
 
 export async function exportFoodLogPdf(data: FoodLogExport) {
-  await Print.printAsync({ html: foodLogHtml(data) });
+  await sharePdf(foodLogHtml(data), exportFileName(data));
 }

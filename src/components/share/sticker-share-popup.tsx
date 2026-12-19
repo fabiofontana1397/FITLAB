@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { GlassPopup } from '@/components/glass/glass-popup';
@@ -11,8 +11,8 @@ import { PrimaryButton } from '@/components/ui/primary-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection, hapticSuccess } from '@/lib/haptics';
-import { copyImage, downloadImage, shareImage } from '@/lib/share/share-image';
-import { renderSticker, type StickerData, type StickerStyle } from '@/lib/share/stickers';
+import { copyImage, downloadImage, releaseSticker, shareImage } from '@/lib/share/share-image';
+import { renderSticker, type StickerData, type StickerPng, type StickerStyle } from '@/lib/share/stickers';
 
 export type StickerToggle = { id: string; label: string; initial: boolean };
 
@@ -51,7 +51,7 @@ export function StickerSharePopup({ visible, onClose, subtitle, variants, toggle
   const [preview, setPreview] = useState<{ uri: string; ratio: number } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const urlRef = useRef<string | null>(null);
+  const shownRef = useRef<StickerPng | null>(null);
 
   const data = build(variant, values);
   const key = JSON.stringify([data, style]);
@@ -61,17 +61,11 @@ export function StickerSharePopup({ visible, onClose, subtitle, variants, toggle
     if (!visible) return;
     let alive = true;
     renderSticker(data, style)
-      .then((blob) => {
-        if (!alive) return;
-        const uri = URL.createObjectURL(blob);
-        const img = new window.Image();
-        img.onload = () => {
-          if (!alive) return URL.revokeObjectURL(uri);
-          if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-          urlRef.current = uri;
-          setPreview({ uri, ratio: img.width / img.height });
-        };
-        img.src = uri;
+      .then((png) => {
+        if (!alive) return releaseSticker(png);
+        if (shownRef.current) releaseSticker(shownRef.current);
+        shownRef.current = png;
+        setPreview({ uri: png.uri, ratio: png.width / png.height });
       })
       .catch(() => undefined);
     return () => {
@@ -82,7 +76,7 @@ export function StickerSharePopup({ visible, onClose, subtitle, variants, toggle
   }, [key, visible]);
 
   useEffect(() => () => {
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    if (shownRef.current) releaseSticker(shownRef.current);
   }, []);
 
   const name = `${fileName}.png`;
@@ -95,8 +89,8 @@ export function StickerSharePopup({ visible, onClose, subtitle, variants, toggle
       hapticSuccess();
       setStatus('Copiato. Apri una storia su Instagram e incolla lo sticker.');
     } else {
-      downloadImage(await png, name);
-      setStatus('Questo browser non copia immagini: lo sticker è stato scaricato.');
+      await downloadImage(await png, name);
+      setStatus(Platform.OS === 'web' ? 'Questo browser non copia immagini: lo sticker è stato scaricato.' : 'Non sono riuscito a copiarlo: usa Condividi.');
     }
   };
 
@@ -109,7 +103,7 @@ export function StickerSharePopup({ visible, onClose, subtitle, variants, toggle
         hapticSuccess();
         onClose();
       } else if (result === 'unsupported') {
-        downloadImage(png, name);
+        await downloadImage(png, name);
         setStatus('Condivisione non disponibile: lo sticker è stato scaricato.');
       }
     } finally {

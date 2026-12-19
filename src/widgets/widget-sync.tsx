@@ -18,6 +18,7 @@ import { isExerciseCompleted, useTrainingProgressStore } from '@/store/training-
 import { planIndexFor, useTrainingSwapStore } from '@/store/training-swap-store';
 import { useUserStore } from '@/store/user-store';
 import CalorieWidget from '@/widgets/calorie-widget';
+import { EXTRA_WIDGETS } from '@/widgets/extra-widgets';
 import { buildCalorieWidgetProps } from '@/widgets/calorie-widget-snapshot';
 import { dayWorkout, nextMeal } from '@/widgets/widget-extras';
 import { isWidgetOnForAccount, publishWidgetTimeline, type WidgetEntry } from '@/widgets/widget-publish';
@@ -183,10 +184,12 @@ export function WidgetSync() {
     const key = JSON.stringify(entries.map((e) => e.props));
     if (Platform.OS === 'ios' && key !== lastSent.current) {
       lastSent.current = key;
-      try {
-        CalorieWidget.updateTimeline(entries);
-      } catch {
-        // A missing widget extension (e.g. an old dev build) must never break the app.
+      for (const widget of [CalorieWidget, ...EXTRA_WIDGETS]) {
+        try {
+          widget.updateTimeline(entries);
+        } catch {
+          // A missing widget extension (e.g. an old dev build) must never break the app.
+        }
       }
     }
 

@@ -1,14 +1,25 @@
 /**
- * The FitLab stickers for Instagram stories: a PNG with a transparent background, drawn on a canvas (web only), that
- * is copied to the clipboard and pasted into a story, or shared as an image.
+ * The FitLab stickers for Instagram stories: a PNG with a transparent background, drawn with the 2D canvas API (the
+ * browser's canvas on the web, Skia in the app: see sticker-canvas*.ts), that is copied to the clipboard and pasted
+ * into a story, or shared as an image.
  *
  * Every sticker is drawn in "design units" (a story is 360 wide) and rendered at SCALE, so the PNG is sharp once
  * Instagram scales it up. The fonts are the app's own (Inter Tight, JetBrains Mono), already loaded on the page.
  */
-import { Asset } from 'expo-asset';
-
 import { MARK_PATH, MARK_VIEWBOX_H, MARK_VIEWBOX_W } from '@/components/ui/brand-mark';
 import { formatKcal } from '@/lib/format-kcal';
+
+import {
+  createMeasureCtx,
+  createStickerSurface,
+  loadStickerAsset,
+  loadStickerFonts,
+  loadStickerImage,
+  stickerSvgPath,
+} from './sticker-canvas';
+import type { StickerCtx, StickerImage, StickerPng } from './sticker-canvas-types';
+
+export type { StickerPng } from './sticker-canvas-types';
 
 export type StickerStyle = 'transparent' | 'card' | 'dark';
 
@@ -74,26 +85,7 @@ const MACRO = { P: '#F05A28', C: '#3E9470', G: '#F6B21B' };
 
 const fmt = (n: number) => formatKcal(n);
 
-async function loadFonts() {
-  if (typeof document === 'undefined' || !document.fonts) return;
-  await Promise.all(
-    [`400 20px ${F.regular}`, `500 20px ${F.medium}`, `600 20px ${F.semibold}`, `700 20px ${F.bold}`, `500 20px ${F.mono}`].map((f) =>
-      document.fonts.load(f).catch(() => undefined),
-    ),
-  );
-}
-
-function loadImage(url: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
-
-type Ctx = CanvasRenderingContext2D;
+type Ctx = StickerCtx;
 
 function font(ctx: Ctx, family: string, size: number) {
   ctx.font = `${size}px ${family}`;
@@ -170,7 +162,7 @@ function drawMark(ctx: Ctx, x: number, y: number, h: number, color: string) {
   ctx.translate(x, y);
   ctx.scale(s, s);
   ctx.fillStyle = color;
-  ctx.fill(new Path2D(MARK_PATH));
+  ctx.fill(stickerSvgPath(MARK_PATH));
   ctx.restore();
   return (MARK_VIEWBOX_W * h) / MARK_VIEWBOX_H;
 }
@@ -179,11 +171,11 @@ function drawMark(ctx: Ctx, x: number, y: number, h: number, color: string) {
 const LOGO_WHITE = require('@/assets/images/fitlab-logo-white.webp');
 const LOGO_BLACK = require('@/assets/images/fitlab-logo-black.webp');
 const LOGO_RATIO = 1000 / 167;
-const logos: { white: HTMLImageElement | null; black: HTMLImageElement | null } = { white: null, black: null };
+const logos: { white: StickerImage | null; black: StickerImage | null } = { white: null, black: null };
 
 async function loadLogos() {
   if (logos.white && logos.black) return;
-  const [white, black] = await Promise.all([LOGO_WHITE, LOGO_BLACK].map((m) => loadImage(Asset.fromModule(m).uri)));
+  const [white, black] = await Promise.all([LOGO_WHITE, LOGO_BLACK].map((m) => loadStickerAsset(m)));
   logos.white = white;
   logos.black = black;
 }
@@ -466,7 +458,7 @@ function duration(min: number) {
 
 // ---------------------------------------------------------------- Il mio piatto
 
-function dishPlan(d: DishStickerData, style: StickerStyle, img: HTMLImageElement | null, measure: Ctx): Plan {
+function dishPlan(d: DishStickerData, style: StickerStyle, img: StickerImage | null, measure: Ctx): Plan {
   const pad = 18;
   const photo = img ? 210 : 0;
   const overlap = img ? 40 : 0;
@@ -546,18 +538,16 @@ function dishPlan(d: DishStickerData, style: StickerStyle, img: HTMLImageElement
 
 // ---------------------------------------------------------------- render
 
-/** Draws a sticker and returns it as a PNG blob (web only). */
-export async function renderSticker(data: StickerData, style: StickerStyle): Promise<Blob> {
-  await Promise.all([loadFonts(), loadLogos()]);
-  const canvas = document.createElement('canvas');
-  const measure = canvas.getContext('2d')!;
-  const img = data.kind === 'dish' && data.imageUrl ? await loadImage(data.imageUrl) : null;
+/** Draws a sticker and returns it as a PNG. */
+export async function renderSticker(data: StickerData, style: StickerStyle): Promise<StickerPng> {
+  await Promise.all([loadStickerFonts(), loadLogos()]);
+  const measure = createMeasureCtx();
+  const img = data.kind === 'dish' && data.imageUrl ? await loadStickerImage(data.imageUrl) : null;
   const plan = data.kind === 'day' ? dayPlan(data, style) : data.kind === 'workout' ? workoutPlan(data, style) : dishPlan(data, style, img, measure);
-  canvas.width = Math.round(plan.w * SCALE);
-  canvas.height = Math.round(plan.h * SCALE);
-  const ctx = canvas.getContext('2d')!;
+  const surface = createStickerSurface(Math.round(plan.w * SCALE), Math.round(plan.h * SCALE));
+  const ctx = surface.ctx;
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = 'alphabetic';
   await plan.draw(ctx);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
+  return surface.finish();
 }
