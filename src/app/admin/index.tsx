@@ -7,6 +7,7 @@ import { ScreenScroll } from '@/components/screen-scroll';
 import { AppTextInput } from '@/components/ui/app-text';
 import { FlatCard } from '@/components/ui/flat-card';
 import { PrimaryButton } from '@/components/ui/primary-button';
+import { AdminActivityPanel } from '@/components/admin/activity-panel';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAdminGuard } from '@/hooks/use-admin-guard';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,6 +23,7 @@ export default function AdminUsersScreen() {
   const [rows, setRows] = useState<AdminUserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(() => {
     fetchAdminUsers()
@@ -58,16 +60,26 @@ export default function AdminUsersScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <ThemedText type="caption" themeColor="textTertiary" style={styles.eyebrow}>
-            ADMIN · SOLA LETTURA
+            CONSOLE FITLAB
           </ThemedText>
           <ThemedText type="title">Utenti</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {rows ? `${rows.length} account` : 'Caricamento…'}
-          </ThemedText>
         </View>
         <PrimaryButton label="Laboratorio di test" variant="outline" dense onPress={() => router.push('/admin/lab' as never)} />
-        <PrimaryButton label="Aggiorna" icon="refresh" variant="outline" dense onPress={load} />
+        <PrimaryButton label="Aggiorna" icon="refresh"
+          variant="outline"
+          dense
+          onPress={() => {
+            load();
+            setRefreshKey((k) => k + 1);
+          }}
+        />
       </View>
+
+      {guard === 'allowed' ? <AdminActivityPanel refreshKey={refreshKey} /> : null}
+
+      <ThemedText type="smallBold" style={{ marginTop: Spacing.two }}>
+        {rows ? `Tutti gli account · ${rows.length}` : 'Caricamento…'}
+      </ThemedText>
 
       <AppTextInput
         value={query}

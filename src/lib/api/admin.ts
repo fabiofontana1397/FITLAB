@@ -51,3 +51,54 @@ export async function fetchAdminUserDetail(userId: string): Promise<AdminUserDet
   if (error) throw error;
   return data as AdminUserDetail;
 }
+
+// ── Phase 2: sign-up / deletion log (supabase/migrations/0032_admin_events.sql) ──
+
+export type AdminEvent = {
+  id: number;
+  kind: 'signup' | 'deletion';
+  user_id: string;
+  email: string | null;
+  name: string | null;
+  details: {
+    provider?: string;
+    backfill?: boolean;
+    days_active?: number;
+    had_diet_plan?: boolean;
+    had_training_plan?: boolean;
+    meals_logged?: number;
+  };
+  created_at: string;
+  read_at: string | null;
+  push_sent_at: string | null;
+  email_sent_at: string | null;
+  notify_error: string | null;
+  user_exists: boolean;
+};
+
+export type AdminStats = {
+  total_users: number;
+  active_7d: number;
+  signups_7d: number;
+  signups_30d: number;
+  deletions_30d: number;
+  deletions_total: number;
+  unread: number;
+};
+
+export async function fetchAdminEvents(limit = 50): Promise<AdminEvent[]> {
+  const { data, error } = await supabase.rpc('admin_list_events', { p_limit: limit });
+  if (error) throw error;
+  return (data ?? []) as AdminEvent[];
+}
+
+export async function fetchAdminStats(): Promise<AdminStats> {
+  const { data, error } = await supabase.rpc('admin_stats');
+  if (error) throw error;
+  return data as AdminStats;
+}
+
+export async function markAdminEventsRead(): Promise<void> {
+  const { error } = await supabase.rpc('admin_mark_events_read');
+  if (error) throw error;
+}
