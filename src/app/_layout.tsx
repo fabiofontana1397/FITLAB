@@ -17,7 +17,6 @@ import { WidgetSync } from '@/widgets/widget-sync';
 import { ReminderSync } from '@/components/reminder-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
-import { clearReturnTo, peekReturnTo, rememberReturnTo } from '@/lib/navigation/return-to';
 import { getPendingAuthorization } from '@/lib/oauth/pending-authorization';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
 import { initSupabaseAuthLifecycle } from '@/lib/supabase/client';
@@ -44,6 +43,7 @@ SplashScreen.setOptions({ duration: 300, fade: true });
 // Routes reachable without an account — every other route (including deep
 // links like /onboarding or /profile opened directly, bypassing "/") must
 // still go through the welcome/onboarding gate below.
+const CONSOLE_PUBLIC_ROUTES = new Set(['/admin/login', '/admin/invito']);
 const PUBLIC_ROUTES = new Set(['/welcome', '/login', '/register', '/forgot-password', '/reset-password', '/legal']);
 // Reachable while the consent is still missing: the consent screen itself and the legal texts it links to.
 const CONSENT_ROUTES = new Set(['/consent', '/legal']);
@@ -115,11 +115,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     wasAuthenticated.current = isAuthenticated;
   }, [isAuthenticated]);
 
-  // Back on the remembered page (the admin console) after signing in: nothing left to restore.
-  useEffect(() => {
-    if (isAuthenticated && pathname === peekReturnTo()) clearReturnTo();
-  }, [isAuthenticated, pathname]);
-
   if (authLoading || !appHydrated || !consentHydrated) return null;
 
   // "Collega FitLab" (OAuth for AI apps via the MCP server): the page handles sign-in itself and must not be pushed
@@ -130,8 +125,18 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     return <Redirect href={{ pathname: '/oauth/consent', params: { authorization_id: pendingAuthorization } }} />;
   }
 
+  // The admin console is its own place: it has its own sign-in (no sign-up), and its users — staff invited by an
+  // admin — skip the app's consent and questionnaire, which are about using FitLab, not about the console.
+  if (pathname.startsWith('/admin')) {
+    if (CONSOLE_PUBLIC_ROUTES.has(pathname)) {
+      if (isAuthenticated && pathname === '/admin/login') return <Redirect href={'/admin' as never} />;
+      return <>{children}</>;
+    }
+    if (!isAuthenticated) return <Redirect href={'/admin/login' as never} />;
+    return <>{children}</>;
+  }
+
   if (!isAuthenticated && !PUBLIC_ROUTES.has(pathname)) {
-    rememberReturnTo(pathname);
     return <Redirect href="/welcome" />;
   }
   // Consent gate: age 18+, Terms + health disclaimer and explicit consent to health data come BEFORE the
@@ -156,11 +161,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   // real flow reaches with hasOnboarded still false the whole way through.
   if (isAuthenticated && hasOnboarded && pathname === '/onboarding') {
     return <Redirect href="/" />;
-  }
-  // Signed in from the console's Home Screen icon: go back to the console, not the app's Home.
-  const returnTo = isAuthenticated && hasOnboarded ? peekReturnTo() : null;
-  if (returnTo && pathname !== returnTo) {
-    return <Redirect href={returnTo as never} />;
   }
 
   return <>{children}</>;

@@ -102,3 +102,35 @@ export async function markAdminEventsRead(): Promise<void> {
   const { error } = await supabase.rpc('admin_mark_events_read');
   if (error) throw error;
 }
+
+// ── Console access (migration 0033 + edge function admin-access) ──────────────────────────────────────────────
+
+export type ConsoleAdmin = {
+  user_id: string;
+  email: string | null;
+  name: string | null;
+  granted_at: string;
+  last_sign_in_at: string | null;
+  is_self: boolean;
+};
+
+export async function fetchConsoleAdmins(): Promise<ConsoleAdmin[]> {
+  const { data, error } = await supabase.rpc('admin_list_admins');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ConsoleAdmin[];
+}
+
+/** Gives console access to an email: an existing account becomes admin, a new email gets an invite. */
+export async function grantConsoleAccess(email: string): Promise<'granted' | 'invited' | 'already'> {
+  const { data, error } = await supabase.functions.invoke('admin-access', { body: { email } });
+  if (error) {
+    const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(detail?.error ?? error.message);
+  }
+  return (data as { status: 'granted' | 'invited' | 'already' }).status;
+}
+
+export async function revokeConsoleAccess(userId: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_revoke_access', { p_user: userId });
+  if (error) throw new Error(error.message);
+}

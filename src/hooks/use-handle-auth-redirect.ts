@@ -29,6 +29,7 @@ export function useHandleAuthRedirect() {
     // Strip the tokens from the address bar immediately regardless of
     // outcome — they're single-use, but still sensitive to leave visible
     // (e.g. in browser history) any longer than necessary.
+    const landedOn = window.location.pathname;
     window.history.replaceState(null, '', window.location.pathname);
 
     supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
@@ -41,6 +42,11 @@ export function useHandleAuthRedirect() {
       // routing takes over from here. Recovery is the one case that must
       // NOT drop the user straight into the app with a stranger's-length-
       // old password still set.
+      // Console invites, and password resets asked from the console sign-in, go to the console's own page.
+      if (type === 'invite' || (type === 'recovery' && landedOn.startsWith('/admin'))) {
+        router.replace('/admin/invito' as never);
+        return;
+      }
       if (type === 'recovery') router.replace('/reset-password');
     });
   }, []);
