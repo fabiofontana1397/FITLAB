@@ -7,7 +7,9 @@ import { ScreenScroll } from '@/components/screen-scroll';
 import { AppTextInput } from '@/components/ui/app-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
+import { AdminAccessPanel } from '@/components/admin/access-panel';
 import { AdminActivityPanel } from '@/components/admin/activity-panel';
+import { useAuthStore } from '@/store/auth-store';
 import { MonoLabel, OrraPanel, PillRow, gradientStyle, type Tone } from '@/components/orra/orra';
 import { usePanelColor } from '@/hooks/use-panel-color';
 import { Spacing } from '@/constants/theme';
@@ -27,6 +29,10 @@ export default function AdminUsersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const logout = useAuthStore((st) => st.logout);
+  const signOut = useCallback(() => {
+    logout().then(() => router.replace('/admin/login' as never));
+  }, [logout]);
 
   const load = useCallback(() => {
     fetchAdminUsers()
@@ -52,8 +58,9 @@ export default function AdminUsersScreen() {
     return (
       <ScreenScroll>
         <ThemedText type="title">Area riservata</ThemedText>
-        <ThemedText themeColor="textSecondary">Questo account non è abilitato al pannello admin.</ThemedText>
-        <PrimaryButton label="Torna all'app" variant="outline" onPress={() => router.replace('/')} />
+        <ThemedText themeColor="textSecondary">Questo account non è abilitato alla console. Chiedi l’accesso a un amministratore.</ThemedText>
+        <PrimaryButton label="Esci" onPress={signOut} />
+        <PrimaryButton label="Vai all'app FitLab" variant="outline" onPress={() => router.replace('/')} />
       </ScreenScroll>
     );
   }
@@ -76,6 +83,7 @@ export default function AdminUsersScreen() {
             setRefreshKey((k) => k + 1);
           }}
         />
+        <RoundButton icon="logout" label="Esci dalla console" onPress={signOut} />
       </View>
 
       {guard === 'allowed' ? <AdminActivityPanel refreshKey={refreshKey} /> : null}
@@ -131,6 +139,8 @@ export default function AdminUsersScreen() {
           </ThemedText>
         ) : null}
       </OrraPanel>
+
+      <AdminAccessPanel />
     </ScreenScroll>
   );
 }
