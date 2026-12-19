@@ -8,7 +8,7 @@
  */
 
 /** Bump when a text changes in substance: users accept again. ISO date of the version. */
-export const LEGAL_VERSION = '2026-11-23';
+export const LEGAL_VERSION = '2026-12-19';
 
 /**
  * Data controller and contacts. FitLab is published by a private individual (free app, no VAT number): the
@@ -147,6 +147,7 @@ export const PRIVACY: LegalDoc = {
         'dati del profilo e del questionario: età, sesso, altezza, obiettivi, livello di attività, preferenze alimentari e di allenamento;',
         'dati relativi alla salute (categoria particolare, art. 9 GDPR): peso, misure e foto corporee, alimenti e calorie registrati, allenamenti svolti, allergie e intolleranze, eventuali condizioni come gravidanza, allattamento, patologie o disturbi alimentari, dolori o infortuni, check-in mensili;',
         'dati di Apple Salute o Health Connect, solo se attivi l’integrazione: passi e calorie (attive e a riposo), in sola lettura;',
+        'foto dei pasti che scegli di analizzare per stimare calorie e macro (FitLab non le conserva dopo l’analisi);',
         'messaggi scambiati con il coach dell’app;',
         'dati tecnici necessari al funzionamento (ad esempio log di errore) e, se le attivi, le notifiche.',
       ],
@@ -164,13 +165,13 @@ export const PRIVACY: LegalDoc = {
     {
       heading: '4. Intelligenza artificiale',
       paragraphs: [
-        'Per alcune funzioni (impostazione della strategia dei piani, lettura di schede di allenamento caricate da te e, quando attivi, assistente conversazionale, suggerimenti e commento alle foto) i dati strettamente necessari alla richiesta sono inviati a fornitori di modelli di intelligenza artificiale che agiscono come responsabili del trattamento. Le decisioni su calorie e limiti di sicurezza restano calcolate dall’app con regole deterministiche. Non effettuiamo decisioni automatizzate che producono effetti giuridici su di te.',
+        'Per alcune funzioni (impostazione della strategia dei piani, lettura di schede di allenamento caricate da te, riconoscimento degli alimenti dalle foto dei pasti e, quando attivi, assistente conversazionale, suggerimenti e commento alle foto) i dati strettamente necessari alla richiesta sono inviati a fornitori di modelli di intelligenza artificiale che agiscono come responsabili del trattamento. Le decisioni su calorie e limiti di sicurezza restano calcolate dall’app con regole deterministiche. Non effettuiamo decisioni automatizzate che producono effetti giuridici su di te.',
       ],
     },
     {
       heading: '5. Destinatari e trasferimenti',
       paragraphs: [
-        'I dati sono trattati da fornitori nominati responsabili del trattamento (art. 28 GDPR), tra cui: Supabase (database, autenticazione e archiviazione, server nell’Unione Europea), Anthropic (modelli di intelligenza artificiale), Voyage AI (ricerca semantica nella base di conoscenza), Vercel (versione web). Alcuni fornitori hanno sede negli Stati Uniti: in tal caso il trasferimento avviene sulla base del Data Privacy Framework UE-USA o delle Clausole contrattuali standard della Commissione europea.',
+        'I dati sono trattati da fornitori nominati responsabili del trattamento (art. 28 GDPR), tra cui: Supabase (database, autenticazione e archiviazione, server nell’Unione Europea), Anthropic (modelli di intelligenza artificiale), Google (modello Gemini, per il riconoscimento degli alimenti dalle foto dei pasti), Voyage AI (ricerca semantica nella base di conoscenza), Vercel (versione web), Resend (invio di email di servizio, ad esempio le notifiche interne di registrazione o cancellazione di un account, con nome ed email). Alcuni fornitori hanno sede negli Stati Uniti: in tal caso il trasferimento avviene sulla base del Data Privacy Framework UE-USA o delle Clausole contrattuali standard della Commissione europea.',
         'La ricerca di alimenti confezionati interroga la banca dati pubblica Open Food Facts senza inviare dati personali. I dati non sono venduti né usati per pubblicità.',
       ],
     },
