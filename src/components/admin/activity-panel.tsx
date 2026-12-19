@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { FlatCard } from '@/components/ui/flat-card';
-import { PrimaryButton } from '@/components/ui/primary-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAdminEvents, fetchAdminStats, markAdminEventsRead, type AdminEvent, type AdminStats } from '@/lib/api/admin';
@@ -59,6 +58,7 @@ export function AdminActivityPanel({ refreshKey }: { refreshKey: number }) {
         <Stat label="Nuovi 7 gg" value={stats?.signups_7d} tone="success" />
         <Stat label="Nuovi 30 gg" value={stats?.signups_30d} />
         <Stat label="Cancellati 30 gg" value={stats?.deletions_30d} tone="danger" />
+        <Stat label="Cancellati tot." value={stats?.deletions_total} />
       </View>
 
       <FlatCard radius={Radius.medium} style={{ padding: Spacing.three, gap: Spacing.two }}>
@@ -71,7 +71,13 @@ export function AdminActivityPanel({ refreshKey }: { refreshKey: number }) {
               {stats?.unread ? `${stats.unread} novità da leggere` : 'Iscrizioni e cancellazioni'}
             </ThemedText>
           </View>
-          {stats?.unread ? <PrimaryButton label="Segna come letto" variant="outline" dense onPress={markRead} /> : null}
+          {stats?.unread ? (
+            <Pressable onPress={markRead} accessibilityRole="button" hitSlop={8}>
+              <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
+                Segna letto
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={styles.filters}>
@@ -135,18 +141,25 @@ function EventRow({ event }: { event: AdminEvent }) {
   const content = (
     <View style={[styles.event, { borderTopColor: theme.backgroundElement }]}>
       <View style={[styles.dot, { backgroundColor: event.read_at ? 'transparent' : signup ? theme.success : theme.danger }]} />
-      <View style={{ flex: 1, gap: 1 }}>
-        <ThemedText type="small">
-          <ThemedText type="smallBold">{who}</ThemedText>
-          {signup ? ' si è iscritto' : ' ha eliminato l’account'}
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <View style={styles.eventTop}>
+          <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {who}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textTertiary" style={styles.time}>
+            {when(event.created_at)}
+          </ThemedText>
+        </View>
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+          {signup ? 'Si è iscritto' : 'Ha eliminato l’account'}
+          {sub.filter(Boolean).length ? ` · ${sub.filter(Boolean).join(' · ')}` : ''}
         </ThemedText>
-        <ThemedText type="caption" themeColor="textTertiary">
-          {[...sub.filter(Boolean), channels].filter(Boolean).join(' · ')}
-        </ThemedText>
+        {channels ? (
+          <ThemedText type="caption" themeColor="textTertiary" style={{ fontSize: 11, lineHeight: 14 }}>
+            {channels}
+          </ThemedText>
+        ) : null}
       </View>
-      <ThemedText type="caption" themeColor="textTertiary">
-        {when(event.created_at)}
-      </ThemedText>
     </View>
   );
 
@@ -164,10 +177,10 @@ function Stat({ label, value, tone }: { label: string; value: number | undefined
   const color = tone === 'success' && value ? theme.success : tone === 'danger' && value ? theme.danger : theme.text;
   return (
     <FlatCard radius={Radius.medium} style={styles.stat}>
-      <ThemedText type="caption" themeColor="textTertiary">
+      <ThemedText type="caption" themeColor="textTertiary" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>
         {label}
       </ThemedText>
-      <ThemedText type="subtitle" style={{ color }}>
+      <ThemedText type="subtitle" style={{ color, fontSize: 22, lineHeight: 26 }}>
         {value ?? '—'}
       </ThemedText>
     </FlatCard>
@@ -175,12 +188,15 @@ function Stat({ label, value, tone }: { label: string; value: number | undefined
 }
 
 const styles = StyleSheet.create({
+  // Six figures in a 3×2 grid: even rows on an iPhone instead of 3 + 2.
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: 110, padding: Spacing.three, gap: 2 },
+  stat: { flexGrow: 1, flexBasis: '30%', paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   eyebrow: { letterSpacing: 0.8, fontWeight: '700' },
   filters: { flexDirection: 'row', gap: Spacing.one },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  event: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  chip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999 },
+  event: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  eventTop: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, justifyContent: 'space-between' },
+  time: { fontSize: 12, flexShrink: 0 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
 });

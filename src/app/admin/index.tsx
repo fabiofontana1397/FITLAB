@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { AppTextInput } from '@/components/ui/app-text';
 import { FlatCard } from '@/components/ui/flat-card';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { AdminActivityPanel } from '@/components/admin/activity-panel';
 import { Radius, Spacing } from '@/constants/theme';
@@ -64,10 +65,10 @@ export default function AdminUsersScreen() {
           </ThemedText>
           <ThemedText type="title">Utenti</ThemedText>
         </View>
-        <PrimaryButton label="Laboratorio di test" variant="outline" dense onPress={() => router.push('/admin/lab' as never)} />
-        <PrimaryButton label="Aggiorna" icon="refresh"
-          variant="outline"
-          dense
+        <RoundButton icon="sparkle" label="Laboratorio di test" onPress={() => router.push('/admin/lab' as never)} />
+        <RoundButton
+          icon="refresh"
+          label="Aggiorna"
           onPress={() => {
             load();
             setRefreshKey((k) => k + 1);
@@ -91,7 +92,7 @@ export default function AdminUsersScreen() {
 
       {error ? (
         <ThemedText style={{ color: theme.danger }}>
-          {error.includes('not authorized') ? 'Account non abilitato.' : error} Se hai appena aggiunto la migrazione 0020, lanciala con `npx supabase db push`.
+          {error.includes('not authorized') ? 'Account non abilitato.' : error} 
         </ThemedText>
       ) : null}
 
@@ -99,19 +100,25 @@ export default function AdminUsersScreen() {
         {visible.map((r) => (
           <Pressable key={r.user_id} onPress={() => router.push({ pathname: '/admin/user' as never, params: { id: r.user_id } })} accessibilityRole="button">
             <FlatCard radius={Radius.medium} style={styles.row}>
-              <View style={{ flex: 1.4, minWidth: 160 }}>
-                <ThemedText type="smallBold">{r.name?.trim() || 'Senza nome'}</ThemedText>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {r.email ?? '—'}
-                </ThemedText>
+              <View style={styles.rowHead}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {r.name?.trim() || 'Senza nome'}
+                  </ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                    {r.email ?? '—'}
+                  </ThemedText>
+                </View>
+                <Icon name="chevronRight" size={16} color={theme.textTertiary} />
               </View>
-              <Cell label="Iscritto" value={day(r.created_at)} />
-              <Cell label="Ultimo accesso" value={day(r.last_sign_in_at)} />
-              <Cell label="Questionario" value={r.has_answers ? `v${r.questionnaire_version}` : 'non fatto'} warn={!r.has_answers} />
-              <Cell label="Dieta" value={r.diet_months ? `${r.diet_months} mesi` : 'assente'} warn={!r.diet_months} />
-              <Cell label="Allenamento" value={r.training_months ? `${r.training_months} mesi` : 'assente'} warn={!r.training_months} />
-              <Cell label="Peso" value={r.latest_weight_kg != null ? `${r.latest_weight_kg} kg · ${r.weigh_ins}` : '—'} />
-              <Cell label="Check-in" value={String(r.checkins)} />
+              <View style={styles.grid}>
+                <Cell label="Iscritto" value={day(r.created_at)} />
+                <Cell label="Ultimo accesso" value={day(r.last_sign_in_at)} />
+                <Cell label="Questionario" value={r.has_answers ? `v${r.questionnaire_version}` : 'non fatto'} warn={!r.has_answers} />
+                <Cell label="Dieta" value={r.diet_months ? `${r.diet_months} mesi` : 'assente'} warn={!r.diet_months} />
+                <Cell label="Allenamento" value={r.training_months ? `${r.training_months} mesi` : 'assente'} warn={!r.training_months} />
+                <Cell label="Peso · check-in" value={`${r.latest_weight_kg != null ? `${r.latest_weight_kg} kg` : '—'} · ${r.checkins}`} />
+              </View>
             </FlatCard>
           </Pressable>
         ))}
@@ -124,20 +131,42 @@ export default function AdminUsersScreen() {
 function Cell({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   const theme = useTheme();
   return (
-    <View style={{ flex: 1, minWidth: 90 }}>
-      <ThemedText type="caption" themeColor="textTertiary">
+    <View style={styles.cell}>
+      <ThemedText type="caption" themeColor="textTertiary" numberOfLines={1} style={styles.cellLabel}>
         {label}
       </ThemedText>
-      <ThemedText type="small" style={warn ? { color: theme.textTertiary } : undefined}>
+      <ThemedText type="caption" numberOfLines={1} style={[styles.cellValue, warn ? { color: theme.textTertiary } : null]}>
         {value}
       </ThemedText>
     </View>
   );
 }
 
+/** Round icon-only header button: two of them fit beside the title on an iPhone, where labelled buttons wrapped. */
+function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.round, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={20} color={theme.text} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   eyebrow: { letterSpacing: 0.8, fontWeight: '700' },
-  search: { borderWidth: 1, borderRadius: Radius.medium, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 15 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  search: { borderWidth: 1, borderRadius: Radius.medium, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 16 },
+  row: { padding: Spacing.three, gap: Spacing.two },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  // Three columns on any width: six cells read as two tidy rows on an iPhone instead of a ragged wrap.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.two },
+  cell: { width: '33.333%', paddingRight: Spacing.two },
+  cellLabel: { fontSize: 11, lineHeight: 14 },
+  cellValue: { fontWeight: '600' },
 });
