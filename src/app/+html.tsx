@@ -13,11 +13,23 @@ const ICON_VERSION = '6';
 // iOS fixes the Home Screen icon when the bookmark is added and has no
 // light/dark variants for it, so pick it at that moment from the system
 // appearance: black logo on white in light mode, white on black in dark.
+//
+// The admin console (/admin) is saved as its own bookmark: a monitor with the FitLab logo on its screen, its own
+// name, and a manifest whose start_url is /admin, so that icon opens the console and not the app.
+const ADMIN_ICON_VERSION = '1';
 const TOUCH_ICON_SCRIPT = `
-if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){
+(function(){
+  var dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+  var admin=/^\\/admin(\\/|$)/.test(location.pathname);
   var l=document.getElementById('apple-touch-icon');
-  if(l)l.href='/apple-touch-icon-dark.png?v=${ICON_VERSION}';
-}
+  if(admin){
+    if(l)l.href='/admin-touch-icon'+(dark?'-dark':'')+'.png?v=${ADMIN_ICON_VERSION}';
+    var m=document.getElementById('web-manifest');if(m)m.href='/manifest-admin.json?v=${ADMIN_ICON_VERSION}';
+    var t=document.getElementById('web-app-title');if(t)t.content='Console';
+  }else if(dark&&l){
+    l.href='/apple-touch-icon-dark.png?v=${ICON_VERSION}';
+  }
+})();
 `;
 
 // The on-screen keyboard (iPhone, from Safari or the Home Screen). Safari doesn't shrink the page for the keyboard: it
@@ -85,8 +97,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         {/* Label under the Home Screen icon (the page <title> is empty) and the icon itself. */}
-        <meta name="apple-mobile-web-app-title" content="FitLab" />
-        <link rel="manifest" href="/manifest.json" />
+        <meta id="web-app-title" name="apple-mobile-web-app-title" content="FitLab" />
+        <link id="web-manifest" rel="manifest" href="/manifest.json" />
         {/* ?v= changes the URL when the logo changes: Safari and iOS keep icons cached by URL for a long time. */}
         {/* The vector icon is all black on a light browser and all white on a dark one; the PNGs are the fallback. */}
         <link rel="icon" type="image/svg+xml" href={`/favicon.svg?v=${ICON_VERSION}`} />

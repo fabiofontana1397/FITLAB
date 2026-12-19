@@ -1,12 +1,12 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ScreenScroll } from '@/components/screen-scroll';
 import { ThemedText } from '@/components/themed-text';
 import { DietMonthsView, TrainingMonthsView } from '@/components/admin/plan-views';
 import { FlatCard } from '@/components/ui/flat-card';
-import { Radius, Spacing } from '@/constants/theme';
+import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useAdminGuard } from '@/hooks/use-admin-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAdminUserDetail, type AdminUserDetail } from '@/lib/api/admin';
@@ -14,11 +14,11 @@ import { mealTimeline, PROFILE_GROUPS, summaryRows } from '@/lib/questionnaire/p
 
 type Tab = 'profile' | 'diet' | 'training' | 'progress' | 'history';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'profile', label: 'Profilo e questionario' },
+  { id: 'profile', label: 'Profilo' },
   { id: 'diet', label: 'Dieta' },
   { id: 'training', label: 'Allenamento' },
-  { id: 'progress', label: 'Peso e check-in' },
-  { id: 'history', label: 'Storico piani' },
+  { id: 'progress', label: 'Progressi' },
+  { id: 'history', label: 'Storico' },
 ];
 
 const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -53,13 +53,24 @@ export default function AdminUserScreen() {
       </Pressable>
 
       <View style={{ gap: 2 }}>
-        <ThemedText type="title">{profile?.name?.trim() || detail?.user?.email || 'Utente'}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {detail?.user ? `${detail.user.email ?? ''} · iscritto il ${day(detail.user.created_at)} · ultimo accesso ${day(detail.user.last_sign_in_at)}` : error ?? 'Caricamento…'}
-        </ThemedText>
+        <ThemedText type="title" numberOfLines={1}>{profile?.name?.trim() || detail?.user?.email || 'Utente'}</ThemedText>
+        {detail?.user ? (
+          <>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {detail.user.email ?? ''}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textTertiary">
+              Iscritto il {day(detail.user.created_at)} · ultimo accesso {day(detail.user.last_sign_in_at)}
+            </ThemedText>
+          </>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {error ?? 'Caricamento…'}
+          </ThemedText>
+        )}
       </View>
 
-      <View style={styles.tabs}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
         {TABS.map((t) => (
           <Pressable
             key={t.id}
@@ -71,7 +82,7 @@ export default function AdminUserScreen() {
             </ThemedText>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       {detail ? (
         <>
@@ -99,10 +110,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function KV({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.kv}>
-      <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+      <ThemedText type="caption" themeColor="textSecondary" style={{ flex: 1 }}>
         {label}
       </ThemedText>
-      <ThemedText type="small" style={{ flex: 1.4, textAlign: 'right' }}>
+      <ThemedText type="caption" style={{ flex: 1.3, textAlign: 'right', fontWeight: '600' }}>
         {value}
       </ThemedText>
     </View>
@@ -303,9 +314,11 @@ function HistoryTab({ detail }: { detail: AdminUserDetail }) {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  // One scrolling row of short tabs: on an iPhone the five labels wrapped onto two or three lines.
+  tabsScroll: { flexGrow: 0, marginHorizontal: -Layout.screenGutter },
+  tabs: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Layout.screenGutter },
   tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill },
   card: { padding: Spacing.three, gap: 6 },
-  kv: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
-  raw: { padding: Spacing.three, borderRadius: Radius.medium },
+  kv: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start', paddingVertical: 2 },
+  raw: { padding: Spacing.three, borderRadius: Radius.medium, maxWidth: '100%', overflow: 'hidden' },
 });
