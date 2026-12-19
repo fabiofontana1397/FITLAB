@@ -6,10 +6,13 @@
 // the model's estimate per 100 g and are saved in food_items with source 'photo', so meal_entries keeps its foreign
 // key and the entry resolves on every device like any other food.
 //
-// Model: Google Gemini Flash-Lite on the free tier of the Gemini API, so the feature uses no Claude credits.
+// Model: Google Gemini Flash-Lite on the paid tier of the Gemini API (billing on the FitLab project in Google AI
+// Studio, prepaid credit and a low monthly spend cap), so the feature uses no Claude credits. The paid tier is
+// required: the Gemini API terms allow only paid services for apps used in the EEA, Switzerland and the UK, and on
+// it Google does not use what is sent to improve its products.
 // Set the key with `supabase secrets set GEMINI_API_KEY=...` (Google AI Studio, FitLab account); GEMINI_MODEL
-// overrides the model. On the free tier Google may use what is sent to improve its products, and the quota is per
-// project (shared by every user): that is why each person gets DAILY_LIMIT photos a day (public.meal_photo_scans).
+// overrides the model. Spend is per project (shared by every user): that is why each person gets DAILY_LIMIT photos
+// a day (public.meal_photo_scans).
 import { CORS_HEADERS, handlePreflight, jsonResponse } from '../_shared/cors.ts';
 import { createServiceRoleClient, createUserScopedClient, getAuthenticatedUser } from '../_shared/supabase-client.ts';
 
