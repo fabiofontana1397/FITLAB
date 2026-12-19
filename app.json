@@ -87,6 +87,12 @@
         }
       ],
       [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
@@ -109,6 +115,59 @@
                   "systemSmall",
                   "systemMedium",
                   "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            },
+            {
+              "name": "FitlabKcalWidget",
+              "displayName": "Assunte e bruciate",
+              "description": "Le calorie assunte e bruciate oggi, con il bilancio.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            },
+            {
+              "name": "FitlabMacroWidget",
+              "displayName": "Calorie e macro",
+              "description": "Le calorie assunte rispetto all’obiettivo e i tre macro.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            },
+            {
+              "name": "FitlabWorkoutWidget",
+              "displayName": "Allenamento di oggi",
+              "description": "La seduta del giorno, da avviare con un tocco.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            },
+            {
+              "name": "FitlabMealWidget",
+              "displayName": "Prossimo pasto",
+              "description": "Il prossimo pasto della dieta, da tracciare con un tocco.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
                   "accessoryRectangular",
                   "accessoryInline"
                 ]

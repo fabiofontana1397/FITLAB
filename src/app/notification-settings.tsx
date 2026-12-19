@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
@@ -16,7 +16,14 @@ import {
   saveNotificationPreferences,
   type NotificationPreferences,
 } from '@/lib/notifications/web-push';
+import {
+  nativeRemindersSupported,
+  remindersPermissionGranted,
+  requestRemindersPermission,
+  syncLocalReminders,
+} from '@/lib/notifications/local-reminders';
 import { useAuthStore } from '@/store/auth-store';
+import { usePlanStore } from '@/store/plan-store';
 import { tr } from '@/lib/i18n';
 
 const TIME_FIELDS: { key: keyof NotificationPreferences; label: string }[] = [
@@ -31,9 +38,20 @@ export default function NotificationSettingsScreen() {
   const userId = useAuthStore((state) => state.user?.id);
   const [preferences, setPreferences] = useState(DEFAULT_NOTIFICATION_PREFERENCES);
   const [busy, setBusy] = useState(false);
+  const trainingPlan = usePlanStore((state) => state.trainingPlan);
   const [pushEnabled, setPushEnabled] = useState(
-    () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted'
+    () =>
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
   );
+
+  // Native app: the reminders are local notifications, so "enabled" is the system permission.
+  useEffect(() => {
+    if (nativeRemindersSupported) remindersPermissionGranted().then(setPushEnabled).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
@@ -44,7 +62,7 @@ export default function NotificationSettingsScreen() {
     setPreferences((current) => ({ ...current, [key]: value }));
 
   const reportError = (message: string) => {
-    if (typeof window !== 'undefined') window.alert(message);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(message);
     else Alert.alert('FitLab', tr(message));
   };
 
@@ -52,9 +70,16 @@ export default function NotificationSettingsScreen() {
     if (!userId) return;
     setBusy(true);
     try {
-      await enableWebPush(userId);
-      // The dispatcher only reminds people with saved preferences: enabling push saves the ones on screen too.
-      await saveNotificationPreferences(userId, preferences);
+      if (nativeRemindersSupported) {
+        const granted = await requestRemindersPermission();
+        if (!granted) throw new Error('Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni di iPhone.');
+        await saveNotificationPreferences(userId, preferences);
+        await syncLocalReminders(preferences, trainingPlan);
+      } else {
+        await enableWebPush(userId);
+        // The dispatcher only reminds people with saved preferences: enabling push saves the ones on screen too.
+        await saveNotificationPreferences(userId, preferences);
+      }
       setPushEnabled(true);
       reportError('Notifiche attivate su questo dispositivo: riceverai i promemoria agli orari impostati.');
     } catch (error) {
@@ -71,6 +96,7 @@ export default function NotificationSettingsScreen() {
     setBusy(true);
     try {
       await saveNotificationPreferences(userId, preferences);
+      if (nativeRemindersSupported) await syncLocalReminders(preferences, trainingPlan);
       reportError('Preferenze salvate.');
     } catch {
       reportError('Non sono riuscito a salvare le preferenze. Riprova tra poco.');
@@ -118,7 +144,11 @@ export default function NotificationSettingsScreen() {
 
       <ListGroup
         header="Su questo iPhone"
-        footer="Per riceverle con FitLab chiusa, apri il sito da Safari, aggiungilo alla schermata Home e concedi il permesso.">
+        footer={
+          nativeRemindersSupported
+            ? 'I promemoria arrivano anche con FitLab chiusa.'
+            : 'Per riceverle con FitLab chiusa, apri il sito da Safari, aggiungilo alla schermata Home e concedi il permesso.'
+        }>
         <ListRow
           icon="bell"
           title={pushEnabled ? 'Notifiche abilitate' : 'Abilita notifiche'}

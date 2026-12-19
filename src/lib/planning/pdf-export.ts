@@ -1,9 +1,9 @@
-import * as Print from 'expo-print';
+import { sharePdf } from '@/lib/share/share-pdf';
 
 import { PDF_LOGO_DATA_URI } from './pdf-logo';
 import type { DietDayPlan, PlanMealItem } from './types';
 
-// Native only — expo-print's `html` param works correctly here. The web
+// Native only — the HTML becomes a PDF file and opens the share sheet (lib/share/share-pdf.ts). The web
 // build resolves to pdf-export.web.ts instead (a real client-side PDF via
 // jsPDF), since expo-print's web shim ignores `html` entirely and just
 // calls window.print() on the live app.
@@ -132,7 +132,7 @@ export async function exportDietPlanPdf(input: DietPlanPdfInput) {
 </body>
 </html>`;
 
-  await Print.printAsync({ html });
+  await sharePdf(html, `piano-alimentare-${input.userName}`);
 }
 
 export type TrainingPlanPdfRow = {
@@ -211,5 +211,5 @@ export async function exportTrainingPlanPdf(input: TrainingPlanPdfInput) {
 </body>
 </html>`;
 
-  await Print.printAsync({ html });
+  await sharePdf(html, `piano-allenamento-${input.userName}`);
 }

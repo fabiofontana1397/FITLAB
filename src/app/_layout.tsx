@@ -14,6 +14,7 @@ import { WelcomeTransition } from '@/components/motion/welcome-transition';
 
 import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
+import { ReminderSync } from '@/components/reminder-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
 import { clearReturnTo, peekReturnTo, rememberReturnTo } from '@/lib/navigation/return-to';
@@ -259,6 +260,7 @@ export default function RootLayout() {
       <WelcomeTransition />
       {/* Keeps the iPhone "Calorie di oggi" widget in step with the app (no-op elsewhere). */}
       <WidgetSync />
+      <ReminderSync />
       <LaunchOverlay ready={appReady} onReveal={launch.reveal} />
     </ThemeProvider>
     </WebSafeArea>
