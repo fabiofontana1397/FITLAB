@@ -14,7 +14,10 @@
         "dark": "./assets/images/icon-dark.png",
         "tinted": "./assets/images/icon-tinted.png"
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.fitlab.app",
@@ -64,8 +67,23 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "FITLAB usa la fotocamera per leggere il codice a barre degli alimenti confezionati.",
-          "recordAudioAndroid": false
+          "cameraPermission": "FITLAB usa la fotocamera per leggere il codice a barre degli alimenti, fotografare i pasti da analizzare e, se vuoi, scattare foto di progresso o della tua scheda.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FITLAB accede alle foto che scegli tu: pasti da analizzare, foto di progresso, immagine del profilo e schede o diete da caricare.",
+          "cameraPermission": "FITLAB usa la fotocamera per fotografare i pasti da analizzare e, se vuoi, scattare foto di progresso o della tua scheda.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": false
         }
       ],
       [
