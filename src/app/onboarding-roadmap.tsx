@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -106,19 +106,21 @@ export default function OnboardingRoadmapScreen() {
     });
   };
 
-  useEffect(() => {
-    if (isFinishing && !isGenerating && !generationFailed) enterApp();
-    // enterApp only reads stable store actions
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFinishing, isGenerating, generationFailed]);
+  // A retry starts the build screen over from 0%.
+  const [attempt, setAttempt] = useState(0);
 
   if (isFinishing) {
     return (
       <PlanGenerationScreen
+        key={attempt}
         isGenerating={isGenerating}
         failed={generationFailed}
-        onRetry={() => void generatePlans(answers, { trigger: 'onboarding' })}
+        onRetry={() => {
+          setAttempt((a) => a + 1);
+          void generatePlans(answers, { trigger: 'onboarding' });
+        }}
         onContinueAnyway={enterApp}
+        onComplete={enterApp}
       />
     );
   }
@@ -152,9 +154,8 @@ export default function OnboardingRoadmapScreen() {
           label="Inizia"
           onPress={() => {
             hapticSuccess();
-            // plans ready: straight into the transition; otherwise wait for them first
-            if (!isGenerating && !generationFailed) enterApp();
-            else setIsFinishing(true);
+            // the build screen always runs from 0% to 100%: it waits for the plan if it is still being made
+            setIsFinishing(true);
           }}
         />
       </FadeInView>

@@ -5,6 +5,9 @@ import type { PlanStrategy } from '@/lib/planning/strategy-types';
  * failure (no Claude configured, network error, timeout) — callers must
  * treat null exactly like "no strategy available" and fall back to the
  * deterministic planner tables, never block onboarding on this. */
+/** The longest the plan build waits for the AI strategy before going on without it. */
+const STRATEGY_TIMEOUT_MS = 20000;
+
 export async function fetchPlanStrategy(
   answers: Record<string, unknown>,
   dailyCalorieTarget: number,
@@ -12,9 +15,12 @@ export async function fetchPlanStrategy(
   durationMonths: number
 ): Promise<PlanStrategy | null> {
   try {
-    const { data, error } = await supabase.functions.invoke('generate-plan-strategy', {
+    // Never let the build screen hang on the AI: past the limit the deterministic planner takes over.
+    const call = supabase.functions.invoke('generate-plan-strategy', {
       body: { answers, dailyCalorieTarget, macroTargetsG, durationMonths },
     });
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('generate-plan-strategy timeout')), STRATEGY_TIMEOUT_MS));
+    const { data, error } = await Promise.race([call, timeout]);
     if (error) throw error;
     return (data?.strategy as PlanStrategy) ?? null;
   } catch (err) {
