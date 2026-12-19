@@ -2,23 +2,24 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { DarkSegmented, DashedBar, GradientCard, MonoLabel, OrraBadge, OrraPanel, PillRow, StatPill, gradientStyle, orraText } from '@/components/orra/orra';
 import { ThemedText } from '@/components/themed-text';
-import { FlatCard } from '@/components/ui/flat-card';
-import { Radius, Spacing } from '@/constants/theme';
+import { Icon } from '@/components/ui/icon';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAdminEvents, fetchAdminStats, markAdminEventsRead, type AdminEvent, type AdminStats } from '@/lib/api/admin';
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-const PAGE = 8;
+const PAGE = 6;
+type Filter = 'all' | 'signup' | 'deletion';
 
-/** Admin console: headline numbers and the log of sign-ups and account deletions. */
+/** Admin console, orra style: the two gradient cards, a row of stat pills, and the log of sign-ups and deletions. */
 export function AdminActivityPanel({ refreshKey }: { refreshKey: number }) {
   const theme = useTheme();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [events, setEvents] = useState<AdminEvent[] | null>(null);
-  const [filter, setFilter] = useState<'all' | 'signup' | 'deletion'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [shown, setShown] = useState(PAGE);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +42,9 @@ export function AdminActivityPanel({ refreshKey }: { refreshKey: number }) {
   };
 
   const list = (events ?? []).filter((e) => filter === 'all' || e.kind === filter);
+  const total = stats?.total_users ?? 0;
+  const active = stats?.active_7d ?? 0;
+  const num = (n: number | undefined) => (n == null ? '—' : String(n));
 
   if (error) {
     return (
@@ -52,76 +56,74 @@ export function AdminActivityPanel({ refreshKey }: { refreshKey: number }) {
 
   return (
     <View style={{ gap: Spacing.three }}>
-      <View style={styles.stats}>
-        <Stat label="Utenti" value={stats?.total_users} />
-        <Stat label="Attivi 7 gg" value={stats?.active_7d} />
-        <Stat label="Nuovi 7 gg" value={stats?.signups_7d} tone="success" />
-        <Stat label="Nuovi 30 gg" value={stats?.signups_30d} />
-        <Stat label="Cancellati 30 gg" value={stats?.deletions_30d} tone="danger" />
-        <Stat label="Cancellati tot." value={stats?.deletions_total} />
+      <View style={styles.cardsRow}>
+        <GradientCard tone="eat" style={styles.card}>
+          <View style={styles.cardTop}>
+            <ThemedText style={orraText.cardTitle}>Utenti</ThemedText>
+            <OrraBadge label={stats?.signups_7d ? `+${stats.signups_7d} sett.` : 'totale'} />
+          </View>
+          <ThemedText style={[orraText.cardFigure, styles.figure]} numberOfLines={1} adjustsFontSizeToFit>
+            {num(stats?.total_users)}
+          </ThemedText>
+          <ThemedText style={orraText.cardSub}>{stats ? `${stats.signups_30d} nuovi in 30 gg` : ' '}</ThemedText>
+          <DashedBar progress={total ? Math.min(1, (stats?.signups_30d ?? 0) / total) : 0} segments={10} />
+        </GradientCard>
+
+        <GradientCard tone="burn" style={styles.card}>
+          <View style={styles.cardTop}>
+            <ThemedText style={orraText.cardTitle}>Attivi</ThemedText>
+            <OrraBadge label="7 gg" />
+          </View>
+          <ThemedText style={[orraText.cardFigure, styles.figure]} numberOfLines={1} adjustsFontSizeToFit>
+            {num(stats?.active_7d)}
+          </ThemedText>
+          <ThemedText style={orraText.cardSub}>{stats ? `${total ? Math.round((active / total) * 100) : 0}% degli utenti` : ' '}</ThemedText>
+          <DashedBar progress={total ? active / total : 0} segments={10} />
+        </GradientCard>
       </View>
 
-      <FlatCard radius={Radius.medium} style={{ padding: Spacing.three, gap: Spacing.two }}>
-        <View style={styles.head}>
-          <View style={{ flex: 1 }}>
-            <ThemedText type="caption" themeColor="textTertiary" style={styles.eyebrow}>
-              ATTIVITÀ
-            </ThemedText>
-            <ThemedText type="smallBold">
-              {stats?.unread ? `${stats.unread} novità da leggere` : 'Iscrizioni e cancellazioni'}
-            </ThemedText>
-          </View>
-          {stats?.unread ? (
-            <Pressable onPress={markRead} accessibilityRole="button" hitSlop={8}>
-              <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
-                Segna letto
-              </ThemedText>
-            </Pressable>
-          ) : null}
-        </View>
+      <View style={styles.pills}>
+        <StatPill icon="trendUp" label="Nuovi 7 gg" value={num(stats?.signups_7d)} />
+        <StatPill icon="trash" label="Cancellati" value={num(stats?.deletions_30d)} unit={`/ ${num(stats?.deletions_total)}`} />
+      </View>
 
-        <View style={styles.filters}>
-          {(
-            [
-              ['all', 'Tutto'],
-              ['signup', 'Iscrizioni'],
-              ['deletion', 'Cancellazioni'],
-            ] as const
-          ).map(([id, label]) => {
-            const active = filter === id;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => {
-                  setFilter(id);
-                  setShown(PAGE);
-                }}
-                accessibilityRole="button"
-                style={[styles.chip, { backgroundColor: active ? theme.text : theme.backgroundElement }]}>
-                <ThemedText type="caption" style={{ color: active ? theme.background : theme.textSecondary, fontWeight: '600' }}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+      <OrraPanel
+        title="Attività"
+        subtitle={stats?.unread ? `${stats.unread} da leggere` : 'Iscrizioni e cancellazioni'}
+        right={
+          stats?.unread ? (
+            <Pressable onPress={markRead} accessibilityRole="button" hitSlop={8} style={[styles.readBtn, gradientStyle('burn')]}>
+              <ThemedText style={styles.readText}>Segna letto</ThemedText>
+            </Pressable>
+          ) : null
+        }>
+        <DarkSegmented<Filter>
+          options={[
+            { value: 'all', label: 'Tutto' },
+            { value: 'signup', label: 'Iscrizioni' },
+            { value: 'deletion', label: 'Cancellazioni' },
+          ]}
+          value={filter}
+          onChange={(v) => {
+            setFilter(v);
+            setShown(PAGE);
+          }}
+        />
 
         {list.slice(0, shown).map((e) => (
           <EventRow key={e.id} event={e} />
         ))}
         {events && list.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: 4 }}>
             Nessun evento.
           </ThemedText>
         ) : null}
         {list.length > shown ? (
-          <Pressable onPress={() => setShown((n) => n + PAGE * 2)} accessibilityRole="button" hitSlop={8}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '600' }}>
-              Mostra altri ({list.length - shown})
-            </ThemedText>
+          <Pressable onPress={() => setShown((n) => n + PAGE * 2)} accessibilityRole="button" hitSlop={8} style={styles.more}>
+            <MonoLabel>{`Mostra altri · ${list.length - shown}`}</MonoLabel>
           </Pressable>
         ) : null}
-      </FlatCard>
+      </OrraPanel>
     </View>
   );
 }
@@ -131,72 +133,58 @@ function EventRow({ event }: { event: AdminEvent }) {
   const signup = event.kind === 'signup';
   const who = event.name?.trim() || event.email || 'Utente';
   const d = event.details;
-  const sub = signup
-    ? [event.name ? event.email : null, d.provider && d.provider !== 'email' ? `con ${d.provider === 'apple' ? 'Apple' : d.provider === 'google' ? 'Google' : d.provider}` : null]
-    : [event.name ? event.email : null, d.days_active != null ? `dopo ${d.days_active} gg` : null];
+  const provider = d.provider === 'apple' ? 'Apple' : d.provider === 'google' ? 'Google' : null;
+  const what = signup ? `Iscritto${provider ? ` con ${provider}` : ''}` : `Account eliminato${d.days_active != null ? ` dopo ${d.days_active} gg` : ''}`;
   const channels = d.backfill
-    ? null
-    : [event.push_sent_at ? 'push ✓' : null, event.email_sent_at ? 'mail ✓' : null].filter(Boolean).join(' · ') || (event.notify_error ? 'notifica non inviata' : 'in invio…');
+    ? 'storico'
+    : [event.push_sent_at ? 'push' : null, event.email_sent_at ? 'mail' : null].filter(Boolean).join(' + ') || (event.notify_error ? 'non inviata' : 'in invio');
 
-  const content = (
-    <View style={[styles.event, { borderTopColor: theme.backgroundElement }]}>
-      <View style={[styles.dot, { backgroundColor: event.read_at ? 'transparent' : signup ? theme.success : theme.danger }]} />
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <View style={styles.eventTop}>
-          <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+  return (
+    <PillRow
+      onPress={event.user_exists ? () => router.push({ pathname: '/admin/user' as never, params: { id: event.user_id } }) : undefined}
+      leading={
+        <View style={[styles.eventIcon, gradientStyle(signup ? 'eat' : 'burn')]}>
+          <Icon name={signup ? 'plus' : 'minus'} size={16} color="#FFFFFF" />
+        </View>
+      }
+      title={
+        <View style={styles.titleRow}>
+          <ThemedText style={styles.rowTitle} numberOfLines={1}>
             {who}
           </ThemedText>
-          <ThemedText type="caption" themeColor="textTertiary" style={styles.time}>
-            {when(event.created_at)}
-          </ThemedText>
+          {!event.read_at ? <View style={[styles.unread, { backgroundColor: signup ? theme.success : theme.danger }]} /> : null}
         </View>
-        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-          {signup ? 'Si è iscritto' : 'Ha eliminato l’account'}
-          {sub.filter(Boolean).length ? ` · ${sub.filter(Boolean).join(' · ')}` : ''}
+      }
+      subtitle={
+        <ThemedText style={styles.rowSub} themeColor="textSecondary" numberOfLines={1}>
+          {what}
+          {event.name && event.email ? ` · ${event.email}` : ''}
         </ThemedText>
-        {channels ? (
-          <ThemedText type="caption" themeColor="textTertiary" style={{ fontSize: 11, lineHeight: 14 }}>
+      }
+      trailing={
+        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+          <MonoLabel style={{ fontSize: 9 }}>{when(event.created_at)}</MonoLabel>
+          <MonoLabel style={{ fontSize: 8 }} color={theme.textTertiary}>
             {channels}
-          </ThemedText>
-        ) : null}
-      </View>
-    </View>
-  );
-
-  return event.user_exists ? (
-    <Pressable onPress={() => router.push({ pathname: '/admin/user' as never, params: { id: event.user_id } })} accessibilityRole="button">
-      {content}
-    </Pressable>
-  ) : (
-    content
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number | undefined; tone?: 'success' | 'danger' }) {
-  const theme = useTheme();
-  const color = tone === 'success' && value ? theme.success : tone === 'danger' && value ? theme.danger : theme.text;
-  return (
-    <FlatCard radius={Radius.medium} style={styles.stat}>
-      <ThemedText type="caption" themeColor="textTertiary" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>
-        {label}
-      </ThemedText>
-      <ThemedText type="subtitle" style={{ color, fontSize: 22, lineHeight: 26 }}>
-        {value ?? '—'}
-      </ThemedText>
-    </FlatCard>
+          </MonoLabel>
+        </View>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  // Six figures in a 3×2 grid: even rows on an iPhone instead of 3 + 2.
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: '30%', paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  eyebrow: { letterSpacing: 0.8, fontWeight: '700' },
-  filters: { flexDirection: 'row', gap: Spacing.one },
-  chip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999 },
-  event: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  eventTop: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, justifyContent: 'space-between' },
-  time: { fontSize: 12, flexShrink: 0 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  cardsRow: { flexDirection: 'row', gap: Spacing.two },
+  card: { flex: 1, gap: 6, minHeight: 168, justifyContent: 'space-between' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  figure: { marginTop: 4 },
+  pills: { flexDirection: 'row', gap: Spacing.two },
+  readBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  readText: { color: '#FFFFFF', fontSize: 12, lineHeight: 15, fontWeight: '600' },
+  eventIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  rowTitle: { fontSize: 15, lineHeight: 19, fontWeight: '600', flexShrink: 1 },
+  rowSub: { fontSize: 12, lineHeight: 16 },
+  unread: { width: 7, height: 7, borderRadius: 4 },
+  more: { alignItems: 'center', paddingVertical: 8 },
 });
