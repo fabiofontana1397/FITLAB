@@ -15,7 +15,7 @@ Stato al 19 dicembre 2026. Il codice è pronto per la prima build: restano i pas
 
 ### Da fare (in ordine)
 1. **Apple Developer Program** come persona fisica con l'Apple ID di FitLab (99 $/anno). Annotare il Team ID.
-2. **Gemini a pagamento.** I termini della Gemini API permettono solo i servizi a pagamento per app usate da persone in UE/SEE, Svizzera e Regno Unito. Attivare la fatturazione Cloud sul progetto Google AI Studio di FitLab e mettere un limite di spesa (Flash-Lite costa pochi centesimi per migliaia di foto). Senza, il riconoscimento da foto va tolto prima della revisione.
+2. ~~**Gemini a pagamento.**~~ Fatto il 19/12/2026: fatturazione attiva sul progetto Google AI Studio di FitLab, con credito prepagato e tetto di spesa mensile basso (i termini della Gemini API richiedono i servizi a pagamento per gli utenti UE/SEE, Svizzera e Regno Unito).
 3. **App Store Connect → Nuova app**: piattaforma iOS, nome, lingua principale italiano, bundle ID `com.fitlab.app`, SKU `fitlab-ios`. Annotare l'Apple ID numerico dell'app (ascAppId).
 4. **Prima build e TestFlight**:
    ```
