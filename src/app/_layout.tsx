@@ -16,6 +16,7 @@ import { WebChrome } from '@/components/web-chrome';
 import { WidgetSync } from '@/widgets/widget-sync';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useHandleAuthRedirect } from '@/hooks/use-handle-auth-redirect';
+import { clearReturnTo, peekReturnTo, rememberReturnTo } from '@/lib/navigation/return-to';
 import { getPendingAuthorization } from '@/lib/oauth/pending-authorization';
 import { useStoreHydrated } from '@/hooks/use-store-hydrated';
 import { initSupabaseAuthLifecycle } from '@/lib/supabase/client';
@@ -113,6 +114,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     wasAuthenticated.current = isAuthenticated;
   }, [isAuthenticated]);
 
+  // Back on the remembered page (the admin console) after signing in: nothing left to restore.
+  useEffect(() => {
+    if (isAuthenticated && pathname === peekReturnTo()) clearReturnTo();
+  }, [isAuthenticated, pathname]);
+
   if (authLoading || !appHydrated || !consentHydrated) return null;
 
   // "Collega FitLab" (OAuth for AI apps via the MCP server): the page handles sign-in itself and must not be pushed
@@ -124,6 +130,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   if (!isAuthenticated && !PUBLIC_ROUTES.has(pathname)) {
+    rememberReturnTo(pathname);
     return <Redirect href="/welcome" />;
   }
   // Consent gate: age 18+, Terms + health disclaimer and explicit consent to health data come BEFORE the
@@ -148,6 +155,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   // real flow reaches with hasOnboarded still false the whole way through.
   if (isAuthenticated && hasOnboarded && pathname === '/onboarding') {
     return <Redirect href="/" />;
+  }
+  // Signed in from the console's Home Screen icon: go back to the console, not the app's Home.
+  const returnTo = isAuthenticated && hasOnboarded ? peekReturnTo() : null;
+  if (returnTo && pathname !== returnTo) {
+    return <Redirect href={returnTo as never} />;
   }
 
   return <>{children}</>;
