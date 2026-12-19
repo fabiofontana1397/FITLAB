@@ -5,21 +5,23 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenScroll } from '@/components/screen-scroll';
 import { AppTextInput } from '@/components/ui/app-text';
-import { FlatCard } from '@/components/ui/flat-card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { AdminActivityPanel } from '@/components/admin/activity-panel';
-import { Radius, Spacing } from '@/constants/theme';
+import { MonoLabel, OrraPanel, PillRow, gradientStyle, type Tone } from '@/components/orra/orra';
+import { usePanelColor } from '@/hooks/use-panel-color';
+import { Spacing } from '@/constants/theme';
 import { useAdminGuard } from '@/hooks/use-admin-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAdminUsers, type AdminUserRow } from '@/lib/api/admin';
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: '2-digit' }) : '—');
+const short = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) : '—');
 
 /** Admin panel, user list: who signed up, whether they finished the questionnaire, and whether their plans exist. */
 export default function AdminUsersScreen() {
   const theme = useTheme();
+  const panel = usePanelColor();
   const guard = useAdminGuard();
   const [rows, setRows] = useState<AdminUserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +62,10 @@ export default function AdminUsersScreen() {
     <ScreenScroll>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <ThemedText type="caption" themeColor="textTertiary" style={styles.eyebrow}>
-            CONSOLE FITLAB
+          <MonoLabel>Console FitLab</MonoLabel>
+          <ThemedText style={styles.title}>
+            Utenti <ThemedText style={[styles.title, { color: theme.textTertiary }]}>e attività</ThemedText>
           </ThemedText>
-          <ThemedText type="title">Utenti</ThemedText>
         </View>
         <RoundButton icon="sparkle" label="Laboratorio di test" onPress={() => router.push('/admin/lab' as never)} />
         <RoundButton
@@ -78,95 +80,101 @@ export default function AdminUsersScreen() {
 
       {guard === 'allowed' ? <AdminActivityPanel refreshKey={refreshKey} /> : null}
 
-      <ThemedText type="smallBold" style={{ marginTop: Spacing.two }}>
-        {rows ? `Tutti gli account · ${rows.length}` : 'Caricamento…'}
-      </ThemedText>
+      <OrraPanel title="Tutti gli account" subtitle={rows ? `${rows.length} utenti${query ? ` · ${visible.length} trovati` : ''}` : 'Caricamento…'}>
+        <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
+          <Icon name="search" size={16} color={theme.textTertiary} />
+          <AppTextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Cerca per nome o email"
+            placeholderTextColor={theme.textTertiary}
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+        </View>
 
-      <AppTextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Cerca per nome o email"
-        placeholderTextColor={theme.textTertiary}
-        style={[styles.search, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.boxEdge }]}
-      />
+        {error ? (
+          <ThemedText type="small" style={{ color: theme.danger, paddingHorizontal: 4 }}>
+            {error.includes('not authorized') ? 'Account non abilitato.' : error}
+          </ThemedText>
+        ) : null}
 
-      {error ? (
-        <ThemedText style={{ color: theme.danger }}>
-          {error.includes('not authorized') ? 'Account non abilitato.' : error} 
-        </ThemedText>
-      ) : null}
-
-      <View style={{ gap: Spacing.two }}>
-        {visible.map((r) => (
-          <Pressable key={r.user_id} onPress={() => router.push({ pathname: '/admin/user' as never, params: { id: r.user_id } })} accessibilityRole="button">
-            <FlatCard radius={Radius.medium} style={styles.row}>
-              <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <ThemedText type="smallBold" numberOfLines={1}>
-                    {r.name?.trim() || 'Senza nome'}
-                  </ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-                    {r.email ?? '—'}
-                  </ThemedText>
+        {visible.map((r) => {
+          const name = r.name?.trim();
+          return (
+            <PillRow
+              key={r.user_id}
+              onPress={() => router.push({ pathname: '/admin/user' as never, params: { id: r.user_id } })}
+              leading={
+                <View style={[styles.avatar, { backgroundColor: panel }]}>
+                  <ThemedText style={styles.avatarText}>{(name || r.email || '?').charAt(0).toUpperCase()}</ThemedText>
                 </View>
-                <Icon name="chevronRight" size={16} color={theme.textTertiary} />
+              }
+              title={name || 'Senza nome'}
+              subtitle={r.email ?? '—'}
+              trailing={<Icon name="chevronRight" size={14} color={theme.textTertiary} />}>
+              <View style={styles.tags}>
+                <Tag label={r.has_answers ? `Questionario v${r.questionnaire_version}` : 'Questionario'} on={r.has_answers} />
+                <Tag label={r.diet_months ? `Dieta ${r.diet_months}m` : 'Dieta'} on={Boolean(r.diet_months)} tone="eat" />
+                <Tag label={r.training_months ? `Allen. ${r.training_months}m` : 'Allen.'} on={Boolean(r.training_months)} tone="burn" />
               </View>
-              <View style={styles.grid}>
-                <Cell label="Iscritto" value={day(r.created_at)} />
-                <Cell label="Ultimo accesso" value={day(r.last_sign_in_at)} />
-                <Cell label="Questionario" value={r.has_answers ? `v${r.questionnaire_version}` : 'non fatto'} warn={!r.has_answers} />
-                <Cell label="Dieta" value={r.diet_months ? `${r.diet_months} mesi` : 'assente'} warn={!r.diet_months} />
-                <Cell label="Allenamento" value={r.training_months ? `${r.training_months} mesi` : 'assente'} warn={!r.training_months} />
-                <Cell label="Peso · check-in" value={`${r.latest_weight_kg != null ? `${r.latest_weight_kg} kg` : '—'} · ${r.checkins}`} />
+              <View style={styles.meta}>
+                <MonoLabel style={styles.metaText} numberOfLines={1}>
+                  {`Iscr. ${short(r.created_at)} · Acc. ${short(r.last_sign_in_at)} · ${r.latest_weight_kg != null ? `${r.latest_weight_kg} kg` : '— kg'}`}
+                </MonoLabel>
               </View>
-            </FlatCard>
-          </Pressable>
-        ))}
-        {rows && visible.length === 0 ? <ThemedText themeColor="textSecondary">Nessun utente trovato.</ThemedText> : null}
-      </View>
+            </PillRow>
+          );
+        })}
+        {rows && visible.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: 4 }}>
+            Nessun utente trovato.
+          </ThemedText>
+        ) : null}
+      </OrraPanel>
     </ScreenScroll>
   );
 }
 
-function Cell({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+/** A status capsule on a user row: filled with the card gradient when the thing exists, a grey outline when not. */
+function Tag({ label, on, tone }: { label: string; on: boolean; tone?: Tone }) {
   const theme = useTheme();
+  const panel = usePanelColor();
+  const fill = on ? (tone ? gradientStyle(tone) : { backgroundColor: panel }) : { borderWidth: 1, borderColor: theme.textTertiary, borderStyle: 'dashed' as const };
   return (
-    <View style={styles.cell}>
-      <ThemedText type="caption" themeColor="textTertiary" numberOfLines={1} style={styles.cellLabel}>
+    <View style={[styles.tag, fill]}>
+      <ThemedText style={[styles.tagText, { color: on ? '#FFFFFF' : theme.textTertiary }]} numberOfLines={1}>
         {label}
-      </ThemedText>
-      <ThemedText type="caption" numberOfLines={1} style={[styles.cellValue, warn ? { color: theme.textTertiary } : null]}>
-        {value}
       </ThemedText>
     </View>
   );
 }
 
-/** Round icon-only header button: two of them fit beside the title on an iPhone, where labelled buttons wrapped. */
+/** Round icon-only header button, dark like the orra panels. */
 function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const theme = useTheme();
+  const panel = usePanelColor();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
-      style={({ pressed }) => [styles.round, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.6 : 1 }]}>
-      <Icon name={icon} size={20} color={theme.text} />
+      style={({ pressed }) => [styles.round, { backgroundColor: panel, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={18} color="#FFFFFF" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  eyebrow: { letterSpacing: 0.8, fontWeight: '700' },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '500', letterSpacing: -0.8 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  search: { borderWidth: 1, borderRadius: Radius.medium, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 16 },
-  row: { padding: Spacing.three, gap: Spacing.two },
-  rowHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  // Three columns on any width: six cells read as two tidy rows on an iPhone instead of a ragged wrap.
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.two },
-  cell: { width: '33.333%', paddingRight: Spacing.two },
-  cellLabel: { fontSize: 11, lineHeight: 14 },
-  cellValue: { fontWeight: '600' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 14, height: 42 },
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: 0, borderWidth: 0 },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFFFFF', fontSize: 15, lineHeight: 18, fontWeight: '600' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, marginLeft: 48 },
+  tag: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
+  tagText: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginTop: 8, marginLeft: 48 },
+  metaText: { fontSize: 9 },
 });
